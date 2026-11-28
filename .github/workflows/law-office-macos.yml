@@ -4,7 +4,7 @@ name: law-office-macos
 on:
   push:
     branches: [claude/law-office-management-app-fzfje8]
-    paths: ['law-office/**', '.github/workflows/law-office-macos.yml']
+    paths: ['law-office/**', 'whatsapp-agent/**', '.github/workflows/law-office-macos.yml']
   workflow_dispatch:
 
 permissions:
@@ -38,6 +38,10 @@ jobs:
         run: sw_vers && uname -m && sysctl -n machdep.cpu.brand_string
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
+      - name: Install WhatsApp agent dependencies and run its tests
+        run: |
+          npm ci --no-audit --no-fund --prefix ../whatsapp-agent
+          npm test --prefix ../whatsapp-agent
       - name: Typecheck
         run: npm run typecheck
       - name: Build

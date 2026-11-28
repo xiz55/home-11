@@ -7,6 +7,8 @@ import type { AppCore } from '../main/core';
 import type { SecretStore } from '../sync/cloudService';
 import { HubStore, ensureHubSchema, hubGet, hubSet } from './store';
 import { createHubServer } from './server';
+import { createDevice } from './auth';
+import { ensureAgentSchema, normalizePhone } from './agent';
 import type { Mailer } from './auth';
 import { readSetting } from '../main/services/settings';
 
@@ -113,6 +115,25 @@ export class HubController {
     else this.db().run('DELETE FROM hub_user_email WHERE user_id = ?', [userId]);
   }
 
+  /** مفتاح وكيل واتساب: يُعرض مرة واحدة؛ إصدار مفتاح جديد يلغي السابق. */
+  createAgentToken(ownerId: string): string {
+    const now = this.d.core.now().toISOString();
+    this.db().run("UPDATE hub_devices SET revoked_at = ? WHERE kind = 'agent' AND revoked_at IS NULL", [now]);
+    return createDevice(this.db(), this.d.core.now(), ownerId, 'agent', 'وكيل واتساب', 'whatsapp').token;
+  }
+
+  setUserWhatsapp(userId: string, phone: string | null) {
+    ensureAgentSchema(this.d.core);
+    if (!phone) {
+      this.db().run('DELETE FROM hub_user_whatsapp WHERE user_id = ?', [userId]);
+      return;
+    }
+    const n = normalizePhone(phone);
+    if (!/^\d{8,15}$/.test(n)) throw new Error('رقم الجوال غير صالح');
+    this.db().run('DELETE FROM hub_user_whatsapp WHERE phone = ? AND user_id != ?', [n, userId]);
+    this.db().run('INSERT INTO hub_user_whatsapp (user_id, phone) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET phone = excluded.phone', [userId, n]);
+  }
+
   setPublicUrl(url: string | null) {
     hubSet(this.db(), 'public_url', url ? url.trim().replace(/\/+$/, '') : null);
   }
@@ -131,9 +152,11 @@ export class HubController {
       publicUrl: hubGet(db, 'public_url'),
       gmailUser: this.gmailUser,
       gmailConfigured: !!(this.gmailUser && this.gmailPass),
-      users: db.all<{ id: string; display_name: string; username: string; role: string; email: string | null }>(
-        'SELECT u.id, u.display_name, u.username, u.role, e.email FROM users u LEFT JOIN hub_user_email e ON e.user_id = u.id WHERE u.active = 1 ORDER BY u.role DESC, u.display_name',
-      ),
+      users: (ensureAgentSchema(this.d.core),
+      db.all<{ id: string; display_name: string; username: string; role: string; email: string | null; whatsapp: string | null }>(
+        'SELECT u.id, u.display_name, u.username, u.role, e.email, w.phone AS whatsapp FROM users u LEFT JOIN hub_user_email e ON e.user_id = u.id LEFT JOIN hub_user_whatsapp w ON w.user_id = u.id WHERE u.active = 1 ORDER BY u.role DESC, u.display_name',
+      )),
+      agentActive: !!db.get("SELECT 1 AS x FROM hub_devices WHERE kind = 'agent' AND revoked_at IS NULL"),
       devices: db.all<{ id: string; user_name: string; kind: string; name: string; platform: string; created_at: string; last_seen: string | null; revoked_at: string | null; trusted_until: string | null }>(
         'SELECT d.id, u.display_name AS user_name, d.kind, d.name, d.platform, d.created_at, d.last_seen, d.revoked_at, d.trusted_until FROM hub_devices d LEFT JOIN users u ON u.id = d.user_id ORDER BY d.revoked_at IS NOT NULL, d.last_seen DESC',
       ),

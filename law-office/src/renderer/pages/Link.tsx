@@ -125,6 +125,8 @@ function ServerSection() {
         </div>
       </Card>
 
+      <AgentCard users={s.users} active={s.agentActive} reload={() => st.reload()} />
+
       <Card title="الأجهزة المرتبطة">
         <DataTable
           rows={s.devices}
@@ -153,6 +155,67 @@ function ServerSection() {
         />
       </Card>
     </div>
+  );
+}
+
+/** وكيل واتساب: مفتاح الوكيل، ورقم واتساب كل عضو (يُنفَّذ كل طلب بصلاحيات صاحب الرقم في البرنامج). */
+function AgentCard({ users, active, reload }: { users: { id: string; display_name: string; whatsapp: string | null }[]; active: boolean; reload: () => void }) {
+  const [phones, setPhones] = useState<Record<string, string>>({});
+  const [key, setKey] = useState<{ token: string; url: string } | null>(null);
+  const copy = (t: string) => void navigator.clipboard.writeText(t).then(() => toast.success('نُسخ'));
+  return (
+    <Card title="وكيل واتساب (سكرتير المكتب)" actions={active ? <Badge tone="success">مفعّل</Badge> : <Badge tone="neutral">غير مفعّل</Badge>}>
+      <div className="stack g2">
+        <div className="help">
+          برنامج الوكيل يعمل على هذا الجهاز ويتصل بالبرنامج محليًا. كل طلب يُنفّذ بصلاحيات العضو صاحب الرقم ويُسجّل باسمه. لا يوجد حذف، والتعديلات المهمة تحتاج تأكيدًا في المحادثة.
+        </div>
+        <DataTable
+          rows={users}
+          rowKey={(u) => u.id}
+          columns={[
+            { key: 'n', header: 'المستخدم', render: (u) => u.display_name },
+            {
+              key: 'p',
+              header: 'رقم واتساب',
+              render: (u) => (
+                <input className="input ltr-input" dir="ltr" defaultValue={u.whatsapp ?? ''} placeholder="05xxxxxxxx" onChange={(e) => setPhones((m) => ({ ...m, [u.id]: e.target.value }))} aria-label={`واتساب ${u.display_name}`} />
+              ),
+            },
+            {
+              key: 'a',
+              header: '',
+              className: 'actions',
+              render: (u) => (
+                <Button size="sm" onClick={async () => { try { await api('hub.setUserWhatsapp', { userId: u.id, phone: (phones[u.id] ?? u.whatsapp ?? '').trim() || null }); toast.success('حُفظ الرقم'); reload(); } catch (e) { toast.error(e); } }}>
+                  حفظ
+                </Button>
+              ),
+            },
+          ]}
+        />
+        {key ? (
+          <>
+            <Alert tone="warning">انسخ المفتاح الآن إلى ملف ‎.env للوكيل (OFFICE_AGENT_TOKEN)؛ لن يظهر مرة أخرى.</Alert>
+            <pre className="snippet">{`OFFICE_URL=${key.url}\nOFFICE_AGENT_TOKEN=${key.token}`}</pre>
+            <div className="row"><Button size="sm" onClick={() => copy(`OFFICE_URL=${key.url}\nOFFICE_AGENT_TOKEN=${key.token}`)}>نسخ</Button></div>
+          </>
+        ) : (
+          <Button
+            onClick={async () => {
+              if (active && !(await confirmAsync({ title: 'مفتاح جديد للوكيل', message: 'سيتوقف المفتاح الحالي فورًا، وتحتاج تحديث ملف ‎.env للوكيل.', confirmLabel: 'إصدار مفتاح جديد' }))) return;
+              try {
+                setKey(await api('hub.createAgentToken', {}));
+                reload();
+              } catch (e) {
+                toast.error(e);
+              }
+            }}
+          >
+            {active ? 'إصدار مفتاح جديد (يلغي الحالي)' : 'إصدار مفتاح الوكيل'}
+          </Button>
+        )}
+      </div>
+    </Card>
   );
 }
 

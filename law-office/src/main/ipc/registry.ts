@@ -575,6 +575,18 @@ export const REGISTRY = {
     core.hub!.setPublicUrl(i.url);
     return core.hub!.state();
   }),
+  'hub.createAgentToken': def('owner', empty, (ctx, _i, core) => {
+    if (!core.hub?.running()) throw new AppError('CONFLICT', 'شغّل خادم المكتب أولًا');
+    return { token: core.hub.createAgentToken(ctx.user!.id), url: `http://127.0.0.1:${core.hub.port()}` };
+  }),
+  'hub.setUserWhatsapp': def('owner', z.object({ userId: S.id, phone: z.string().trim().max(30).nullable() }), (_ctx, i, core) => {
+    try {
+      core.hub!.setUserWhatsapp(i.userId, i.phone);
+    } catch (e) {
+      throw new AppError('VALIDATION', (e as Error).message);
+    }
+    return core.hub!.state();
+  }),
   'hub.revokeDevice': def('owner', byId, (_ctx, i, core) => {
     core.hub!.revokeDevice(i.id);
     return core.hub!.state();

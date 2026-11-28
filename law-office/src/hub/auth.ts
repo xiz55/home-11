@@ -18,7 +18,7 @@ export interface Mailer {
 export interface DeviceRow {
   id: string;
   user_id: string;
-  kind: 'sync' | 'web';
+  kind: 'sync' | 'web' | 'agent';
   name: string | null;
   platform: string | null;
   created_at: string;
@@ -81,7 +81,7 @@ export function verifyCode(db: Db, now: Date, challengeId: string, code: string,
   return { userId: c.user_id, meta: JSON.parse(c.meta) };
 }
 
-export function createDevice(db: Db, now: Date, userId: string, kind: 'sync' | 'web', name: string, platform: string): { id: string; token: string } {
+export function createDevice(db: Db, now: Date, userId: string, kind: 'sync' | 'web' | 'agent', name: string, platform: string): { id: string; token: string } {
   const id = randomUUID();
   const token = newToken();
   db.run('INSERT INTO hub_devices (id, user_id, kind, name, platform, token_hash, created_at, last_seen, trusted_until) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [

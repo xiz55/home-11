@@ -15,6 +15,7 @@ import * as authSvc from '../main/services/auth';
 import { HubStore, hubGet, hubSet } from './store';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { buildMcpServer } from '../mcp/tools';
+import { agentCall, agentChanges, agentMembers } from './agent';
 import { openAccessLog } from '../main/integration/accessLog';
 import { AccessDenied, resolveToken } from '../main/integration/readApi';
 import { RateLimiter, createDevice, deviceByToken, issueCode, renewTrust, touchDevice, verifyCode, type Mailer } from './auth';
@@ -353,6 +354,25 @@ export function createHubServer(d: HubDeps): http.Server {
       }
       res.writeHead(200);
       return res.end();
+    }
+
+    // ———— وكيل واتساب (برنامج مستقل على جهاز المكتب نفسه) ————
+    if (p.startsWith('/api/agent/') && req.method === 'POST') {
+      const h = String(req.headers.authorization ?? '');
+      const dev = deviceByToken(db(), now(), h.startsWith('Bearer ') ? h.slice(7) : null);
+      if (!dev || dev.kind !== 'agent') {
+        if (!limiter.allow(`agent:${clientIp(req)}`)) throw new HttpError(429, 'محاولات كثيرة');
+        throw new HttpError(401, 'مفتاح الوكيل غير صالح أو أُلغي', 'UNAUTHENTICATED');
+      }
+      touchDevice(db(), now(), dev.id);
+      const b = await readJson(req);
+      if (p === '/api/agent/members') return json(200, agentMembers(core));
+      if (p === '/api/agent/changes') return json(200, agentChanges(core, d.store, Number(b.since ?? -1)));
+      if (p === '/api/agent/call') {
+        const r = await agentCall(core, { phone: String(b.phone ?? ''), channel: String(b.channel ?? ''), payload: b.payload ?? {}, context: b.context === 'dm' ? 'dm' : 'group' }, now());
+        return json(200, r);
+      }
+      throw new HttpError(404, 'غير موجود');
     }
 
     // ———— موصّل Claude (claude.ai): أدوات قراءة فقط بالرمز نفسه ونطاقه، عبر الرابط الآمن ————

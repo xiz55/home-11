@@ -57,7 +57,7 @@ describe('خادم المكتب المحلي: جهاز المكتب + الماك
     const st = await invoke(win, 'hub.state', {});
     const owner = st.data.users[0];
     await win.getByLabel(`بريد ${owner.display_name}`).fill('owner.office@gmail.com');
-    await win.getByRole('row', { name: new RegExp(owner.display_name) }).getByRole('button', { name: 'حفظ' }).click();
+    await win.getByLabel(`بريد ${owner.display_name}`).locator('xpath=ancestor::tr').getByRole('button', { name: 'حفظ' }).click();
     await win.getByText('حُفظ البريد').first().waitFor();
     await shot(win, 'hub-01-office-server');
   });
