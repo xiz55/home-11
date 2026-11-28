@@ -1,0 +1,723 @@
+'use strict';
+const { test, before, after, beforeEach } = require('node:test');
+const assert = require('node:assert/strict');
+const H = require('./helpers');
+
+let base;
+let time;
+let A;
+let B;
+let S;
+let payments;
+let db;
+const DAY = '2026-12-06'; // الأحد
+let NOW;
+
+before(async () => {
+  ({ base } = await H.setup());
+  time = H.mod('time');
+  A = H.mod('availability');
+  B = H.mod('bookings');
+  S = H.mod('settings');
+  payments = H.mod('payments');
+  db = H.mod('db');
+  NOW = time.localToMs(DAY, 8 * 60); // 8:00 ص بتوقيت الرياض
+});
+after(() => H.teardown());
+beforeEach(() => {
+  H.resetDb();
+  time.setNowForTests(NOW);
+});
+
+const at = (date, hm) => time.localToMs(date, time.hmToMin(hm));
+const tokenOf = (url) => url.replace('/b/', '');
+async function bookFree(over = {}, files = []) {
+  const { date = DAY, period = 'morning', waitlist, ...c } = over;
+  return H.postForm(`${base}/api/free/book`, { ...H.client(c), date, period, waitlist }, files);
+}
+async function bookPaid(fields = {}, files = []) {
+  return H.postForm(`${base}/api/paid/book`, { ...H.client({ phone: '0559999999' }), mode: 'scheduled', ...fields }, files);
+}
+async function webhook(body) {
+  const r = await fetch(`${base}/webhooks/moyasar`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  return { status: r.status, json: await r.json() };
+}
+function paidEvent(id, pay, secret = 'whsec_test_123') {
+  return { id, type: 'payment_paid', secret_token: secret, live: false, data: { id: pay.id, invoice_id: pay.invoice_id, status: pay.status, amount: pay.amount, currency: 'SAR' } };
+}
+async function login(email, password = 'Password1234') {
+  const r = await fetch(`${base}/admin/login`, {
+    method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ email, password }),
+  });
+  const cookie = (r.headers.get('set-cookie') || '').split(';')[0];
+  return { status: r.status, cookie };
+}
+async function adminGet(cookie, path) {
+  const r = await fetch(`${base}${path}`, { headers: { Cookie: cookie }, redirect: 'manual' });
+  return { status: r.status, text: await r.text(), headers: r.headers };
+}
+const csrfOf = (htmlText) => (htmlText.match(/name="_csrf" value="([^"]+)"/) || [])[1];
+
+// ======================================================================
+test('سعة الفترة المجانية: مستشار واحد × 10 دقائق = 6 حجوزات، والفواصل تُنقصها', () => {
+  H.addUser({ name: 'م1', email: 'a@x.sa', freeMorning: 1 });
+  assert.equal(A.freePeriodStatus(DAY, 'morning').capacity, 6);
+  S.setMany({ free_buffer_min: 2 });
+  assert.equal(A.freePeriodStatus(DAY, 'morning').capacity, 5); // floor((60+2)/(10+2))
+  S.setMany({ free_buffer_min: 0 });
+  H.addUser({ name: 'م2', email: 'b@x.sa', freeMorning: 1 });
+  assert.equal(A.freePeriodStatus(DAY, 'morning').capacity, 12);
+  assert.equal(A.freePeriodStatus(DAY, 'evening').reason, 'no_consultant');
+});
+
+test('لا تُقبل حجوزات مؤكدة تتجاوز السعة، وتُعرض أقرب فترة، وقائمة الانتظار منفصلة', async () => {
+  H.addUser({ name: 'م1', email: 'a@x.sa', freeMorning: 1 });
+  for (let i = 0; i < 6; i++) {
+    const r = await bookFree({ phone: `055000000${i}` });
+    assert.equal(r.status, 200, r.text);
+    assert.equal(r.json.status, 'confirmed');
+  }
+  const full = await bookFree({ phone: '0550000009' });
+  assert.equal(full.status, 400);
+  assert.equal(full.json.code, 'period_unavailable');
+  assert.equal(full.json.waitlistAllowed, true);
+  assert.equal(full.json.nearest.date, '2026-12-07');
+  assert.equal(full.json.nearest.period, 'morning');
+  const days = await (await fetch(`${base}/api/free/days`)).json();
+  const today = days.days.find((d) => d.date === DAY);
+  const m = today.periods.find((p) => p.period === 'morning');
+  assert.equal(m.bookable, false);
+  assert.equal(m.reason, 'full');
+  assert.equal(m.nearest.date, '2026-12-07');
+
+  const wl = await bookFree({ phone: '0550000009', waitlist: '1' });
+  assert.equal(wl.status, 200);
+  assert.equal(wl.json.status, 'waitlist');
+  const st = A.freePeriodStatus(DAY, 'morning');
+  assert.equal(st.booked, 6);
+  assert.equal(st.waitlist, 1);
+  const page = await (await fetch(`${base}${wl.json.url}`)).text();
+  assert.match(page, /الانضمام إلى قائمة الانتظار لا يعني تأكيد الاتصال/);
+});
+
+test('الطلبات المتزامنة لا تتجاوز السعة', async () => {
+  H.addUser({ name: 'م1', email: 'a@x.sa', freeMorning: 1 });
+  const results = await Promise.all(Array.from({ length: 20 }, (_, i) => bookFree({ phone: `05600000${String(i).padStart(2, '0')}` })));
+  const ok = results.filter((r) => r.status === 200 && r.json.status === 'confirmed').length;
+  assert.equal(ok, 6);
+  assert.equal(db.get("SELECT COUNT(*) c FROM bookings WHERE status = 'confirmed'").c, 6);
+});
+
+test('لا يُسمح بحجزين مجانيين نشطين لنفس الرقم', async () => {
+  H.addUser({ name: 'م1', email: 'a@x.sa', freeMorning: 1 });
+  assert.equal((await bookFree({ phone: '0551111111' })).status, 200);
+  const dup = await bookFree({ phone: '+966551111111', date: '2026-12-07' });
+  assert.equal(dup.status, 400);
+  assert.equal(dup.json.code, 'duplicate');
+});
+
+test('الفترة الجارية: لا يُقبل أكثر مما يتسع له الوقت المتبقي، وتُغلق قبل نهايتها بمدة الاستشارة', async () => {
+  H.addUser({ name: 'م1', email: 'a@x.sa', freeMorning: 1 });
+  time.setNowForTests(at(DAY, '10:45'));
+  assert.equal((await bookFree({ phone: '0551000001' })).status, 200);
+  const r2 = await bookFree({ phone: '0551000002' });
+  assert.equal(r2.status, 400);
+  time.setNowForTests(at(DAY, '10:51'));
+  assert.equal(A.freePeriodStatus(DAY, 'morning').reason, 'ended');
+});
+
+test('ترتيب الانتظار يُحسب من الحجوزات الفعلية، ويختلف عن رقم الحجز الثابت', async () => {
+  H.addUser({ name: 'م1', email: 'a@x.sa', freeMorning: 1 });
+  const ids = [];
+  for (const phone of ['0552000001', '0552000002', '0552000003']) {
+    const r = await bookFree({ phone });
+    ids.push(B.byToken(tokenOf(r.json.url)));
+  }
+  const pos = (b) => A.queueInfo(B.byId(b.id));
+  assert.deepEqual(ids.map((b) => pos(b).position), [1, 2, 3]);
+  const refA = ids[0].ref;
+
+  B.recordCallAttempt(ids[0].id, null, 'no_answer');
+  assert.deepEqual(ids.map((b) => pos(b).position), [3, 1, 2]);
+  assert.equal(B.byId(ids[0].id).ref, refA, 'رقم الحجز ثابت');
+
+  B.recordCallAttempt(ids[1].id, null, 'completed');
+  assert.equal(pos(ids[1]), null);
+  assert.equal(pos(ids[2]).position, 1);
+  assert.equal(pos(ids[0]).position, 2);
+
+  // التقدير يظهر يوم الفترة فقط: 10:00 للأول، 10:10 للثاني
+  assert.equal(pos(ids[2]).estimate, at(DAY, '10:00'));
+  assert.equal(pos(ids[0]).estimate, at(DAY, '10:10'));
+
+  const page = await (await fetch(`${base}/b/${B.accessToken(B.byId(ids[0].id))}`)).text();
+  assert.match(page, /ترتيب الانتظار الحالي/);
+  assert.match(page, /تقديري وقد يتغير/);
+  assert.match(page, new RegExp(refA));
+
+  B.recordCallAttempt(ids[0].id, null, 'no_answer');
+  assert.equal(B.byId(ids[0].id).status, 'unreachable');
+  assert.equal(pos(ids[0]), null);
+
+  const tomorrow = await bookFree({ phone: '0552000009', date: '2026-12-07' });
+  const tb = B.byToken(tokenOf(tomorrow.json.url));
+  assert.equal(A.queueInfo(tb).position, 1);
+  assert.equal(A.queueInfo(tb).estimate, null, 'لا تقدير لوقت الاتصال في يوم لاحق');
+});
+
+test('تجهيز مواعيد المدفوعة: يمنع التضارب مع مناوبة المجانية ومع الفواصل', () => {
+  const u = H.addUser({ name: 'م1', email: 'a@x.sa', freeMorning: 1 });
+  H.addAvailability(u, 0, '09:00', '13:00');
+  H.enablePaid(base, { paid_min_notice_min: 0 });
+  const slots = A.paidSlotsForDate(DAY).map((x) => time.fmtTime(x.startMs));
+  assert.deepEqual(slots, ['11:30 ص', '12:00 م']);
+});
+
+// ======================================================================
+test('المدفوعة: لا تُؤكَّد قبل تحقق الخادم من الدفع، والإشعار الموثّق يؤكد مرة واحدة فقط', async () => {
+  const u = H.addUser({ name: 'المستشار', email: 'a@x.sa', phone: '966500000001' });
+  H.addAvailability(u, 0, '16:00', '21:00');
+  H.enablePaid(base);
+
+  const opts = await (await fetch(`${base}/api/paid/options`)).json();
+  assert.equal(opts.instant.available, false);
+  assert.equal(opts.earliest.start, at(DAY, '16:00'));
+
+  const r = await bookPaid({ start: at(DAY, '16:00') }, [{ name: 'عقد.pdf', content: H.PDF }]);
+  assert.equal(r.status, 200, r.text);
+  assert.match(r.json.checkoutUrl, /^https:\/\/checkout\.example\/invoices\//);
+  const cookie = (r.headers.get('set-cookie') || '').split(';')[0];
+  assert.match(cookie, /^pay_return=/);
+
+  const p = db.get('SELECT * FROM payments');
+  const b0 = B.byId(p.booking_id);
+  assert.equal(b0.status, 'pending_payment');
+  assert.equal(p.amount_halalas, 57500); // 500 + 15% ضريبة
+  assert.equal(p.vat_halalas, 7500);
+  const inv = H.moyasar.invoices.get(p.provider_invoice_id);
+  assert.equal(inv.amount, 57500);
+  assert.equal(new Date(inv.expired_at).getTime(), b0.hold_expires_at, 'الفاتورة تنتهي مع انتهاء الحجز المؤقت');
+  assert.ok(!JSON.stringify(inv.metadata).includes('عميل'), 'لا تُرسل بيانات العميل للمزوّد');
+
+  // الموعد محجوز مؤقتًا: لا يظهر ولا يمكن حجزه مرتين (مع الفاصل 15 دقيقة)
+  const slots = await (await fetch(`${base}/api/paid/slots?date=${DAY}`)).json();
+  const times = slots.slots.map((x) => x.time);
+  assert.ok(!times.includes('4:00 م') && !times.includes('4:30 م') && !times.includes('5:00 م'));
+  assert.ok(times.includes('5:30 م'));
+  const dup = await bookPaid({ start: at(DAY, '16:00'), phone: '0558888888' });
+  assert.equal(dup.status, 400);
+  assert.equal(dup.json.code, 'slot_taken');
+
+  // العودة من صفحة الدفع دون دفع فعلي لا تؤكد الحجز
+  const ret = await fetch(`${base}/pay/return?p=${p.id}&id=fake&status=paid`, { headers: { Cookie: cookie }, redirect: 'manual' });
+  assert.equal(ret.status, 303);
+  const loc = ret.headers.get('location');
+  assert.match(loc, /\?from=pay$/);
+  const pending = await (await fetch(`${base}${loc}`)).text();
+  assert.match(pending, /جارٍ التحقق من الدفع/);
+  assert.equal(B.byId(b0.id).status, 'pending_payment');
+
+  // إشعار بسرّ خاطئ يُرفض
+  const pay = H.simulatePay(p.provider_invoice_id, { method: 'mada' });
+  const bad = await webhook(paidEvent('evt_1', pay, 'wrong'));
+  assert.equal(bad.status, 401);
+  assert.equal(B.byId(b0.id).status, 'pending_payment');
+
+  // إشعار موثّق → تحقق من خادم المزوّد → تأكيد
+  const ok = await webhook(paidEvent('evt_1', pay));
+  assert.equal(ok.status, 200);
+  assert.equal(ok.json.result, 'confirmed');
+  const b1 = B.byId(b0.id);
+  assert.equal(b1.status, 'confirmed');
+  assert.equal(b1.opinion_due_date, '2026-12-09'); // 3 أيام عمل بعد الأحد
+  assert.ok(b1.meeting_room, 'أُنشئت غرفة اجتماع خاصة');
+  assert.equal(H.daily.rooms.get(b1.meeting_room).privacy, 'private');
+  const p1 = db.get('SELECT * FROM payments WHERE id = ?', p.id);
+  assert.equal(p1.status, 'paid');
+  assert.equal(p1.method, 'مدى');
+
+  // تكرار الإشعار نفسه، أو حدث آخر لنفس الدفع، لا ينشئ تأكيدًا أو حجزًا مكررًا
+  assert.equal((await webhook(paidEvent('evt_1', pay))).json.result, 'duplicate');
+  assert.equal((await webhook(paidEvent('evt_2', pay))).json.result, 'already_processed');
+  assert.equal(db.get('SELECT COUNT(*) c FROM bookings').c, 1);
+  assert.equal(db.get("SELECT COUNT(*) c FROM audit_log WHERE action = 'paid_confirmed'").c, 1);
+
+  // الدخول للاجتماع: غير متاح قبل الموعد بأكثر من 15 دقيقة
+  const token = B.accessToken(b1);
+  const early = await fetch(`${base}/b/${token}/join`, { redirect: 'manual' });
+  assert.equal(early.headers.get('location'), `/b/${token}`);
+  time.setNowForTests(at(DAY, '15:50'));
+  const join = await fetch(`${base}/b/${token}/join`, { redirect: 'manual' });
+  assert.match(join.headers.get('location'), /^https:\/\/office\.daily\.example\/room\d+\?t=tok_\d+_guest$/);
+  const page = await (await fetch(`${base}/b/${token}`)).text();
+  assert.match(page, /تم تأكيد حجزك/);
+  assert.match(page, /دخول الاجتماع الآن/);
+});
+
+test('مبلغ دفع لا يطابق المطلوب لا يؤكد الحجز', async () => {
+  const u = H.addUser({ name: 'م', email: 'a@x.sa' });
+  H.addAvailability(u, 0, '16:00', '21:00');
+  H.enablePaid(base);
+  await bookPaid({ start: at(DAY, '16:00') });
+  const p = db.get('SELECT * FROM payments');
+  const pay = H.simulatePay(p.provider_invoice_id, { amount: 100 });
+  const r = await webhook(paidEvent('evt_x', pay));
+  assert.equal(r.json.result, 'amount_mismatch');
+  const b = B.byId(p.booking_id);
+  assert.equal(b.status, 'pending_payment');
+  assert.ok(b.needs_attention);
+});
+
+test('فشل الدفع أو إلغاؤه أو انتهاء مهلته يُعالج دون تأكيد، ويحرر الموعد', async () => {
+  const u = H.addUser({ name: 'م', email: 'a@x.sa' });
+  H.addAvailability(u, 0, '16:00', '21:00');
+  H.enablePaid(base);
+  const slot = at(DAY, '16:00');
+
+  // 1) فشل الدفع: يبقى بانتظار الدفع مع إمكانية إعادة المحاولة
+  const r = await bookPaid({ start: slot });
+  const cookie = (r.headers.get('set-cookie') || '').split(';')[0];
+  let p = db.get('SELECT * FROM payments ORDER BY id DESC');
+  const failed = H.simulatePay(p.provider_invoice_id, { status: 'failed' });
+  const w = await webhook({ id: 'evt_f', type: 'payment_failed', secret_token: 'whsec_test_123', data: { id: failed.id, invoice_id: p.provider_invoice_id, status: 'failed' } });
+  assert.equal(w.json.result, 'not_paid');
+  assert.equal(B.byId(p.booking_id).status, 'pending_payment');
+  assert.ok(db.get('SELECT failure_reason FROM payments WHERE id = ?', p.id).failure_reason);
+  const backLoc = (await fetch(`${base}/pay/return?p=${p.id}&back=1`, { headers: { Cookie: cookie }, redirect: 'manual' })).headers.get('location');
+  assert.match(await (await fetch(`${base}${backLoc}`)).text(), /لم تكتمل عملية الدفع/);
+
+  // 2) إلغاء العميل قبل الدفع يحرر الموعد
+  const token = B.accessToken(B.byId(p.booking_id));
+  await fetch(`${base}/b/${token}/cancel`, { method: 'POST', redirect: 'manual' });
+  assert.equal(B.byId(p.booking_id).status, 'cancelled');
+  assert.equal(db.get('SELECT status FROM payments WHERE id = ?', p.id).status, 'cancelled');
+  assert.ok(A.paidSlotsForDate(DAY).some((x) => x.startMs === slot));
+
+  // 3) انتهاء مهلة الحجز المؤقت
+  await bookPaid({ start: slot });
+  p = db.get('SELECT * FROM payments ORDER BY id DESC');
+  assert.ok(!A.paidSlotsForDate(DAY).some((x) => x.startMs === slot));
+  time.setNowForTests(NOW + (15 + 5 + 1) * 60000);
+  await payments.reconcile();
+  const bt = B.byId(p.booking_id);
+  assert.equal(bt.status, 'cancelled');
+  assert.equal(bt.cancel_reason, 'payment_timeout');
+  assert.equal(db.get('SELECT status FROM payments WHERE id = ?', p.id).status, 'expired');
+  assert.ok(A.paidSlotsForDate(DAY).some((x) => x.startMs === slot));
+
+  // 4) دفع متأخر والموعد أصبح محجوزًا لعميل آخر → لا تأكيد، ويُطلب موعد بديل أو استرداد
+  const other = await bookPaid({ start: slot, phone: '0557777777' });
+  assert.equal(other.status, 200);
+  const p2 = db.get('SELECT * FROM payments ORDER BY id DESC');
+  await webhook(paidEvent('evt_o', H.simulatePay(p2.provider_invoice_id)));
+  assert.equal(B.byId(p2.booking_id).status, 'confirmed');
+  const late = await webhook(paidEvent('evt_late', H.simulatePay(p.provider_invoice_id)));
+  assert.equal(late.json.result, 'paid_slot_unavailable');
+  const bl = B.byId(p.booking_id);
+  assert.equal(bl.status, 'cancelled');
+  assert.equal(bl.cancel_reason, 'slot_unavailable_after_payment');
+  assert.ok(bl.needs_attention);
+  assert.match(await (await fetch(`${base}/b/${B.accessToken(bl)}`)).text(), /لم يُعتبر الحجز مؤكدًا/);
+
+  // الاسترداد عبر المزوّد
+  const pl = db.get('SELECT * FROM payments WHERE id = ?', p.id);
+  assert.equal(await payments.refund(pl.id, null, null), 'refunded');
+  assert.equal(B.byId(p.booking_id).needs_attention, null);
+});
+
+test('تعذر بدء الدفع لدى المزوّد يلغي الحجز المؤقت فورًا', async () => {
+  const u = H.addUser({ name: 'م', email: 'a@x.sa' });
+  H.addAvailability(u, 0, '16:00', '21:00');
+  H.enablePaid(base);
+  H.moyasar.failCreate = true;
+  const r = await bookPaid({ start: at(DAY, '16:00') });
+  assert.equal(r.status, 400);
+  assert.equal(r.json.code, 'payment_init_failed');
+  assert.equal(B.byId(db.get('SELECT id FROM bookings').id).cancel_reason, 'payment_init_failed');
+  assert.ok(A.paidSlotsForDate(DAY).some((x) => x.startMs === at(DAY, '16:00')));
+});
+
+test('الحجز المدفوع معطل تلقائيًا عند غياب مفاتيح الدفع أو السعر', async () => {
+  const u = H.addUser({ name: 'م', email: 'a@x.sa' });
+  H.addAvailability(u, 0, '16:00', '21:00');
+  H.enablePaid(base, { moyasar_secret_key: '' });
+  assert.equal(S.readiness().paidOpen, false);
+  const r = await bookPaid({ start: at(DAY, '16:00') });
+  assert.equal(r.json.code, 'paid_unavailable');
+  H.enablePaid(base, { paid_price_halalas: null });
+  const home = await (await fetch(`${base}/`)).text();
+  assert.match(home, /يُعلن السعر قريبًا/);
+  assert.match(home, /الحجز الإلكتروني قيد التفعيل/);
+  assert.match(home, /<html lang="ar" dir="rtl">/);
+});
+
+// ======================================================================
+test('«استشر الآن» لا يظهر إلا عند توفر مختص فعليًا لمدة الاستشارة كاملة', async () => {
+  const u = H.addUser({ name: 'م', email: 'a@x.sa' });
+  H.addAvailability(u, 0, '16:00', '21:00');
+  H.enablePaid(base);
+  const instant = async () => (await (await fetch(`${base}/api/paid/options`)).json()).instant.available;
+  assert.equal(await instant(), false, 'بدون إتاحة فورية');
+  db.run('UPDATE users SET instant_until = ? WHERE id = ?', NOW + 60 * 60000, u);
+  assert.equal(await instant(), false, 'الإتاحة أقصر من الحجز المؤقت + 60 دقيقة');
+  db.run('UPDATE users SET instant_until = ? WHERE id = ?', NOW + 120 * 60000, u);
+  assert.equal(await instant(), true);
+  S.setMany({ meeting_provider: 'manual' });
+  assert.equal(await instant(), false, 'يتطلب روابط اجتماع تلقائية');
+  S.setMany({ meeting_provider: 'daily' });
+
+  // عند الدفع: يُحجز المختص مؤقتًا، ثم تبدأ الاستشارة فور التأكيد
+  const r = await bookPaid({ mode: 'instant' });
+  assert.equal(r.status, 200, r.text);
+  assert.equal(await instant(), false, 'المختص محجوز مؤقتًا أثناء الدفع');
+  const again = await bookPaid({ mode: 'instant', phone: '0556666666' });
+  assert.equal(again.json.code, 'instant_unavailable');
+  assert.ok(again.json.earliest);
+  const p = db.get('SELECT * FROM payments');
+  time.setNowForTests(NOW + 4 * 60000);
+  const w = await webhook(paidEvent('evt_i', H.simulatePay(p.provider_invoice_id, { method: 'applepay' })));
+  assert.equal(w.json.result, 'confirmed');
+  const b = B.byId(p.booking_id);
+  assert.equal(b.start_at, NOW + 4 * 60000);
+  assert.equal(b.end_at - b.start_at, 60 * 60000);
+  const join = await fetch(`${base}/b/${B.accessToken(b)}/join`, { redirect: 'manual' });
+  assert.match(join.headers.get('location'), /\?t=tok_/);
+  assert.match(await (await fetch(`${base}/b/${B.accessToken(b)}`)).text(), /يمكنك بدء الاستشارة الآن/);
+});
+
+test('«استشر الآن» لا يظهر إذا كان لدى المختص حجز يتعارض', async () => {
+  const u = H.addUser({ name: 'م', email: 'a@x.sa' });
+  H.addAvailability(u, 0, '08:00', '21:00');
+  H.enablePaid(base, { paid_min_notice_min: 0 });
+  db.run('UPDATE users SET instant_until = ? WHERE id = ?', NOW + 240 * 60000, u);
+  assert.equal(A.instantStatus().available, true);
+  await bookPaid({ start: at(DAY, '09:00') });
+  await webhook(paidEvent('e1', H.simulatePay(db.get('SELECT provider_invoice_id i FROM payments').i)));
+  assert.equal(A.instantStatus().available, false);
+});
+
+// ======================================================================
+test('حماية المستندات: كل عميل يرى مستنداته فقط بروابط مؤقتة موقّعة', async () => {
+  H.addUser({ name: 'م', email: 'a@x.sa', freeMorning: 1 });
+  const ra = await bookFree({ phone: '0553000001' }, [{ name: 'مستند-أ.pdf', content: H.PDF }]);
+  const rb = await bookFree({ phone: '0553000002' }, [{ name: 'مستند-ب.pdf', content: H.PDF }]);
+  const a = B.byToken(tokenOf(ra.json.url));
+  const b = B.byToken(tokenOf(rb.json.url));
+  const docA = db.get('SELECT * FROM documents WHERE booking_id = ?', a.id);
+  const docB = db.get('SELECT * FROM documents WHERE booking_id = ?', b.id);
+  assert.equal(docA.original_name, 'مستند-أ.pdf');
+
+  const pageA = await (await fetch(`${base}${ra.json.url}`)).text();
+  const link = pageA.match(/href="(\/files\/\d+\?[^"]+)"/)[1].replace(/&amp;/g, '&');
+  const ok = await fetch(`${base}${link}`);
+  assert.equal(ok.status, 200);
+  assert.equal(ok.headers.get('cache-control'), 'private, no-store');
+  assert.match(ok.headers.get('content-security-policy'), /sandbox/);
+  assert.ok(!pageA.includes('مستند-ب.pdf'));
+
+  // تبديل رقم المستند أو العبث بالتوقيع
+  assert.equal((await fetch(`${base}${link.replace(`/files/${docA.id}`, `/files/${docB.id}`)}`)).status, 403);
+  assert.equal((await fetch(`${base}${link.slice(0, -3)}abc`)).status, 403);
+  // حتى رابط موقّع بجمهور حجز آخر يُرفض
+  const sec = H.mod('security');
+  assert.equal((await fetch(`${base}${sec.signFileLink(docB.id, `c${a.id}`)}`)).status, 403);
+  // رابط الموظف لا يعمل دون جلسة
+  assert.equal((await fetch(`${base}${sec.signFileLink(docA.id, 'u1')}`)).status, 403);
+  // انتهاء الصلاحية
+  time.setNowForTests(NOW + 11 * 60000);
+  assert.equal((await fetch(`${base}${link}`)).status, 403);
+  // التخزين خارج المجلد العام
+  assert.equal((await fetch(`${base}/private-files/${docA.stored_name}`)).status, 404);
+  assert.equal((await fetch(`${base}/data/private-files/${docA.stored_name}`)).status, 404);
+  // رابط حجز غير صحيح
+  assert.equal((await fetch(`${base}/b/${'x'.repeat(43)}`)).status, 404);
+});
+
+test('التحقق من نوع الملف الفعلي وحجمه', async () => {
+  H.addUser({ name: 'م', email: 'a@x.sa', freeMorning: 1 });
+  const fake = await bookFree({ phone: '0554000001' }, [{ name: 'virus.pdf', content: Buffer.from('MZ\x90\x00 not a pdf') }]);
+  assert.equal(fake.status, 400);
+  assert.match(fake.json.error, /لا يطابق امتداده/);
+  const exe = await bookFree({ phone: '0554000002' }, [{ name: 'run.exe', content: Buffer.from('MZ') }]);
+  assert.equal(exe.status, 400);
+  const big = await bookFree({ phone: '0554000003' }, [{ name: 'big.pdf', content: Buffer.concat([H.PDF, Buffer.alloc(10 * 1024 * 1024 + 10)]) }]);
+  assert.equal(big.status, 400);
+  assert.match(big.json.error, /يتجاوز 10/);
+  assert.equal(db.get('SELECT COUNT(*) c FROM bookings').c, 0);
+  const short = await bookFree({ phone: '0554000004', description: 'قصير' });
+  assert.equal(short.status, 400);
+  const badPhone = await bookFree({ phone: '0123' });
+  assert.match(badPhone.json.error, /رقم الجوال/);
+  const noConsent = await bookFree({ phone: '0554000005', consent: '' });
+  assert.match(noConsent.json.error, /الموافقة/);
+});
+
+// ======================================================================
+test('الترقية للموسعة لا تلغي المجانية إلا بعد نجاح الدفع، ثم تُرقّى قائمة الانتظار', async () => {
+  const u = H.addUser({ name: 'م', email: 'a@x.sa', freeMorning: 1 });
+  H.addAvailability(u, 0, '16:00', '21:00');
+  H.enablePaid(base);
+  const freeR = [];
+  for (let i = 0; i < 6; i++) freeR.push(await bookFree({ phone: `055500000${i}` }, i === 0 ? [{ name: 'وثيقة.pdf', content: H.PDF }] : []));
+  const wl = await bookFree({ phone: '0555000009', waitlist: '1' });
+  const fb = B.byToken(tokenOf(freeR[0].json.url));
+  const upgradeToken = tokenOf(freeR[0].json.url);
+
+  const home = await (await fetch(`${base}/?upgrade=${upgradeToken}`)).text();
+  assert.match(home, /يبقى قائمًا، ولن يُلغى إلا بعد نجاح الدفع/);
+
+  // الضغط على الترقية ثم إلغاء الدفع → المجانية باقية
+  await bookPaid({ start: at(DAY, '16:00'), upgrade: upgradeToken });
+  const firstPaid = db.get('SELECT * FROM bookings WHERE kind = ? ORDER BY id DESC', 'paid');
+  assert.equal(B.byId(fb.id).status, 'confirmed');
+  await fetch(`${base}/b/${B.accessToken(firstPaid)}/cancel`, { method: 'POST', redirect: 'manual' });
+  assert.equal(B.byId(fb.id).status, 'confirmed');
+
+  // ترقية ودفع ناجح → إلغاء المجانية تلقائيًا ونقل مستنداتها
+  await bookPaid({ start: at(DAY, '16:00'), upgrade: upgradeToken });
+  const p = db.get('SELECT * FROM payments ORDER BY id DESC');
+  assert.equal(B.byId(fb.id).status, 'confirmed');
+  await webhook(paidEvent('evt_u', H.simulatePay(p.provider_invoice_id)));
+  const fAfter = B.byId(fb.id);
+  assert.equal(fAfter.status, 'cancelled');
+  assert.equal(fAfter.cancel_reason, 'upgraded_to_paid');
+  assert.equal(fAfter.upgraded_to_id, p.booking_id);
+  assert.equal(db.get('SELECT COUNT(*) c FROM documents WHERE booking_id = ?', p.booking_id).c, 1);
+  // المقعد المحرر ذهب لأول من في قائمة الانتظار
+  assert.equal(B.byToken(tokenOf(wl.json.url)).status, 'confirmed');
+  assert.equal(A.freePeriodStatus(DAY, 'morning').booked, 6);
+});
+
+// ======================================================================
+test('لوحة الإدارة محمية بتسجيل الدخول والصلاحيات وحماية CSRF', async () => {
+  H.addUser({ name: 'المدير', email: 'admin@x.sa', role: 'admin' });
+  const c = H.addUser({ name: 'مستشار', email: 'c@x.sa', freeEvening: 1 });
+  H.addAvailability(c, 0, '16:00', '21:00');
+  H.enablePaid(base);
+
+  assert.equal((await adminGet('', '/admin')).headers.get('location'), '/admin/login');
+  assert.equal((await login('admin@x.sa', 'wrong-password1')).status, 401);
+  const { cookie } = await login('admin@x.sa');
+  assert.match(cookie, /^sid=/);
+  const dash = await adminGet(cookie, '/admin');
+  assert.equal(dash.status, 200);
+  assert.match(dash.text, /لوحة اليوم/);
+  const csrf = csrfOf(dash.text);
+  assert.ok(csrf);
+
+  // بدون رمز CSRF
+  const noCsrf = await fetch(`${base}/admin/settings`, { method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'price=10' });
+  assert.equal(noCsrf.status, 403);
+
+  // حجز مدفوع غير معيّن للمستشار → لا يراه
+  const r = await bookPaid({ start: at(DAY, '16:00') });
+  assert.equal(r.status, 200);
+  const pid = db.get('SELECT booking_id FROM payments').booking_id;
+  const freeR = await bookFree({ phone: '0551212121', period: 'evening' });
+  assert.equal(freeR.status, 200);
+  const otherAdmin = H.addUser({ name: 'آخر', email: 'o@x.sa' });
+  db.run('UPDATE booking_members SET user_id = ? WHERE booking_id = ?', otherAdmin, pid);
+  const cl = await login('c@x.sa');
+  assert.equal((await adminGet(cl.cookie, `/admin/bookings/${pid}`)).status, 404);
+  assert.equal((await adminGet(cl.cookie, '/admin/settings')).status, 403);
+  const fid = B.byToken(tokenOf(freeR.json.url)).id;
+  assert.equal((await adminGet(cl.cookie, `/admin/bookings/${fid}`)).status, 200, 'المناوب المسائي يرى حجوزات فترته');
+
+  // بوابة تعارض المصالح قبل الاطلاع على المستندات
+  const fr2 = await bookFree({ phone: '0551313131', period: 'evening' }, [{ name: 'م.pdf', content: H.PDF }]);
+  const b2 = B.byToken(tokenOf(fr2.json.url));
+  const detail = await adminGet(cookie, `/admin/bookings/${b2.id}`);
+  assert.match(detail.text, /مقفلة حتى إتمام مراجعة تعارض المصالح/);
+  assert.ok(!/href="\/files\//.test(detail.text));
+  const sec = H.mod('security');
+  const doc = db.get('SELECT id FROM documents WHERE booking_id = ?', b2.id);
+  const adminId = db.get("SELECT id FROM users WHERE email = 'admin@x.sa'").id;
+  assert.equal((await fetch(`${base}${sec.signFileLink(doc.id, `u${adminId}`)}`, { headers: { Cookie: cookie } })).status, 403);
+  await fetch(`${base}/admin/bookings/${b2.id}/conflict`, {
+    method: 'POST', redirect: 'manual', headers: { Cookie: cookie, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ _csrf: csrf, status: 'clear' }),
+  });
+  assert.equal(B.byId(b2.id).conflict_status, 'clear');
+  assert.equal((await fetch(`${base}${sec.signFileLink(doc.id, `u${adminId}`)}`, { headers: { Cookie: cookie } })).status, 200);
+
+  // حفظ السعر من لوحة الإدارة يظهر للعميل مع الضريبة
+  const settingsPage = await adminGet(cookie, '/admin/settings');
+  assert.equal(settingsPage.status, 200);
+  assert.match(settingsPage.text, /575 ريال/);
+
+  // قفل الحساب بعد محاولات فاشلة متكررة
+  for (let i = 0; i < 5; i++) await login('c@x.sa', 'bad-password-1');
+  assert.equal((await login('c@x.sa')).status, 401);
+});
+
+test('تسجيل محاولة الاتصال من اللوحة يحدّث الترتيب الفعلي', async () => {
+  H.addUser({ name: 'المدير', email: 'admin@x.sa', role: 'admin', freeMorning: 1 });
+  const r1 = await bookFree({ phone: '0557000001' });
+  const r2 = await bookFree({ phone: '0557000002' });
+  const b1 = B.byToken(tokenOf(r1.json.url));
+  const b2 = B.byToken(tokenOf(r2.json.url));
+  const { cookie } = await login('admin@x.sa');
+  const csrf = csrfOf((await adminGet(cookie, '/admin')).text);
+  const post = (id, outcome) => fetch(`${base}/admin/bookings/${id}/attempt`, {
+    method: 'POST', redirect: 'manual', headers: { Cookie: cookie, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ _csrf: csrf, outcome }),
+  });
+  await post(b1.id, 'no_answer');
+  assert.equal(A.queueInfo(B.byId(b2.id)).position, 1);
+  assert.equal(A.queueInfo(B.byId(b1.id)).position, 2);
+  await post(b2.id, 'reached');
+  assert.equal(B.byId(b2.id).status, 'in_progress');
+  assert.equal(A.queueInfo(B.byId(b1.id)).position, 1);
+  await post(b2.id, 'completed');
+  assert.equal(B.byId(b2.id).status, 'completed');
+  assert.equal(db.get('SELECT COUNT(*) c FROM call_attempts').c, 3);
+});
+
+test('سير عمل الإدارة: الصفحات والإعدادات والفريق والرأي المكتوب والسؤال التوضيحي', async () => {
+  const adminId = H.addUser({ name: 'المدير', email: 'admin@x.sa', role: 'admin' });
+  const c = H.addUser({ name: 'مستشار', email: 'c@x.sa' });
+  H.addAvailability(c, 0, '16:00', '21:00');
+  H.addAvailability(adminId, 0, '16:00', '21:00');
+  H.enablePaid(base);
+  const { cookie } = await login('admin@x.sa');
+  for (const path of ['/admin', '/admin/bookings', '/admin/calendar', '/admin/free', '/admin/schedule', '/admin/team', `/admin/team/${c}`, '/admin/payments', '/admin/settings', '/admin/integrations', '/admin/account', '/admin/bookings?kind=paid&status=confirmed&q=055']) {
+    const r = await adminGet(cookie, path);
+    assert.equal(r.status, 200, path);
+    assert.match(r.text, /dir="rtl"/);
+  }
+  const csrf = csrfOf((await adminGet(cookie, '/admin')).text);
+  const post = async (path, fields) => {
+    const r = await fetch(`${base}${path}`, {
+      method: 'POST', redirect: 'manual', headers: { Cookie: cookie, 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ _csrf: csrf, ...fields }),
+    });
+    const fl = (r.headers.get('set-cookie') || '').match(/aflash=([^;]+)/);
+    return { status: r.status, flash: fl ? JSON.parse(decodeURIComponent(fl[1])) : null };
+  };
+
+  // الأسعار: سعر شامل للضريبة
+  const s0 = S.getAll();
+  const set = await post('/admin/settings', {
+    paid_enabled: '1', price: '٤٦٠', vat_registered: '1', vat_rate: '15', price_includes_vat: '1', vat_number: '',
+    paid_duration_min: '60', paid_buffer_min: '15', paid_slot_step_min: '30', paid_min_notice_min: '180', paid_days_ahead: '30',
+    hold_minutes: '15', opinion_business_days: '5', followup_hours: '48', instant_enabled: '1', reminder_hours: '24,1',
+    office_name: s0.office_name, office_phone: '0112345678', office_email: '', office_address: '', office_license: '',
+    categories: s0.categories.join('\n'), scope_text: s0.scope_text + ' ', cancellation_text: s0.cancellation_text,
+    privacy_text: s0.privacy_text, terms_text: s0.terms_text, policies_reviewed: '1',
+  });
+  assert.equal(set.flash.type, 'success', JSON.stringify(set.flash));
+  const pb = S.priceBreakdown();
+  assert.deepEqual(pb, { subtotal: 40000, vat: 6000, total: 46000, vatRate: 15 });
+  assert.equal(S.getSetting('opinion_business_days'), 5);
+  assert.equal(S.getSetting('policy_version'), '1', 'المسافة الزائدة لا تعد تعديلًا بعد التنظيف');
+  const home = await (await fetch(`${base}/`)).text();
+  assert.match(home, /460 ريال/);
+  assert.match(home, /خلال 5 أيام عمل/);
+
+  // التكاملات: المفاتيح تُخزن مشفرة ولا تُعرض كاملة
+  const integ = await post('/admin/integrations', { site_url: base, meeting_provider: 'daily', sms_provider: '', smtp_port: '587', moyasar_secret_key: 'sk_test_newkey999' });
+  assert.equal(integ.flash.type, 'success', JSON.stringify(integ.flash));
+  const raw = db.get("SELECT value FROM settings WHERE key = 'moyasar_secret_key'").value;
+  assert.ok(raw.includes('enc:v1:') && !raw.includes('newkey999'));
+  const ip = await adminGet(cookie, '/admin/integrations');
+  assert.ok(!ip.text.includes('sk_test_newkey999'));
+  assert.equal(S.getSetting('moyasar_secret_key'), 'sk_test_newkey999');
+  assert.equal(S.getSetting('moyasar_webhook_secret'), 'whsec_test_123', 'الحقل الفارغ يُبقي القيمة');
+
+  // الفريق: إضافة عضو، التوافر، الإجازة
+  assert.equal((await post('/admin/team', { name: 'عضو جديد', email: 'n@x.sa', role: 'consultant', password: 'short' })).flash.type, 'error');
+  assert.equal((await post('/admin/team', { name: 'عضو جديد', email: 'n@x.sa', role: 'consultant', password: 'GoodPassword9' })).flash.type, 'success');
+  const nid = db.get("SELECT id FROM users WHERE email = 'n@x.sa'").id;
+  const av = await fetch(`${base}/admin/team/${nid}/availability`, {
+    method: 'POST', redirect: 'manual', headers: { Cookie: cookie, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: `_csrf=${encodeURIComponent(csrf)}&dow=0&start=16:00&end=18:00&dow=1&start=09:00&end=12:00`,
+  });
+  assert.equal(av.status, 303);
+  assert.equal(db.get('SELECT COUNT(*) c FROM availability WHERE user_id = ?', nid).c, 2);
+  await post(`/admin/team/${nid}/timeoff`, { start: DAY, end: DAY });
+  assert.equal(A.onLeave(nid, DAY), true);
+
+  // أيام العمل والإجازات والسعة
+  await post('/admin/holidays', { date: '2026-12-08', to: '2026-12-09', note: 'إجازة' });
+  assert.equal(A.isWorkDay('2026-12-08'), false);
+  assert.equal(A.isWorkDay('2026-12-09'), false);
+  H.addUser({ name: 'مناوب', email: 'f@x.sa', freeMorning: 1 });
+  await post('/admin/free/override', { date: DAY, period: 'morning', capacity: '2' });
+  assert.equal(A.freePeriodStatus(DAY, 'morning').capacity, 2);
+  await post('/admin/free/override', { date: DAY, period: 'morning', closed: '1', capacity: '' });
+  assert.equal(A.freePeriodStatus(DAY, 'morning').reason, 'closed_period');
+  const bad = await post('/admin/free', { free_morning_start: '11:00', free_morning_end: '10:00', free_evening_start: '18:00', free_evening_end: '19:00', free_duration_min: '10', free_buffer_min: '0', free_days_ahead: '7', free_max_attempts: '2' });
+  assert.equal(bad.flash.type, 'error');
+
+  // الإتاحة الفورية
+  await post('/admin/instant', { action: 'on', minutes: '120' });
+  assert.ok(db.get('SELECT instant_until FROM users WHERE id = ?', adminId).instant_until > NOW);
+  assert.equal(A.instantStatus().available, true);
+  await post('/admin/instant', { action: 'off' });
+  assert.equal(A.instantStatus().available, false);
+
+  // حجز مدفوع → تأكيد → إضافة عضو مع منع التضارب → تعديل الموعد → رأي مكتوب → سؤال توضيحي
+  const r = await bookPaid({ start: at(DAY, '16:00') });
+  assert.equal(r.status, 200, r.text);
+  const p = db.get('SELECT * FROM payments ORDER BY id DESC');
+  await webhook(paidEvent('evt_w', H.simulatePay(p.provider_invoice_id)));
+  const bid = p.booking_id;
+  const lead = B.members(bid)[0].id;
+  const other = lead === c ? adminId : c;
+  // العضو الآخر لديه حجز يتعارض؟ ننشئ واحدًا له في الساعة نفسها
+  db.run("INSERT INTO bookings (kind, status, access_hash, client_name, client_phone, category, description, start_at, end_at, consent_at, created_at, updated_at) VALUES ('paid','confirmed','h-x','س','966500000000','عمالي','وصف طويل بما يكفي للاختبار هنا', ?, ?, 0, 0, 0)", at(DAY, '16:30'), at(DAY, '17:30'));
+  const xid = db.get("SELECT id FROM bookings WHERE access_hash = 'h-x'").id;
+  db.run('INSERT INTO booking_members (booking_id, user_id, is_lead) VALUES (?, ?, 1)', xid, other);
+  const addBad = await post(`/admin/bookings/${bid}/members/add`, { user_id: String(other) });
+  assert.equal(addBad.flash.type, 'error');
+  assert.match(addBad.flash.msg, /تتعارض/);
+  db.run('DELETE FROM booking_members WHERE booking_id = ?', xid);
+  assert.equal((await post(`/admin/bookings/${bid}/members/add`, { user_id: String(other) })).flash.type, 'success');
+  assert.equal(B.members(bid).length, 2);
+  // تعديل الموعد إلى وقت فيه حجز آخر يُرفض
+  db.run('INSERT INTO booking_members (booking_id, user_id, is_lead) VALUES (?, ?, 1)', xid, other);
+  const rs = await post(`/admin/bookings/${bid}/reschedule`, { date: DAY, time: '17:00' });
+  assert.equal(rs.flash.type, 'error');
+  const rs2 = await post(`/admin/bookings/${bid}/reschedule`, { date: '2026-12-13', time: '16:00' });
+  assert.equal(rs2.flash.type, 'success', JSON.stringify(rs2.flash));
+  assert.equal(B.byId(bid).start_at, at('2026-12-13', '16:00'));
+
+  // عضو غير معيّن لا يستطيع دخول الاجتماع
+  const n = await login('n@x.sa', 'GoodPassword9');
+  assert.equal((await adminGet(n.cookie, `/admin/bookings/${bid}`)).status, 404);
+
+  // الرأي المكتوب: رفع PDF وتسليمه
+  const fd = new FormData();
+  fd.append('summary', 'ملخص الوقائع والرأي القانوني والخيارات والخطوات المقترحة.');
+  fd.append('deliver', '1');
+  fd.append('files', new Blob([H.PDF]), 'الرأي.pdf');
+  const up = await fetch(`${base}/admin/bookings/${bid}/opinion?_csrf=${encodeURIComponent(csrf)}`, { method: 'POST', body: fd, headers: { Cookie: cookie }, redirect: 'manual' });
+  assert.equal(up.status, 303);
+  const op = B.opinion(bid);
+  assert.ok(op.delivered_at && op.document_id);
+  assert.equal(B.byId(bid).status, 'completed');
+  const token = B.accessToken(B.byId(bid));
+  const page = await (await fetch(`${base}/b/${token}`)).text();
+  assert.match(page, /فتح الرأي المكتوب/);
+  const opLink = page.match(new RegExp(`href="(/files/${op.document_id}\\?[^"]+)"`))[1].replace(/&amp;/g, '&');
+  assert.equal((await fetch(`${base}${opLink}`)).status, 200);
+
+  // سؤال توضيحي واحد خلال 48 ساعة
+  const ask = (q) => fetch(`${base}/b/${token}/followup`, { method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ question: q }) });
+  await ask('هل يمكن تقديم الشكوى إلكترونيًا؟');
+  assert.ok(B.followup(bid));
+  await ask('سؤال ثانٍ لا يجب قبوله إطلاقًا');
+  assert.equal(B.followup(bid).question, 'هل يمكن تقديم الشكوى إلكترونيًا؟');
+  assert.equal((await post(`/admin/bookings/${bid}/followup`, { answer: 'نعم عبر المنصة.' })).flash.type, 'success');
+  assert.match(await (await fetch(`${base}/b/${token}`)).text(), /نعم عبر المنصة/);
+
+  // انتهاء مهلة السؤال
+  const b2 = await bookPaid({ start: at('2026-12-13', '18:00'), phone: '0551112222' });
+  assert.equal(b2.status, 200, b2.text);
+  const p2 = db.get('SELECT * FROM payments ORDER BY id DESC');
+  await webhook(paidEvent('evt_w2', H.simulatePay(p2.provider_invoice_id)));
+  B.saveOpinion(p2.booking_id, { summary: 'ملخص', deliver: true }, adminId);
+  time.setNowForTests(time.now() + 49 * 3600000);
+  assert.equal(B.followupWindow(B.byId(p2.booking_id)).open, false);
+});

@@ -1,0 +1,227 @@
+'use strict';
+const { get, all, run } = require('./db');
+const { encrypt, decrypt } = require('./security');
+const config = require('./config');
+
+const SECRET_KEYS = new Set([
+  'moyasar_secret_key',
+  'moyasar_webhook_secret',
+  'daily_api_key',
+  'taqnyat_token',
+  'unifonic_app_sid',
+  'smtp_pass',
+]);
+
+const DEFAULTS = {
+  // بيانات المكتب
+  office_name: 'مكتب المحامي محمد إبراهيم الشهراني للمحاماة والتوثيق والاستشارات القانونية',
+  office_phone: '',
+  office_email: '',
+  office_address: '',
+  office_license: '',
+  site_url: config.BASE_URL,
+
+  // أيام العمل (0 = الأحد ... 6 = السبت)
+  work_days: [0, 1, 2, 3, 4],
+  categories: [
+    'أحوال شخصية وأسرة',
+    'عمالي',
+    'تجاري وشركات',
+    'عقاري وإيجارات',
+    'جزائي',
+    'إداري',
+    'تنفيذ',
+    'توثيق وعقود',
+    'أخرى',
+  ],
+
+  // الاستشارة المجانية
+  free_enabled: true,
+  free_duration_min: 10,
+  free_buffer_min: 0,
+  free_morning_start: '10:00',
+  free_morning_end: '11:00',
+  free_evening_start: '18:00',
+  free_evening_end: '19:00',
+  free_max_per_period: null, // حد أعلى اختياري لسعة الفترة
+  free_days_ahead: 7,
+  free_waitlist_enabled: true,
+  free_max_attempts: 2,
+
+  // الاستشارة الموسعة
+  paid_enabled: false, // تفعيل الحجز المدفوع للعملاء (لا يعمل إلا مع اكتمال الإعداد)
+  paid_price_halalas: null, // لا يوجد سعر افتراضي
+  vat_registered: false,
+  vat_rate: 15,
+  price_includes_vat: false,
+  vat_number: '',
+  paid_duration_min: 60,
+  paid_buffer_min: 15,
+  paid_slot_step_min: 30,
+  paid_min_notice_min: 180,
+  paid_days_ahead: 30,
+  hold_minutes: 15,
+  opinion_business_days: 3,
+  followup_hours: 48,
+  instant_enabled: true,
+  reminder_hours: [24, 1],
+
+  // النصوص والسياسات (مسودات قابلة للتعديل — يجب أن يراجعها المكتب)
+  policies_reviewed: false,
+  policy_version: '1',
+  scope_text:
+    'تقتصر الاستشارة على الموضوع والوقائع والمستندات التي يقدّمها العميل عند الحجز، ويُبنى الرأي على صحتها واكتمالها.\n\n' +
+    'لا تشمل الاستشارة الترافع أو تمثيل العميل أمام أي جهة، ولا صياغة العقود أو المذكرات، ما لم يُتفق على ذلك كتابيًا باتفاق مستقل.\n\n' +
+    'الرأي القانوني تقدير مهني وفق الأنظمة المعمول بها في المملكة العربية السعودية، ولا يُعد ضمانًا لنتيجة قضائية أو إدارية.',
+  cancellation_text:
+    'يمكن طلب إلغاء الاستشارة الموسعة أو تعديل موعدها قبل 24 ساعة على الأقل من الموعد، ويُسترد المبلغ كاملًا.\n\n' +
+    'إذا تعذّر على المكتب تقديم الخدمة لأي سبب، بما في ذلك وجود تعارض مصالح، يُعرض على العميل موعد بديل أو استرداد المبلغ كاملًا.\n\n' +
+    'تُعاد المبالغ المستردة إلى وسيلة الدفع نفسها خلال المدة التي يحددها مزوّد الدفع والبنك.',
+  privacy_text:
+    'نجمع الاسم ورقم الجوال والبريد (إن وُجد) ووصف الموضوع والمستندات لغرض تقديم الاستشارة والتواصل معك فقط.\n\n' +
+    'تُحفظ المستندات في تخزين خاص غير متاح للعموم، ولا يطّلع عليها إلا أعضاء المكتب المكلّفون بموضوعك، وتُتاح لك عبر رابط خاص بحجزك.\n\n' +
+    'لا نجمع بيانات البطاقات ولا نخزّنها؛ تتم عملية الدفع لدى مزوّد الدفع مباشرة.\n\n' +
+    'نتعامل مع بياناتك وفق نظام حماية البيانات الشخصية في المملكة العربية السعودية، ويمكنك طلب حذف بياناتك بالتواصل مع المكتب ما لم يلزم الاحتفاظ بها نظامًا.',
+  terms_text:
+    'طلب الاستشارة أو حجزها لا يعني قبول المكتب الترافع أو التوكيل في الموضوع، ولا ينشئ علاقة تمثيل قانوني.\n\n' +
+    'يراجع المكتب تعارض المصالح قبل الاطلاع التفصيلي على الموضوع، وقد يعتذر عن تقديم الخدمة عند وجود تعارض مع استرداد كامل المبلغ المدفوع.\n\n' +
+    'الاستشارة المجانية توجيه أولي هاتفي لمدة محدودة، ولا تتضمن رأيًا مكتوبًا أو صياغة مستندات.\n\n' +
+    'العميل مسؤول عن صحة البيانات والمستندات المقدّمة، والرأي المكتوب للاستخدام الشخصي للعميل في الموضوع المحدد.',
+
+  // التكاملات
+  payment_provider: 'moyasar',
+  moyasar_secret_key: '',
+  moyasar_webhook_secret: '',
+  meeting_provider: '', // 'daily' | 'manual'
+  daily_api_key: '',
+  sms_provider: '', // 'taqnyat' | 'unifonic'
+  taqnyat_token: '',
+  taqnyat_sender: '',
+  unifonic_app_sid: '',
+  unifonic_sender: '',
+  smtp_host: '',
+  smtp_port: 587,
+  smtp_secure: false,
+  smtp_user: '',
+  smtp_pass: '',
+  smtp_from: '',
+  notify_staff_sms: true,
+};
+
+let cache = null;
+function load() {
+  if (cache) return cache;
+  const s = structuredClone(DEFAULTS);
+  for (const row of all('SELECT key, value FROM settings')) {
+    if (!(row.key in DEFAULTS)) continue;
+    try {
+      let v = JSON.parse(row.value);
+      if (SECRET_KEYS.has(row.key) && v) v = decrypt(v);
+      s[row.key] = v;
+    } catch {
+      /* تجاهل القيم التالفة */
+    }
+  }
+  cache = s;
+  return s;
+}
+function getAll() {
+  return load();
+}
+function getSetting(key) {
+  return load()[key];
+}
+function setMany(obj) {
+  const t = Date.now();
+  for (const [k, v] of Object.entries(obj)) {
+    if (!(k in DEFAULTS)) throw new Error(`إعداد غير معروف: ${k}`);
+    const stored = SECRET_KEYS.has(k) && v ? encrypt(v) : v;
+    run(
+      'INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
+      k,
+      JSON.stringify(stored),
+      t,
+    );
+  }
+  cache = null;
+}
+function resetCache() {
+  cache = null;
+}
+
+function mask(v) {
+  if (!v) return '';
+  const s = String(v);
+  return s.length <= 8 ? '••••' : `${s.slice(0, 4)}••••${s.slice(-4)}`;
+}
+
+// ---------- السعر والضريبة ----------
+function priceBreakdown(s = load()) {
+  const price = s.paid_price_halalas;
+  if (!Number.isInteger(price) || price <= 0) return null;
+  if (!s.vat_registered) return { subtotal: price, vat: 0, total: price, vatRate: 0 };
+  const r = Number(s.vat_rate) / 100;
+  if (s.price_includes_vat) {
+    const subtotal = Math.round(price / (1 + r));
+    return { subtotal, vat: price - subtotal, total: price, vatRate: Number(s.vat_rate) };
+  }
+  const vat = Math.round(price * r);
+  return { subtotal: price, vat, total: price + vat, vatRate: Number(s.vat_rate) };
+}
+function fmtSAR(halalas) {
+  if (halalas == null) return '';
+  const v = halalas / 100;
+  const str = Number.isInteger(v) ? v.toLocaleString('en-US') : v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `${str} ريال`;
+}
+
+// ---------- جاهزية التشغيل ----------
+function paymentMode(s = load()) {
+  const k = s.moyasar_secret_key || '';
+  if (!k) return 'none';
+  if (k.startsWith('sk_test_')) return 'test';
+  if (k.startsWith('sk_live_')) return 'live';
+  return 'unknown';
+}
+function readiness() {
+  const s = load();
+  const consultants = get(
+    `SELECT COUNT(*) c FROM users u WHERE u.active = 1 AND u.is_consultant = 1 AND u.accepts_paid = 1
+     AND EXISTS (SELECT 1 FROM availability a WHERE a.user_id = u.id)`,
+  ).c;
+  const freeConsultants = get(
+    'SELECT COUNT(*) c FROM users WHERE active = 1 AND is_consultant = 1 AND (free_morning = 1 OR free_evening = 1)',
+  ).c;
+  const siteUrlOk = /^https:\/\//.test(s.site_url || '') || (!config.isProd && /^http:\/\/(localhost|127\.0\.0\.1)/.test(s.site_url || ''));
+  const checks = [
+    { key: 'price', label: 'سعر الاستشارة الموسعة', ok: !!priceBreakdown(s), required: true, hint: 'حدّد السعر من الإعدادات. لا يُعرض سعر افتراضي.' },
+    { key: 'payment', label: 'مفاتيح بوابة الدفع (ميسّر)', ok: !!(s.moyasar_secret_key && s.moyasar_webhook_secret), required: true, hint: 'أدخل المفتاح السري وسرّ الإشعارات (Webhook) من لوحة ميسّر.' },
+    { key: 'site_url', label: 'رابط الموقع العام (HTTPS)', ok: siteUrlOk, required: true, hint: 'مطلوب لاستقبال إشعارات الدفع وإرسال روابط الحجز.' },
+    { key: 'meeting', label: 'وسيلة الاجتماعات المرئية', ok: s.meeting_provider === 'manual' || (s.meeting_provider === 'daily' && !!s.daily_api_key), required: true, hint: 'اختر Daily (روابط تلقائية خاصة) أو الإدخال اليدوي للرابط.' },
+    { key: 'consultants', label: 'مستشار واحد على الأقل بجدول توافر للمدفوعة', ok: consultants > 0, required: true, hint: 'أضف جدول التوافر من صفحة الفريق.' },
+    { key: 'policies', label: 'مراجعة السياسات والنصوص واعتمادها', ok: !!s.policies_reviewed, required: true, hint: 'راجع نطاق الخدمة وسياسة الإلغاء والخصوصية والشروط ثم اعتمدها.' },
+    { key: 'free_consultants', label: 'مستشار مناوب للاستشارات المجانية', ok: freeConsultants > 0, required: false, hint: 'بدونه تُعرض الفترات المجانية مغلقة.' },
+    { key: 'notifications', label: 'وسيلة إرسال التأكيدات والتذكيرات (SMS/بريد)', ok: !!(smsConfigured(s) || s.smtp_host), required: false, hint: 'اختياري: بدونها لا تُرسل رسائل، ويبقى رابط الحجز ظاهرًا للعميل.' },
+  ];
+  const paidReady = checks.filter((c) => c.required).every((c) => c.ok);
+  return { checks, paidReady, paidOpen: paidReady && !!s.paid_enabled, mode: paymentMode(s) };
+}
+function smsConfigured(s = load()) {
+  if (s.sms_provider === 'taqnyat') return !!(s.taqnyat_token && s.taqnyat_sender);
+  if (s.sms_provider === 'unifonic') return !!(s.unifonic_app_sid && s.unifonic_sender);
+  return false;
+}
+function instantPossible(s = load()) {
+  return !!s.instant_enabled && s.meeting_provider === 'daily' && !!s.daily_api_key;
+}
+function siteUrl(req) {
+  const s = load();
+  if (s.site_url) return s.site_url.replace(/\/+$/, '');
+  if (req) return `${req.protocol}://${req.get('host')}`;
+  return `http://localhost:${config.PORT}`;
+}
+
+module.exports = {
+  DEFAULTS, SECRET_KEYS, getAll, getSetting, setMany, resetCache, mask,
+  priceBreakdown, fmtSAR, readiness, paymentMode, smsConfigured, instantPossible, siteUrl,
+};
