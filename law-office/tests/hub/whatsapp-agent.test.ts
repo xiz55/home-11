@@ -53,7 +53,8 @@ describe('وكيل واتساب مع برنامج المكتب', () => {
     groupId: GROUP,
     digestDay: 0,
     digestTime: '07:30',
-    remind: { hearing: [1440, 120], consultation: [60], meeting: [60], deadline: [2880], task: [2880] },
+    remind: { hearing: [1440, 120], consultation: [60], meeting: [60], deadline: [1440, 60], task: [1440, 60] },
+    promptFile: '',
     confirmMinutes: 15,
     groupMode: 'all',
     historyMessages: 30,
@@ -197,6 +198,27 @@ describe('وكيل واتساب مع برنامج المكتب', () => {
     expect(c.length).toBe(1);
     expect(c[0].t).toContain(`@${STAFF_PHONE}`);
     expect(c[0].m).toEqual([`${STAFF_PHONE}@s.whatsapp.net`]);
+  });
+
+  it('8b. تذكير المهمة قبل يوم ثم قبل ساعة (مهمة دون وقت ← 9:00 صباحًا)', async () => {
+    const out: string[] = [];
+    const sch = new Scheduler({ office, store, cfg, log: silent, agent, send: async (t: string) => void out.push(t), now: clock.now });
+    const mine = () => out.filter((t) => t.includes('تجهيز مذكرة الرد'));
+    // الاستحقاق الأربعاء 2026-12-02 الساعة 9:00 الرياض = 06:00Z
+    clock.t = new Date('2026-12-01T05:00:00.000Z').getTime(); // قبل 25 ساعة: لا شيء
+    await sch.reminders();
+    expect(mine().length).toBe(0);
+    clock.t = new Date('2026-12-01T06:05:00.000Z').getTime(); // قبل يوم تقريبًا
+    await sch.reminders();
+    await sch.reminders();
+    expect(mine().length).toBe(1);
+    expect(mine()[0]).toContain('تذكير مهمة');
+    clock.t = new Date('2026-12-02T05:10:00.000Z').getTime(); // قبل 50 دقيقة
+    await sch.reminders();
+    expect(mine().length).toBe(2);
+    clock.t = new Date('2026-12-02T07:00:00.000Z').getTime(); // بعد الموعد: لا تذكير
+    await sch.reminders();
+    expect(mine().length).toBe(2);
   });
 
   it('9. مهمة جديدة من البرنامج تُبلّغ في القروب، وما أنشأه الوكيل لا يتكرر', async () => {

@@ -1,4 +1,5 @@
 // عقل الوكيل: Claude مع أدوات برنامج المكتب، وسجل لكل محادثة، وتأكيد إلزامي (في الكود) قبل التعديلات المهمة.
+import fs from 'node:fs';
 import Anthropic from '@anthropic-ai/sdk';
 import { TOOL_DEFS, confirmationNeeded, runTool } from './tools.js';
 import { riyadh, dayName } from './time.js';
@@ -6,6 +7,25 @@ import { riyadh, dayName } from './time.js';
 export const NO_REPLY = '<لا_رد>';
 const CONFIRM_RE = /^\s*(تأكيد|تاكيد|أكد|اكد|أؤكد|نعم\s*أكد|نعم\s*اكد|موافق|تم\s*التأكيد)\s*[.!]?\s*$/;
 const CANCEL_RE = /^\s*(إلغاء|الغاء|ألغ|الغ|لا|تراجع)\s*[.!]?\s*$/;
+
+/** تعليمات صاحب المكتب الخاصة من prompt.md (تُقرأ عند كل رسالة، فالتعديل يسري دون إعادة تشغيل). */
+function customPrompt(file) {
+  try {
+    // تُتجاهل التعليقات <!-- --> والأسطر المعطلة التي تبدأ بـ #
+    const t = file
+      ? fs
+          .readFileSync(file, 'utf8')
+          .replace(/<!--[\s\S]*?-->/g, '')
+          .split('\n')
+          .filter((l) => !l.trim().startsWith('#'))
+          .join('\n')
+          .trim()
+      : '';
+    return t ? `\n\nتعليمات صاحب المكتب (التزم بها ما لم تخالف قواعد الأمان أعلاه):\n${t}` : '';
+  } catch {
+    return '';
+  }
+}
 
 function systemPrompt({ now, members, context, senderName }) {
   const t = riyadh(now);
@@ -71,7 +91,7 @@ export class Agent {
       const res = await this.client.messages.create({
         model: cfg.model,
         max_tokens: 1200,
-        system: systemPrompt({ now: this.now(), members, context, senderName }),
+        system: systemPrompt({ now: this.now(), members, context, senderName }) + customPrompt(cfg.promptFile),
         tools: TOOL_DEFS,
         messages,
       });

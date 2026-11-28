@@ -45,13 +45,17 @@ export function loadConfig(env = process.env) {
       hearing: minutes(env.REMIND_HEARING_MIN, '1440,120'),
       consultation: minutes(env.REMIND_CONSULTATION_MIN, '60'),
       meeting: minutes(env.REMIND_MEETING_MIN, '60'),
-      deadline: minutes(env.REMIND_DEADLINE_MIN, '2880'),
-      task: minutes(env.REMIND_DEADLINE_MIN, '2880'),
+      // المهام: قبل يوم وقبل ساعة من وقت الاستحقاق (المهمة دون وقت تُحسب الساعة 9:00 صباحًا)
+      task: minutes(env.REMIND_TASK_MIN, '1440,60'),
+      // المواعيد النهائية الإجرائية (مثل آخر موعد لتقديم مذكرة أو اعتراض)
+      deadline: minutes(env.REMIND_DEADLINE_MIN, '1440,60'),
     },
     historyMessages: Number(env.HISTORY_MESSAGES || 30),
     // all = يرد على كل رسالة في القروب (ويصمت إن لم تكن موجهة له)، mention = فقط عند ذكره أو الرد عليه
     groupMode: env.GROUP_MODE === 'mention' ? 'mention' : 'all',
     confirmMinutes: Number(env.CONFIRM_MINUTES || 15),
     logLevel: env.LOG_LEVEL || 'info',
+    // تعليماتك الخاصة للوكيل (أسلوب، أوامر، قواعد إضافية) — تُضاف إلى تعليماته الأساسية
+    promptFile: path.resolve(env.PROMPT_FILE || './prompt.md'),
   };
 }
