@@ -16,3 +16,16 @@ contextBridge.exposeInMainWorld('lawApi', {
     return () => ipcRenderer.removeListener(event, h);
   },
 });
+
+// Claude داخل البرنامج (جلسة منفصلة معزولة): الواجهة تحدد مكان العرض فقط
+contextBridge.exposeInMainWorld('lawAssistant', {
+  show(r: { x: number; y: number; width: number; height: number }) {
+    ipcRenderer.send('assistant:show', { x: Number(r.x), y: Number(r.y), width: Number(r.width), height: Number(r.height) });
+  },
+  hide() {
+    ipcRenderer.send('assistant:hide');
+  },
+  home() {
+    ipcRenderer.send('assistant:home');
+  },
+});

@@ -17,6 +17,7 @@ import { setBlobEnsurer } from './services/documents';
 import { attachmentPath } from './paths';
 import { HubClient } from '../sync/hubClient';
 import { HubController } from '../hub/controller';
+import { setupAssistant } from './assistant';
 import { getState } from '../sync/local';
 import { safeStorage } from 'electron';
 
@@ -279,6 +280,7 @@ function createWindow() {
         ses.locked = true;
         mainWindow!.webContents.send('session:locked');
       }
+      assistant?.hide();
       mainWindow!.hide();
       ensureTray();
       if (!trayHintShown && process.platform === 'win32') {
@@ -308,6 +310,7 @@ function createWindow() {
 }
 
 let quitting = false;
+let assistant: ReturnType<typeof setupAssistant> | null = null;
 let tray: Tray | null = null;
 let trayHintShown = false;
 
@@ -613,6 +616,7 @@ app.whenReady().then(() => {
   try {
     core = new AppCore(dataDir, platformFor(() => mainWindow), () => new Date(), { extractWorkerFile: path.join(__dirname, 'extract-worker.mjs').replace(`app.asar${path.sep}`, `app.asar.unpacked${path.sep}`) });
     core.onLocked = (key) => {
+      assistant?.hide();
       const id = Number(key.replace('wc-', ''));
       for (const w of BrowserWindow.getAllWindows()) if (w.webContents.id === id) w.webContents.send('session:locked');
     };
@@ -628,6 +632,14 @@ app.whenReady().then(() => {
   hardenSession();
   registerAppProtocol();
   registerIpc();
+  // Claude داخل البرنامج: يُعرض فقط لجلسة مفتوحة غير مقفلة
+  assistant = setupAssistant({
+    canShow: (e) => {
+      const s = core?.sessions.get(`wc-${e.sender.id}`);
+      return !!s && !s.locked;
+    },
+  });
+  (globalThis as { __lawAssistant?: unknown }).__lawAssistant = assistant;
   createWindow();
   startScheduler();
 });
