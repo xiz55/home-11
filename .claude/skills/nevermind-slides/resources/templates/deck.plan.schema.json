@@ -1,0 +1,124 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "nevermind-slides/deck.plan.schema.json",
+  "title": "Nevermind deck plan",
+  "description": "Input of `deck_helper.py plan-lint` and `scaffold`. The validator in deck_helper.py is hand-written and enforces this shape plus the design rules documented in references/deck-plan.md.",
+  "type": "object",
+  "required": ["title", "slides"],
+  "additionalProperties": true,
+  "properties": {
+    "title": { "type": "string", "minLength": 1 },
+    "lang": { "enum": ["ar", "en"], "default": "ar" },
+    "advisor": { "type": "boolean", "default": false, "description": "Turn on the representation advice in plan-lint (advisory A-codes, never errors). plan-advise works either way." },
+    "audience": { "enum": ["general", "practitioner", "expert"], "default": "general", "description": "Who reads the deck; experts get tables for exact values sooner" },
+    "theme": {
+      "type": "object",
+      "description": "Either a preset name from themes.json, custom tokens, or a preset plus overrides.",
+      "properties": {
+        "preset": { "type": "string", "description": "Key in resources/templates/themes.json" },
+        "paper": { "$ref": "#/definitions/color" },
+        "ink": { "$ref": "#/definitions/color" },
+        "muted": { "$ref": "#/definitions/color" },
+        "line": { "$ref": "#/definitions/color" },
+        "accent": { "$ref": "#/definitions/color" },
+        "accent2": { "$ref": "#/definitions/color" },
+        "surface": { "$ref": "#/definitions/color" },
+        "radius": { "type": ["number", "string"], "description": "px number or CSS length" }
+      }
+    },
+    "fonts": {
+      "type": "object",
+      "properties": {
+        "pairing": { "enum": ["thmanyah", "qahwa", "setabr", "kufi", "sans", "open"], "default": "thmanyah" }
+      }
+    },
+    "mode": { "enum": ["morph-and-zoom", "morph-only", "classic"], "default": "morph-and-zoom" },
+    "image_source": { "enum": ["generate", "web", "none"], "default": "none" },
+    "slides": {
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 24,
+      "items": { "$ref": "#/definitions/slide" }
+    }
+  },
+  "definitions": {
+    "color": { "type": "string", "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$" },
+    "slide": {
+      "type": "object",
+      "required": ["id", "title", "role", "layout"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]*$" },
+        "title": { "type": "string", "description": "Short label used as data-title and in the overview grid" },
+        "role": { "enum": ["cover", "section", "concept", "mechanism", "evidence", "comparison", "process", "quote", "summary", "closing"] },
+        "layout": { "type": "string", "description": "short name (cover section split split-rev hero stat cards compare diagram timeline quote center list) or a real nm-l-* composition without the prefix (title, hero-figure, bento-4, cards-3, stat-row, rail, steps, ...)" },
+        "content": {
+          "type": "object",
+          "description": "Optional description of the slide's information (NM-29). plan-advise turns it into a suggested representation, acts and Morph. Absent: no advice, the tools behave as before.",
+          "properties": {
+            "kind": { "enum": ["concept", "comparison", "process", "causal", "data", "finding", "argument", "definition", "hierarchy", "part-whole", "timeline", ""] },
+            "items": { "type": "integer", "minimum": 0, "description": "How many elements the information has (steps, parts, points)" },
+            "dimensions": { "type": "object", "properties": { "options": { "type": "integer" }, "criteria": { "type": "integer" } } },
+            "quantities": { "type": "array", "items": { "type": "object", "properties": { "label": { "type": "string" }, "value": { "type": ["number", "string"] }, "unit": { "type": "string" } } }, "description": "The numbers, in order; a chart visual is drawn from them" },
+            "sequence": { "enum": ["ordered", "unordered", "cyclic"] },
+            "formula": { "type": ["boolean", "string"], "description": "true, or the formula itself (MathML or TeX) so --apply can write the equation" },
+            "detail": { "enum": ["overview", "standard", "deep"] },
+            "entities": { "type": "array", "items": { "type": "string" }, "description": "Named things the slide talks about; shared with the previous slide they suggest Morph" }
+          }
+        },
+        "visual": {
+          "type": "object",
+          "properties": {
+            "type": { "enum": ["anatomy", "image", "diagram", "chart", "motion", "table", "equation", "none"] },
+            "ref": { "type": "string", "description": "anatomy: figure name (needs <ref>.brief.json); image: intended file stem" },
+            "mode": { "enum": ["static", "animated"], "description": "required for anatomy" },
+            "diagram_type": { "type": "string", "description": "nm-diagram data-type (flow tree cycle hub swimlane sequence timeline layers matrix funnel pyramid venn compare bars line donut gauge stat) or an alias (bar column area pie stack network graph kpi)" },
+            "query": { "type": "string", "description": "image search or generation prompt" },
+            "columns": { "type": "array", "minItems": 2, "items": { "type": ["string", "number"] }, "description": "table: header labels" },
+            "rows": { "type": "array", "items": { "type": "array", "items": { "type": ["string", "number"] } }, "description": "table: body rows, each with one cell per column (8 rows x 6 columns at most to stay at 20px or more)" },
+            "row_headers": { "type": "boolean", "description": "table: the first column labels the rows (default true)" },
+            "highlight": { "type": "string", "description": "table: static emphasis, for example \"r2 c3\" (body row 2, data column 3)" },
+            "caption": { "type": "string", "description": "table or equation: a caption under the visual" },
+            "mathml": { "type": "string", "description": "equation: one native <math> element (the default, needs no library); data-term=\"x\" on a part links it to the same term on the next slide" },
+            "tex": { "type": "string", "description": "equation: TeX without $ delimiters; scaffold stages the optional Temml converter. \\data{term=x}{...} links a term" },
+            "why": { "type": "string", "description": "Why this representation (plan-advise --apply writes the reason here)" },
+            "locked": { "type": "boolean", "default": false, "description": "plan-advise never changes a locked visual" },
+            "lines": { "type": "array", "items": { "type": "object", "properties": { "mathml": { "type": "string" }, "tex": { "type": "string" }, "note": { "type": "string" } } }, "description": "equation: a derivation, one formula per line with an optional note; step target visual:line reveals them in order" }
+          }
+        },
+        "rel": { "enum": ["next", "deeper", "back-out", "chapter", "contrast", "time"], "default": "next" },
+        "transition": { "enum": ["auto", "fade-through", "push", "zoom-through", "iris", "wipe", "curtain", "depth", "fold", "dissolve", "none"], "default": "auto" },
+        "morph": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Shared element ids carried from the previous slide. Conventional ids: title, kicker, visual, stat, body1..bodyN."
+        },
+        "steps": {
+          "type": "array",
+          "maxItems": 6,
+          "items": {
+            "type": "object",
+            "required": ["act"],
+            "properties": {
+              "act": { "enum": ["reveal", "zoom", "highlight", "focus", "detail", "lens", "pins", "slice", "draw"] },
+              "target": { "type": "string", "description": "headline | kicker | visual | visual:<mode> (diagram: rank node edge series; table: row col; derivation: line) | stat | body | bodyN | node:<id> | any element id" },
+              "note": { "type": "string" }
+            }
+          }
+        },
+        "text": {
+          "type": "object",
+          "properties": {
+            "kicker": { "type": "string" },
+            "headline": { "type": "string", "description": "At most 9 words" },
+            "body": { "type": "array", "maxItems": 5, "items": { "type": "string", "description": "At most 18 words" } },
+            "stat": {
+              "type": "object",
+              "properties": { "value": { "type": "string" }, "label": { "type": "string" } }
+            }
+          }
+        },
+        "speaker_note": { "type": "string" }
+      }
+    }
+  }
+}
