@@ -725,6 +725,10 @@ test('سير عمل الإدارة: الصفحات والإعدادات والف
 test('حسابات تيك توك وسناب شات: تظهر في الرئيسية وبعد الحجز، وتُخفى إن لم تُضبط', async () => {
   H.addUser({ name: 'م', email: 'a@x.sa', freeMorning: 1 });
   let home = await (await fetch(`${base}/`)).text();
+  assert.match(home, /href="https:\/\/www\.tiktok\.com\/@i14i24"/, 'حساب المكتب الافتراضي على تيك توك');
+  assert.match(home, /href="https:\/\/snapchat\.com\/t\/gbsev7oG"/, 'حساب المكتب الافتراضي على سناب شات');
+  S.setMany({ social_tiktok: '', social_snapchat: '' });
+  home = await (await fetch(`${base}/`)).text();
   assert.ok(!home.includes('social-strip'), 'لا تظهر أيقونات بلا حسابات مضبوطة');
   S.setMany({ social_tiktok: 'shahrani_law', social_snapchat: 'https://www.snapchat.com/add/shahrani.law' });
   home = await (await fetch(`${base}/`)).text();
@@ -745,9 +749,33 @@ test('حسابات تيك توك وسناب شات: تظهر في الرئيسي
   assert.equal(social.normalizeAccount('@abc_1', tk), 'abc_1');
   assert.equal(social.normalizeAccount('', tk), '');
   assert.equal(social.normalizeAccount('https://www.tiktok.com/@x', tk), 'https://www.tiktok.com/@x');
+  assert.equal(social.normalizeAccount('https://www.tiktok.com/@i14i24?_r=1&_t=ZS-9Bo0U4hou4S', tk), 'i14i24', 'تُزال معاملات التتبع');
+  assert.equal(social.normalizeAccount('https://snapchat.com/t/gbsev7oG', sc), 'https://snapchat.com/t/gbsev7oG');
+  assert.equal(social.normalizeAccount('https://www.snapchat.com/add/office.law?share=1', sc), 'office.law');
   assert.equal(social.normalizeAccount('https://evil.example/@x', tk), null);
   assert.equal(social.normalizeAccount('http://www.tiktok.com/@x', tk), null);
   assert.equal(social.normalizeAccount('javascript:alert(1)', tk), null);
   assert.equal(social.normalizeAccount('https://www.tiktok.com/@x', sc), null, 'رابط منصة أخرى');
   assert.equal(social.normalizeAccount('bad name', sc), null);
+});
+
+test('السعر الافتراضي 300 ريال شامل، ولا تُذكر الضريبة للعميل (المكتب غير مسجّل)', async () => {
+  const u = H.addUser({ name: 'م', email: 'a@x.sa', freeMorning: 1 });
+  H.addAvailability(u, 0, '16:00', '21:00');
+  H.enablePaid(base, { paid_price_halalas: 30000, vat_registered: false });
+  S.resetCache();
+  assert.deepEqual(S.priceBreakdown(), { subtotal: 30000, vat: 0, total: 30000, vatRate: 0 });
+  const home = await (await fetch(`${base}/`)).text();
+  assert.match(home, /300 ريال/);
+  assert.match(home, /الانتقال للدفع الآمن — 300 ريال/);
+  assert.ok(!home.includes('ضريبة'), 'لا ذكر للضريبة في الصفحة الرئيسية ونموذج الدفع');
+  await bookPaid({ start: at(DAY, '16:00') });
+  const p = db.get('SELECT * FROM payments');
+  assert.equal(p.amount_halalas, 30000);
+  assert.equal(p.vat_halalas, 0);
+  assert.equal(H.moyasar.invoices.get(p.provider_invoice_id).amount, 30000);
+  await webhook(paidEvent('evt_300', H.simulatePay(p.provider_invoice_id)));
+  const page = await (await fetch(`${base}/b/${B.accessToken(B.byId(p.booking_id))}`)).text();
+  assert.match(page, /300 ريال — مدفوع/);
+  assert.ok(!page.includes('ضريبة'), 'لا ذكر للضريبة في صفحة الحجز');
 });

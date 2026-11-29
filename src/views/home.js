@@ -200,7 +200,6 @@ ${siteHeader({ cta: false })}
               <tr><td>ضريبة القيمة المضافة (${pb?.vatRate}%)</td><td>${S.fmtSAR(pb?.vat)}</td></tr>` : ''}
               <tr class="total"><td>الإجمالي المستحق</td><td>${S.fmtSAR(pb?.total)}</td></tr>
             </table>
-            ${!s.vat_registered ? html`<p class="hint">لا تُطبَّق ضريبة القيمة المضافة على هذا السعر.</p>` : ''}
           </div>
           <details class="policy"><summary>نطاق الاستشارة</summary><div class="policy-body">${paragraphs(s.scope_text)}</div></details>
           <details class="policy"><summary>سياسة الإلغاء والاسترداد</summary><div class="policy-body">${paragraphs(s.cancellation_text)}</div></details>

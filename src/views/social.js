@@ -26,6 +26,11 @@ function normalizeAccount(input, platform) {
     }
     const okHost = platform.hosts.some((h) => u.hostname === h || u.hostname.endsWith(`.${h}`));
     if (u.protocol !== 'https:' || !okHost) return null;
+    // إزالة معاملات التتبع من روابط المشاركة
+    u.search = '';
+    u.hash = '';
+    const m = u.pathname.match(platform.key === 'tiktok' ? /^\/@([A-Za-z0-9._-]{2,30})\/?$/ : /^\/add\/([A-Za-z0-9._-]{2,30})\/?$/);
+    if (m) return m[1];
     return u.toString().slice(0, 200);
   }
   const h = v.replace(/^@/, '');
