@@ -2,6 +2,7 @@
 const { html, paragraphs, jsonScript } = require('../html');
 const ar = require('../ar');
 const { page, siteHeader } = require('./layout');
+const { bookingSocial } = require('./social');
 const S = require('../settings');
 const A = require('../availability');
 const B = require('../bookings');
@@ -107,6 +108,7 @@ function freeView(b, ctx) {
     </dl>
     ${b.status === 'waitlist' && ctx.nearest ? html`<div class="alert alert-info">أقرب فترة متاحة الآن: ${ctx.nearest.dayLabel} ${ctx.nearest.periodLabel} (${ctx.nearest.window}). يمكنك إلغاء طلب الانتظار وحجزها من الصفحة الرئيسية.</div>` : ''}
   </div>
+  ${['confirmed', 'in_progress', 'waitlist', 'completed'].includes(b.status) ? bookingSocial(s) : ''}
   ${docsBox(ctx, { allowUpload: active })}
   ${linkBox(ctx)}
   ${active ? cancelBox(ctx, b.status === 'waitlist' ? 'إلغاء طلب الانتظار' : 'إلغاء الحجز', 'سيُحرَّر مقعدك في الفترة لعميل آخر. يمكنك الحجز مجددًا في أي وقت.') : ''}
@@ -214,6 +216,7 @@ function paidView(b, ctx) {
     </dl>
     <p class="hint">يراجع المكتب تعارض المصالح قبل الاطلاع التفصيلي، وعند تعذّر تقديم الخدمة يُعرض موعد بديل أو استرداد كامل.</p>
   </div>
+  ${['confirmed', 'in_progress', 'completed'].includes(b.status) ? bookingSocial(s) : ''}
   ${opinionBlock}
   ${docsBox(ctx, { allowUpload: ['pending_payment', 'confirmed', 'in_progress'].includes(b.status) })}
   ${linkBox(ctx)}

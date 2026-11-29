@@ -539,7 +539,10 @@ function settingsPage(ctx, { s }) {
       <div class="field"><label>البريد</label><input class="input input-sm ltr" name="office_email" value="${s.office_email}"></div>
       <div class="field"><label>العنوان</label><input class="input input-sm" name="office_address" value="${s.office_address}"></div>
       <div class="field"><label>الترخيص/السجل <span class="opt">(يظهر في التذييل)</span></label><input class="input input-sm" name="office_license" value="${s.office_license}"></div>
+      <div class="field"><label>حساب تيك توك <span class="opt">(اسم المستخدم أو الرابط)</span></label><input class="input input-sm ltr" name="social_tiktok" value="${s.social_tiktok}" placeholder="@username"></div>
+      <div class="field"><label>حساب سناب شات <span class="opt">(اسم المستخدم أو الرابط)</span></label><input class="input input-sm ltr" name="social_snapchat" value="${s.social_snapchat}" placeholder="username"></div>
     </div>
+    <p class="muted small">تظهر أيقونتا الحسابين في الصفحة الرئيسية وفي صفحة العميل بعد تأكيد الحجز، مع دعوة للمتابعة. اتركهما فارغين لإخفائهما.</p>
     <div class="field"><label>تصنيفات الموضوع (تصنيف في كل سطر)</label><textarea class="textarea" name="categories" rows="6">${s.categories.join('\n')}</textarea></div>
   </div>
   <div class="cardx"><h2>النصوص والسياسات</h2>

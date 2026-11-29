@@ -721,3 +721,33 @@ test('سير عمل الإدارة: الصفحات والإعدادات والف
   time.setNowForTests(time.now() + 49 * 3600000);
   assert.equal(B.followupWindow(B.byId(p2.booking_id)).open, false);
 });
+
+test('حسابات تيك توك وسناب شات: تظهر في الرئيسية وبعد الحجز، وتُخفى إن لم تُضبط', async () => {
+  H.addUser({ name: 'م', email: 'a@x.sa', freeMorning: 1 });
+  let home = await (await fetch(`${base}/`)).text();
+  assert.ok(!home.includes('social-strip'), 'لا تظهر أيقونات بلا حسابات مضبوطة');
+  S.setMany({ social_tiktok: 'shahrani_law', social_snapchat: 'https://www.snapchat.com/add/shahrani.law' });
+  home = await (await fetch(`${base}/`)).text();
+  assert.match(home, /href="https:\/\/www\.tiktok\.com\/@shahrani_law"/);
+  assert.match(home, /href="https:\/\/www\.snapchat\.com\/add\/shahrani\.law"/);
+  assert.match(home, /ثقافتك القانونية تبدأ من هنا/);
+  assert.match(home, /نقدّم الاستشارات ونرد على أسئلتكم القانونية/);
+  assert.match(home, /rel="noopener noreferrer"/);
+
+  const r = await bookFree({ phone: '0558000001' });
+  const page = await (await fetch(`${base}${r.json.url}`)).text();
+  assert.match(page, /class="social-card"/);
+  assert.match(page, /تابع حساباتنا للرد على أسئلتك القانونية/);
+  assert.match(page, /@shahrani\.law/);
+
+  const social = H.mod('views/social');
+  const [tk, sc] = social.PLATFORMS;
+  assert.equal(social.normalizeAccount('@abc_1', tk), 'abc_1');
+  assert.equal(social.normalizeAccount('', tk), '');
+  assert.equal(social.normalizeAccount('https://www.tiktok.com/@x', tk), 'https://www.tiktok.com/@x');
+  assert.equal(social.normalizeAccount('https://evil.example/@x', tk), null);
+  assert.equal(social.normalizeAccount('http://www.tiktok.com/@x', tk), null);
+  assert.equal(social.normalizeAccount('javascript:alert(1)', tk), null);
+  assert.equal(social.normalizeAccount('https://www.tiktok.com/@x', sc), null, 'رابط منصة أخرى');
+  assert.equal(social.normalizeAccount('bad name', sc), null);
+});

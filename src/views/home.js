@@ -2,6 +2,7 @@
 const { html, raw, paragraphs, jsonScript } = require('../html');
 const ar = require('../ar');
 const { page, siteHeader } = require('./layout');
+const { homeSocial } = require('./social');
 const S = require('../settings');
 const files = require('../files');
 const config = require('../config');
@@ -130,6 +131,8 @@ ${siteHeader({ cta: false })}
       <p class="tiles-note">طلب الاستشارة لا يعني قبول الترافع أو التوكيل، ولا نعد بنتيجة قضائية أو ضمان نجاح. جميع المواعيد بتوقيت السعودية.</p>
     </div>
   </section>
+
+  ${homeSocial(s)}
 
   <section class="booking" id="book" hidden>
     <div class="wrap narrow">

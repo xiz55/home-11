@@ -15,6 +15,7 @@ const effects = require('../effects');
 const daily = require('../meetings/daily');
 const views = require('../views/admin');
 const sec = require('../security');
+const social = require('../views/social');
 
 const router = express.Router();
 const form = express.urlencoded({ extended: false, limit: '300kb' });
@@ -678,6 +679,12 @@ router.post('/settings', adminOnly, act((req) => {
   if (!Number.isFinite(vatRate) || vatRate < 0 || vatRate > 100) throw files.userError('نسبة الضريبة غير صحيحة');
   const categories = String(b.categories || '').split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 30);
   if (!categories.length) throw files.userError('أضف تصنيفًا واحدًا على الأقل');
+  const socialValues = {};
+  for (const p of social.PLATFORMS) {
+    const v = social.normalizeAccount(b[p.setting], p);
+    if (v === null) throw files.userError(`حساب ${p.name} غير صحيح: اكتب اسم المستخدم (حروف وأرقام) أو رابط الحساب على ${p.hosts[0]}`);
+    socialValues[p.setting] = v;
+  }
   const reminders = String(b.reminder_hours || '').split(',').map((x) => Number(x.trim())).filter((x) => Number.isFinite(x) && x > 0 && x <= 168);
   const texts = {};
   let textsChanged = false;
@@ -709,6 +716,7 @@ router.post('/settings', adminOnly, act((req) => {
     office_email: String(b.office_email || '').trim().slice(0, 120),
     office_address: String(b.office_address || '').trim().slice(0, 200),
     office_license: String(b.office_license || '').trim().slice(0, 120),
+    ...socialValues,
     categories,
     ...texts,
     policies_reviewed: bool(b.policies_reviewed),

@@ -131,6 +131,27 @@ p { margin: 0 0 1em; }
 .section-title { font-size: clamp(22px, 3vw, 30px); text-align: center; margin-bottom: 8px; }
 .tiles-note { text-align: center; color: var(--muted); font-size: 14px; max-width: 700px; margin: 22px auto 0; }
 
+/* ---------- حسابات التواصل ---------- */
+.social-strip { background: var(--white); border-top: 1px solid var(--line); padding: 30px 0 34px; text-align: center; }
+.social-links { display: flex; justify-content: center; gap: 28px; flex-wrap: wrap; margin: 0 0 14px; }
+.social-link { display: flex; flex-direction: column; align-items: center; gap: 4px; text-decoration: none; color: var(--olive-900); min-width: 96px; }
+.social-link:hover { color: var(--olive-900); }
+.social-link:hover .social-icon { transform: translateY(-2px); }
+.social-icon { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; transition: transform .15s; box-shadow: 0 6px 18px rgba(24, 32, 22, .14); }
+.social-icon svg { width: 30px; height: 30px; }
+.social-icon.tiktok { background: #000; color: #fff; }
+.social-icon.snapchat { background: #fffc00; color: #000; border: 1px solid #e9e400; }
+.social-name { font-weight: 600; font-size: 15px; }
+.social-handle { font-size: 13px; color: var(--muted); }
+.social-title { font-size: 20px; font-weight: 700; color: var(--olive-900); margin: 6px 0 4px; }
+.social-text { color: var(--ink-2); font-size: 15.5px; max-width: 560px; margin: 0 auto; }
+.social-card { background: var(--olive-900); color: #e5eadf; border: 1px solid var(--gold-500); border-radius: 18px; padding: 24px 18px 20px; margin-bottom: 16px; text-align: center; }
+.social-card h2 { color: var(--gold-400); font-size: 21px; margin-bottom: 6px; }
+.social-card .social-text { color: #dfe5d8; margin-bottom: 18px; }
+.social-card .social-links { margin-bottom: 0; }
+.social-card .social-link, .social-card .social-link:hover { color: var(--white); }
+.social-card .social-handle { color: #c9d0c1; }
+
 /* ---------- نماذج الحجز ---------- */
 .booking { padding: 48px 0 64px; }
 .panel { background: var(--white); border: 1px solid var(--line); border-radius: 20px; padding: 32px 28px; box-shadow: var(--shadow); }

@@ -19,6 +19,8 @@ const DEFAULTS = {
   office_email: '',
   office_address: '',
   office_license: '',
+  social_tiktok: '', // اسم المستخدم أو رابط الحساب
+  social_snapchat: '',
   site_url: config.BASE_URL,
 
   // أيام العمل (0 = الأحد ... 6 = السبت)
