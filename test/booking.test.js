@@ -779,3 +779,15 @@ test('السعر الافتراضي 300 ريال شامل، ولا تُذكر ا
   assert.match(page, /300 ريال — مدفوع/);
   assert.ok(!page.includes('ضريبة'), 'لا ذكر للضريبة في صفحة الحجز');
 });
+
+test('عبارة تحفيز الحجز تحت البطاقتين، والتنبيهات القانونية باقية داخل نموذج الحجز', async () => {
+  const u = H.addUser({ name: 'م', email: 'a@x.sa', freeMorning: 1 });
+  H.addAvailability(u, 0, '16:00', '21:00');
+  H.enablePaid(base, { vat_registered: false, paid_price_halalas: 30000 });
+  const home = await (await fetch(`${base}/`)).text();
+  assert.match(home, /طلب استشارتك قد يحميك من أخطاء مكلفة/);
+  assert.match(home, /اطلب استشارتك الآن واحمِ حقوقك/);
+  assert.ok(!home.includes('class="tiles-note"'));
+  assert.match(home, /وأعلم أن طلب الاستشارة لا يعني قبول الترافع أو التوكيل/, 'الإقرار باقٍ في نموذج الحجز');
+  assert.match(home, /لا يتضمن وعدًا بنتيجة قضائية أو ضمان نجاح/, 'التنبيه باقٍ في خطوة المراجعة');
+});

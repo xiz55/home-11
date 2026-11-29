@@ -128,7 +128,10 @@ ${siteHeader({ cta: false })}
                <p class="tile-foot">${s.office_phone ? html`للحجز حاليًا: <span class="ltr">${s.office_phone}</span>` : 'سيُتاح الحجز والدفع الإلكتروني قريبًا.'}</p>`}
         </article>
       </div>
-      <p class="tiles-note">طلب الاستشارة لا يعني قبول الترافع أو التوكيل، ولا نعد بنتيجة قضائية أو ضمان نجاح. جميع المواعيد بتوقيت السعودية.</p>
+      <div class="tiles-cta">
+        <p>طلب استشارتك قد يحميك من أخطاء مكلفة وقرارات يصعب التراجع عنها.</p>
+        <p class="tiles-cta-strong">اطلب استشارتك الآن واحمِ حقوقك</p>
+      </div>
     </div>
   </section>
 
