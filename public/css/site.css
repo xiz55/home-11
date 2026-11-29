@@ -94,65 +94,42 @@ p { margin: 0 0 1em; }
 .btn-sm { min-height: 40px; padding: 6px 14px; font-size: 15px; border-radius: 10px; }
 .btn[disabled], .btn[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
 
-/* ---------- الواجهة الرئيسية ---------- */
-.hero { background: var(--olive-800); color: var(--white); position: relative; overflow: hidden; }
-.hero::after { content: ''; position: absolute; inset: auto 0 0 0; height: 3px; background: linear-gradient(90deg, transparent, var(--gold-500), transparent); opacity: .7; }
-.hero-inner { display: grid; grid-template-columns: 1.35fr .65fr; gap: 40px; align-items: center; padding: 64px 16px 72px; }
-.hero h1 { color: var(--white); font-size: clamp(30px, 4.4vw, 46px); font-weight: 700; margin-bottom: 18px; }
-.hero h1 .gold { color: var(--gold-400); }
-.hero .lead { font-size: 19px; color: #e6eadf; max-width: 620px; margin-bottom: 14px; }
-.hero-line { color: var(--gold-400); font-weight: 600; margin-bottom: 28px; }
-.hero-actions { display: flex; flex-wrap: wrap; gap: 12px; }
-.hero-logo { justify-self: center; background: var(--white); border-radius: 22px; padding: 18px; border: 1px solid var(--gold-400); box-shadow: 0 10px 40px rgba(0,0,0,.25); max-width: 300px; }
-
-.section { padding: 64px 0; }
-.section-alt { background: var(--white); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.section-title { font-size: clamp(24px, 3vw, 32px); text-align: center; margin-bottom: 8px; }
-.section-sub { text-align: center; color: var(--muted); margin: 0 auto 36px; max-width: 640px; }
-
-/* ---------- بطاقتا الخدمة ---------- */
-.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: stretch; }
-.card {
-  background: var(--white); border: 1px solid var(--line); border-radius: 20px; padding: 30px 28px;
-  display: flex; flex-direction: column; box-shadow: var(--shadow); position: relative;
+/* ---------- الصفحة الرئيسية: بطاقتان متجاورتان ---------- */
+.choose { padding: 40px 0 44px; }
+.choose-title { text-align: center; font-size: clamp(23px, 4vw, 34px); margin-bottom: 6px; }
+.choose-sub { text-align: center; color: var(--gold-600); font-weight: 600; margin: 0 auto 28px; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; max-width: 920px; margin: 0 auto; align-items: stretch; }
+.tile {
+  background: var(--white); border: 1px solid var(--line); border-radius: 20px; padding: 0 22px 24px;
+  display: flex; flex-direction: column; text-align: center; box-shadow: var(--shadow); overflow: hidden; min-width: 0;
 }
-.card h3 { font-size: 23px; margin-bottom: 6px; }
-.card-desc { color: var(--ink-2); margin-bottom: 18px; }
-.card .price-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 10px; padding: 14px 0; margin-bottom: 18px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.card .price { font-size: 28px; font-weight: 700; color: var(--olive-900); }
-.card .price-note { font-size: 14px; color: var(--muted); }
-.features { list-style: none; padding: 0; margin: 0 0 24px; flex: 1; }
-.features li { position: relative; padding-inline-start: 30px; margin-bottom: 10px; font-size: 16px; line-height: 1.7; }
-.features li::before {
-  content: ''; position: absolute; inset-inline-start: 2px; top: .55em; width: 16px; height: 16px; border-radius: 50%;
-  background: var(--olive-100); box-shadow: inset 0 0 0 5px var(--olive-600);
+.tile-badge { margin: 0 -22px 20px; padding: 8px 12px; font-size: 13.5px; font-weight: 700; line-height: 1.5; background: var(--gold-500); color: var(--olive-950); }
+.tile-badge.ghost { visibility: hidden; }
+.tile-icon {
+  width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; margin: 0 auto 12px;
+  background: var(--olive-50); color: var(--olive-700); border: 1.5px solid var(--olive-100);
 }
-.features li.no::before { background: var(--white); box-shadow: inset 0 0 0 1.5px var(--line-2); }
-.features li.no { color: var(--muted); }
-.card-paid { background: var(--olive-900); color: #eef1e9; border: 1.5px solid var(--gold-500); box-shadow: 0 18px 50px rgba(24, 32, 22, .22); }
-.card-paid h3 { color: var(--white); }
-.card-paid .card-desc { color: #dfe5d8; }
-.card-paid .price-row { border-color: rgba(205, 176, 122, .35); }
-.card-paid .price { color: var(--gold-400); }
-.card-paid .price-note { color: #c9d0c1; }
-.card-paid .features li::before { background: transparent; box-shadow: inset 0 0 0 5px var(--gold-500); }
-.badge {
-  position: absolute; top: -15px; inset-inline-start: 24px; background: var(--gold-500); color: var(--olive-950);
-  font-size: 14px; font-weight: 700; padding: 5px 14px; border-radius: 999px; line-height: 1.6;
-}
-.card-foot { font-size: 14px; color: var(--muted); margin: 12px 0 0; text-align: center; }
-.card-paid .card-foot { color: #c9d0c1; }
-
-/* ---------- المقارنة ---------- */
-.compare { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--white); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; font-size: 16px; }
-.compare th, .compare td { padding: 14px 16px; text-align: start; vertical-align: top; border-bottom: 1px solid var(--line); }
-.compare tr:last-child th, .compare tr:last-child td { border-bottom: 0; }
-.compare thead th { background: var(--olive-50); font-size: 15px; color: var(--olive-900); }
-.compare thead th.hl { background: var(--olive-800); color: var(--gold-400); }
-.compare tbody th { color: var(--muted); font-weight: 600; width: 22%; white-space: nowrap; }
-.compare td.hl { background: var(--gold-100); font-weight: 500; }
-.compare-cta { text-align: center; margin-top: 24px; }
-.compare-cta p { color: var(--olive-800); font-weight: 600; margin-bottom: 12px; }
+.tile-icon svg { width: 36px; height: 36px; }
+.tile h2 { font-size: 22px; margin-bottom: 0; }
+.tile-sub { color: var(--muted); font-size: 15px; margin: 0 0 8px; }
+.tile-price { font-size: 27px; font-weight: 700; color: var(--olive-900); margin: 0; line-height: 1.4; }
+.tile-price small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+.tile-features { list-style: none; padding: 14px 0 0; margin: 16px 0 22px; text-align: start; flex: 1; border-top: 1px solid var(--line); }
+.tile-features li { position: relative; padding-inline-start: 24px; margin-bottom: 9px; font-size: 15.5px; line-height: 1.6; }
+.tile-features li::before { content: '✓'; position: absolute; inset-inline-start: 2px; top: 0; font-weight: 700; color: var(--olive-600); }
+.tile-features li.no { color: var(--muted); }
+.tile-features li.no::before { content: '–'; color: var(--line-2); }
+.tile .btn { width: 100%; }
+.tile-foot { font-size: 13.5px; color: var(--muted); margin: 10px 0 0; }
+.tile-paid { background: var(--olive-900); color: #eef1e9; border: 1.5px solid var(--gold-500); box-shadow: 0 18px 50px rgba(24, 32, 22, .22); }
+.tile-paid .tile-icon { background: rgba(205, 176, 122, .12); color: var(--gold-400); border-color: rgba(205, 176, 122, .45); }
+.tile-paid h2 { color: var(--white); }
+.tile-paid .tile-sub, .tile-paid .tile-price small, .tile-paid .tile-foot { color: #c9d0c1; }
+.tile-paid .tile-price { color: var(--gold-400); }
+.tile-paid .tile-features { border-color: rgba(205, 176, 122, .3); }
+.tile-paid .tile-features li::before { color: var(--gold-400); }
+.section-title { font-size: clamp(22px, 3vw, 30px); text-align: center; margin-bottom: 8px; }
+.tiles-note { text-align: center; color: var(--muted); font-size: 14px; max-width: 700px; margin: 22px auto 0; }
 
 /* ---------- نماذج الحجز ---------- */
 .booking { padding: 48px 0 64px; }
@@ -262,7 +239,11 @@ details.policy .policy-body { padding: 0 16px 14px; font-size: 15.5px; color: va
 .notes li { padding-inline-start: 18px; border-inline-start: 3px solid var(--gold-400); font-size: 15.5px; color: var(--ink-2); }
 
 /* ---------- التذييل ---------- */
-.site-footer { background: var(--olive-950); color: #cfd6c8; padding: 40px 0 28px; font-size: 15px; }
+.site-footer { background: var(--olive-950); color: #cfd6c8; padding: 26px 0 22px; font-size: 14.5px; }
+.footer-name { color: var(--white); font-weight: 600; margin-bottom: 4px; }
+.footer-contact { color: #aab3a3; margin-bottom: 4px; }
+.site-footer details.policy { margin-top: 14px; }
+.site-footer .policy-body h4 { color: var(--gold-400); font-size: 15px; margin: 14px 0 6px; }
 .site-footer a { color: var(--gold-400); }
 .footer-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 28px; }
 .site-footer h4 { color: var(--white); font-size: 16px; margin-bottom: 10px; }
@@ -301,9 +282,6 @@ details.policy .policy-body { padding: 0 16px 14px; font-size: 15.5px; color: va
 
 /* ---------- الجوال ---------- */
 @media (max-width: 860px) {
-  .hero-inner { grid-template-columns: 1fr; padding: 40px 16px 48px; gap: 24px; }
-  .hero-logo { display: none; }
-  .cards { grid-template-columns: 1fr; gap: 34px; }
   .notes, .footer-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 600px) {
@@ -313,16 +291,28 @@ details.policy .policy-body { padding: 0 16px 14px; font-size: 15.5px; color: va
   .brand-text strong { font-size: 14.5px; }
   .brand-text small { font-size: 12px; }
   .header-cta { display: none; }
-  .hero .lead { font-size: 17.5px; }
-  .hero-actions .btn { flex: 1 1 100%; }
-  .section { padding: 44px 0; }
-  .card { padding: 26px 20px; }
+  .choose { padding: 24px 0 32px; }
+  .choose-sub { font-size: 14.5px; margin-bottom: 18px; }
+  .tiles { gap: 10px; }
+  .tile { padding: 0 11px 14px; border-radius: 16px; }
+  .tile-badge { margin: 0 -11px 14px; font-size: 12px; padding: 6px 8px; }
+  .tile-icon { width: 56px; height: 56px; margin-bottom: 8px; }
+  .tile-icon svg { width: 27px; height: 27px; }
+  .tile h2 { font-size: 17px; }
+  .tile-sub { font-size: 13px; }
+  .tile-price { font-size: 21px; }
+  .tile-price small { font-size: 11.5px; }
+  .tile-features { margin: 12px 0 14px; padding-top: 10px; }
+  .tile-features li { font-size: 13.5px; line-height: 1.55; padding-inline-start: 17px; margin-bottom: 7px; }
+  .tile-features li::before { inset-inline-start: 0; }
+  .tile .btn { font-size: 14.5px; min-height: 48px; padding: 8px 6px; }
+  .tile-foot { font-size: 12px; }
   .panel { padding: 22px 16px; border-radius: 16px; }
   .grid-2 { grid-template-columns: 1fr; }
-  .compare { font-size: 14.5px; }
-  .compare th, .compare td { padding: 10px 10px; }
-  .compare tbody th { white-space: normal; width: 26%; }
   .kv { grid-template-columns: 1fr; gap: 2px; }
   .kv dd { margin-bottom: 8px; }
   .steps li { font-size: 12px; }
+}
+@media (max-width: 330px) {
+  .tiles { grid-template-columns: 1fr; }
 }

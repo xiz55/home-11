@@ -50,7 +50,7 @@ const DEFAULTS = {
 
   // الاستشارة الموسعة
   paid_enabled: false, // تفعيل الحجز المدفوع للعملاء (لا يعمل إلا مع اكتمال الإعداد)
-  paid_price_halalas: null, // لا يوجد سعر افتراضي
+  paid_price_halalas: 30000, // 300 ريال — السعر المعتمد من المكتب (قابل للتعديل من لوحة الإدارة)
   vat_registered: false,
   vat_rate: 15,
   price_includes_vat: false,
@@ -194,7 +194,7 @@ function readiness() {
   ).c;
   const siteUrlOk = /^https:\/\//.test(s.site_url || '') || (!config.isProd && /^http:\/\/(localhost|127\.0\.0\.1)/.test(s.site_url || ''));
   const checks = [
-    { key: 'price', label: 'سعر الاستشارة الموسعة', ok: !!priceBreakdown(s), required: true, hint: 'حدّد السعر من الإعدادات. لا يُعرض سعر افتراضي.' },
+    { key: 'price', label: 'سعر الاستشارة الموسعة', ok: !!priceBreakdown(s), required: true, hint: 'حدّد السعر من «الأسعار والنصوص».' },
     { key: 'payment', label: 'مفاتيح بوابة الدفع (ميسّر)', ok: !!(s.moyasar_secret_key && s.moyasar_webhook_secret), required: true, hint: 'أدخل المفتاح السري وسرّ الإشعارات (Webhook) من لوحة ميسّر.' },
     { key: 'site_url', label: 'رابط الموقع العام (HTTPS)', ok: siteUrlOk, required: true, hint: 'مطلوب لاستقبال إشعارات الدفع وإرسال روابط الحجز.' },
     { key: 'meeting', label: 'وسيلة الاجتماعات المرئية', ok: s.meeting_provider === 'manual' || (s.meeting_provider === 'daily' && !!s.daily_api_key), required: true, hint: 'اختر Daily (روابط تلقائية خاصة) أو الإدخال اليدوي للرابط.' },

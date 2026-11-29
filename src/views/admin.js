@@ -514,7 +514,7 @@ function settingsPage(ctx, { s }) {
   <div class="cardx"><h2>الاستشارة الموسعة</h2>
     <label class="check"><input type="checkbox" name="paid_enabled" value="1" ${s.paid_enabled ? 'checked' : ''}> تفعيل الحجز المدفوع للعملاء <span class="muted small">(لا يعمل إلا بعد اكتمال بنود الجاهزية)</span></label>
     <div class="form-grid">
-      <div class="field"><label>السعر (ريال)</label><input class="input input-sm" name="price" inputmode="decimal" value="${s.paid_price_halalas ? sar(s.paid_price_halalas) : ''}" placeholder="لا يوجد سعر افتراضي"></div>
+      <div class="field"><label>السعر (ريال)</label><input class="input input-sm" name="price" inputmode="decimal" value="${s.paid_price_halalas ? sar(s.paid_price_halalas) : ''}" placeholder="مثال: 300"></div>
       <div class="field"><label>نسبة ضريبة القيمة المضافة %</label><input class="input input-sm" type="number" step="0.01" min="0" max="100" name="vat_rate" value="${s.vat_rate}"></div>
       <div class="field"><label>الرقم الضريبي <span class="opt">(اختياري)</span></label><input class="input input-sm ltr" name="vat_number" value="${s.vat_number}"></div>
       <div class="field"><label>مدة الاستشارة (دقيقة)</label><input class="input input-sm" type="number" min="15" max="240" name="paid_duration_min" value="${s.paid_duration_min}"></div>

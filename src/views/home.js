@@ -1,23 +1,26 @@
 'use strict';
-const { html, paragraphs, jsonScript } = require('../html');
+const { html, raw, paragraphs, jsonScript } = require('../html');
 const ar = require('../ar');
 const { page, siteHeader } = require('./layout');
 const S = require('../settings');
 const files = require('../files');
 const config = require('../config');
 
+const ICON_PHONE = raw('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.9.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>');
+const ICON_VIDEO = raw('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="m15 10 6-3.5v11L15 14"/><path d="M5.5 10h6M5.5 13h4"/></svg>');
+
 function priceHtml(pb, s) {
-  if (!pb) return html`<span class="price">يُعلن السعر قريبًا</span>`;
-  return html`<span class="price">${S.fmtSAR(pb.total)}</span>
-    <span class="price-note">${s.vat_registered ? `شامل ضريبة القيمة المضافة ${pb.vatRate}%` : 'السعر الإجمالي'}</span>`;
+  if (!pb) return html`<p class="tile-price">يُعلن السعر قريبًا</p>`;
+  return html`<p class="tile-price">${S.fmtSAR(pb.total)}<small>${s.vat_registered ? `شامل ضريبة القيمة المضافة ${pb.vatRate}%` : 'السعر الإجمالي'}</small></p>`;
 }
 
 function policiesBlock(s) {
-  return html`
-  <details class="policy" id="policy-privacy"><summary>سياسة الخصوصية</summary><div class="policy-body">${paragraphs(s.privacy_text)}</div></details>
-  <details class="policy" id="policy-terms"><summary>شروط الخدمة</summary><div class="policy-body">${paragraphs(s.terms_text)}</div></details>
-  <details class="policy" id="policy-scope"><summary>نطاق الاستشارة</summary><div class="policy-body">${paragraphs(s.scope_text)}</div></details>
-  <details class="policy" id="policy-cancel"><summary>سياسة الإلغاء والاسترداد</summary><div class="policy-body">${paragraphs(s.cancellation_text)}</div></details>`;
+  return html`<details class="policy" id="policies"><summary>سياسة الخصوصية وشروط الخدمة والإلغاء</summary><div class="policy-body">
+    <h4 id="policy-privacy">سياسة الخصوصية</h4>${paragraphs(s.privacy_text)}
+    <h4 id="policy-terms">شروط الخدمة</h4>${paragraphs(s.terms_text)}
+    <h4 id="policy-scope">نطاق الاستشارة</h4>${paragraphs(s.scope_text)}
+    <h4 id="policy-cancel">سياسة الإلغاء والاسترداد</h4>${paragraphs(s.cancellation_text)}
+  </div></details>`;
 }
 
 function consentBox(name) {
@@ -74,89 +77,57 @@ function renderHome({ upgrade } = {}) {
 
   const body = html`
 ${rd.paidOpen && rd.mode === 'test' ? html`<div class="test-banner">بوابة الدفع في وضع الاختبار — لا تُقبل مدفوعات حقيقية حاليًا.</div>` : ''}
-${siteHeader()}
+${siteHeader({ cta: false })}
 <main>
-  <section class="hero">
-    <div class="wrap hero-inner">
-      <div>
-        <h1>استشارتك القانونية تبدأ <span class="gold">بخطوة واضحة</span></h1>
-        <p class="lead">اختر استشارة هاتفية أولية مجانية، أو احجز استشارة موسعة بموعد محدد ومراجعة تفصيلية ورأي مكتوب.</p>
-        <p class="hero-line">${ar.minutes(fd)} لتحديد الاتجاه، و${ar.minutes(pd)} لدراسة التفاصيل.</p>
-        <div class="hero-actions">
-          <a class="btn btn-gold" href="#paid-card">الاستشارة الموسعة</a>
-          <a class="btn btn-light" href="#free-card">الاستشارة المجانية</a>
-        </div>
-      </div>
-      <div class="hero-logo"><img src="/img/logo.jpg" alt="شعار مكتب المحامي محمد إبراهيم الشهراني" width="264" height="268"></div>
-    </div>
-  </section>
-
-  <section class="section" id="choose">
+  <section class="choose" id="choose">
     <div class="wrap">
-      <h2 class="section-title">اختر نوع الاستشارة</h2>
-      <p class="section-sub">اختر استشارة أولية مجانية، أو استشارة موسعة ومفصّلة.</p>
-      <div class="cards">
-        <article class="card" id="free-card" aria-labelledby="free-title">
-          <h3 id="free-title">الاستشارة الهاتفية المجانية</h3>
-          <p class="card-desc">توجيه أولي يساعدك على فهم موضوعك وتحديد الخطوة التالية.</p>
-          <div class="price-row"><span class="price">مجانًا</span><span class="price-note">اتصال هاتفي من المكتب</span></div>
-          <ul class="features">
-            <li>اتصال هاتفي فقط.</li>
-            <li>المدة: ${ar.minutes(fd)}.</li>
-            <li>موضوع قانوني واحد وسؤال أساسي.</li>
-            <li>اطلاع أولي على المستندات المرفقة بالقدر الذي يسمح به وقت الاستشارة، دون دراسة تفصيلية.</li>
-            <li>تختار الفترة: صباحًا أو مساءً فقط.</li>
-            <li>يتصل المكتب بك بحسب ترتيب الحجوزات خلال الفترة المختارة.</li>
-            <li class="no">لا تتضمن رأيًا قانونيًا مكتوبًا أو صياغة مستندات.</li>
+      <h1 class="choose-title">استشارتك القانونية تبدأ بخطوة واضحة</h1>
+      <p class="choose-sub">${ar.minutes(fd)} لتحديد الاتجاه، و${ar.minutes(pd)} لدراسة التفاصيل.</p>
+      <div class="tiles">
+        <article class="tile" id="free-card" aria-labelledby="free-title">
+          <p class="tile-badge ghost" aria-hidden="true">لمن يحتاج دراسة أعمق وخطوات واضحة</p>
+          <div class="tile-icon">${ICON_PHONE}</div>
+          <h2 id="free-title">الاستشارة المجانية</h2>
+          <p class="tile-sub">اتصال هاتفي — ${ar.minutes(fd)}</p>
+          <p class="tile-price">مجانًا<small>توجيه أولي لتحديد الخطوة التالية</small></p>
+          <ul class="tile-features">
+            <li>اتصال هاتفي من المكتب</li>
+            <li>المدة ${ar.minutes(fd)}</li>
+            <li>موضوع واحد وسؤال أساسي</li>
+            <li>اطلاع أولي على المستندات بقدر وقت المكالمة</li>
+            <li>تختار الفترة: صباحًا أو مساءً</li>
+            <li>نتصل بك بحسب ترتيب الحجوزات</li>
+            <li class="no">لا تشمل رأيًا مكتوبًا أو صياغة مستندات</li>
           </ul>
           ${s.free_enabled
-            ? html`<button type="button" class="btn btn-outline btn-block" data-open="free">احجز استشارة مجانية</button>`
-            : html`<button type="button" class="btn btn-outline btn-block" disabled>الحجز المجاني متوقف مؤقتًا</button>`}
+            ? html`<button type="button" class="btn btn-outline" data-open="free">احجز استشارة مجانية</button>`
+            : html`<button type="button" class="btn btn-outline" disabled>متوقفة مؤقتًا</button>`}
         </article>
 
-        <article class="card card-paid" id="paid-card" aria-labelledby="paid-title">
-          <span class="badge">لمن يحتاج دراسة أعمق وخطوات واضحة</span>
-          <h3 id="paid-title">الاستشارة القانونية الموسعة</h3>
-          <p class="card-desc">وقت كافٍ لفهم التفاصيل، ومناقشة الخيارات، والحصول على رأي قانوني مكتوب.</p>
-          <div class="price-row">${priceHtml(pb, s)}</div>
-          <ul class="features">
-            <li>المدة: ${ar.minutes(pd)}.</li>
-            <li>اختيار التاريخ والوقت من المواعيد المتاحة.</li>
-            <li>مكالمة مرئية مع إمكانية مشاركة أكثر من عضو مختص من المكتب بحسب حاجة الموضوع وتوافر الفريق.</li>
-            <li>مراجعة تفصيلية للمستندات المرتبطة بنطاق الاستشارة.</li>
-            <li>استشارة مكتوبة تتضمن ملخص الوقائع، والرأي القانوني، والخيارات، والخطوات المقترحة.</li>
-            <li>إرسال الاستشارة المكتوبة خلال ${ar.workDays(s.opinion_business_days)} من تاريخ الاستشارة.</li>
-            <li>إمكانية إرسال سؤال توضيحي واحد متعلق بالاستشارة خلال ${ar.hours(s.followup_hours)} من استلام الرأي المكتوب.</li>
-            <li>رابط آمن للاطلاع على ملخص الاستشارة ومستنداتك الخاصة.</li>
-            <li>تأكيد فوري للحجز بعد نجاح الدفع.</li>
-            ${instantFeature ? html`<li>خيار «استشر الآن» عندما يكون أحد المختصين متاحًا فعليًا.</li>` : ''}
+        <article class="tile tile-paid" id="paid-card" aria-labelledby="paid-title">
+          <p class="tile-badge">لمن يحتاج دراسة أعمق وخطوات واضحة</p>
+          <div class="tile-icon">${ICON_VIDEO}</div>
+          <h2 id="paid-title">الاستشارة الموسعة</h2>
+          <p class="tile-sub">مكالمة مرئية — ${ar.minutes(pd)}</p>
+          ${priceHtml(pb, s)}
+          <ul class="tile-features">
+            <li>المدة ${ar.minutes(pd)}</li>
+            <li>تختار التاريخ والوقت</li>
+            <li>مكالمة مرئية، ويمكن مشاركة أكثر من مختص</li>
+            <li>مراجعة تفصيلية للمستندات</li>
+            <li>رأي قانوني مكتوب خلال ${ar.workDays(s.opinion_business_days)}</li>
+            <li>سؤال توضيحي خلال ${ar.hours(s.followup_hours)}</li>
+            <li>رابط آمن لاستشارتك ومستنداتك</li>
+            <li>تأكيد فوري للحجز بعد الدفع</li>
+            ${instantFeature ? html`<li>«استشر الآن» عند توفر مختص فعليًا</li>` : ''}
           </ul>
           ${rd.paidOpen
-            ? html`<button type="button" class="btn btn-gold btn-block" data-open="paid">اختر موعدك واحجز الاستشارة</button>`
-            : html`<button type="button" class="btn btn-gold btn-block" disabled>الحجز الإلكتروني قيد التفعيل</button>
-               <p class="card-foot">${s.office_phone ? html`للحجز حاليًا تواصل مع المكتب: <span class="ltr">${s.office_phone}</span>` : 'سيُتاح الحجز والدفع الإلكتروني قريبًا.'}</p>`}
+            ? html`<button type="button" class="btn btn-gold" data-open="paid">اختر موعدك واحجز الاستشارة</button>`
+            : html`<button type="button" class="btn btn-gold" disabled>الحجز الإلكتروني قيد التفعيل</button>
+               <p class="tile-foot">${s.office_phone ? html`للحجز حاليًا: <span class="ltr">${s.office_phone}</span>` : 'سيُتاح الحجز والدفع الإلكتروني قريبًا.'}</p>`}
         </article>
       </div>
-    </div>
-  </section>
-
-  <section class="section section-alt" aria-labelledby="compare-title">
-    <div class="wrap narrow">
-      <h2 class="section-title" id="compare-title">الفرق بين الخدمتين</h2>
-      <p class="section-sub">اختر وقتك، وناقش مستنداتك، واحصل على رأي مكتوب.</p>
-      <table class="compare">
-        <thead><tr><th scope="col"><span class="sr-only">البند</span></th><th scope="col">المجانية</th><th scope="col" class="hl">الموسعة</th></tr></thead>
-        <tbody>
-          <tr><th scope="row">المدة</th><td>${ar.minutes(fd)}</td><td class="hl">${ar.minutes(pd)}</td></tr>
-          <tr><th scope="row">وسيلة التواصل</th><td>اتصال هاتفي من المكتب</td><td class="hl">مكالمة مرئية بمشاركة المختصين المعيّنين</td></tr>
-          <tr><th scope="row">اختيار الموعد</th><td>فترة صباحية أو مسائية</td><td class="hl">تاريخ ووقت محددان${instantFeature ? '، أو فورًا عند توفر مختص' : ''}</td></tr>
-          <tr><th scope="row">مراجعة المستندات</th><td>اطلاع أولي بحدود وقت المكالمة</td><td class="hl">مراجعة تفصيلية ضمن نطاق الاستشارة</td></tr>
-          <tr><th scope="row">الرأي المكتوب</th><td>لا يتضمن</td><td class="hl">رأي مكتوب خلال ${ar.workDays(s.opinion_business_days)}</td></tr>
-          <tr><th scope="row">المتابعة</th><td>—</td><td class="hl">سؤال توضيحي واحد خلال ${ar.hours(s.followup_hours)}</td></tr>
-        </tbody>
-      </table>
-      ${rd.paidOpen ? html`<div class="compare-cta"><p>تحتاج أكثر من توجيه أولي؟ احجز استشارة موسعة.</p>
-        <button type="button" class="btn btn-primary" data-open="paid">اختر موعدك واحجز الاستشارة</button></div>` : ''}
+      <p class="tiles-note">طلب الاستشارة لا يعني قبول الترافع أو التوكيل، ولا نعد بنتيجة قضائية أو ضمان نجاح. جميع المواعيد بتوقيت السعودية.</p>
     </div>
   </section>
 
@@ -256,31 +227,15 @@ ${siteHeader()}
     </div>
   </section>
 
-  <section class="section" aria-labelledby="notes-title">
-    <div class="wrap narrow">
-      <h2 class="section-title" id="notes-title">قبل الحجز</h2>
-      <ul class="notes notes-top">
-        <li>طلب الاستشارة أو حجزها لا يعني قبول الترافع أو التوكيل في الموضوع.</li>
-        <li>لا نعد بنتيجة قضائية أو ضمان نجاح؛ الرأي القانوني تقدير مهني وفق المعطيات المقدّمة.</li>
-        <li>يراجع المكتب تعارض المصالح قبل الاطلاع التفصيلي على موضوعك.</li>
-        <li>جميع المواعيد بتوقيت السعودية، ولكل حجز رابط خاص لمتابعته دون إنشاء حساب.</li>
-      </ul>
-    </div>
-  </section>
 </main>
 
 <footer class="site-footer">
-  <div class="wrap footer-grid">
-    <div>
-      <h4>${s.office_name}</h4>
-      ${s.office_address ? html`<p>${s.office_address}</p>` : ''}
-      ${s.office_phone ? html`<p>الهاتف: <span class="ltr">${s.office_phone}</span></p>` : ''}
-      ${s.office_email ? html`<p>البريد: <a href="mailto:${s.office_email}" class="ltr">${s.office_email}</a></p>` : ''}
-      ${s.office_license ? html`<p>${s.office_license}</p>` : ''}
-    </div>
-    <div>${policiesBlock(s)}</div>
+  <div class="wrap">
+    <p class="footer-name">${s.office_name}</p>
+    ${s.office_phone || s.office_email || s.office_address ? html`<p class="footer-contact">${[s.office_address, s.office_phone, s.office_email].filter(Boolean).join(' · ')}</p>` : ''}
+    ${s.office_license ? html`<p class="footer-contact">${s.office_license}</p>` : ''}
+    ${policiesBlock(s)}
   </div>
-  <div class="wrap"><p class="copy">جميع الحقوق محفوظة — ${s.office_name}</p></div>
 </footer>
 ${jsonScript('app-config', {
   paidDurationLabel: ar.minutes(pd),

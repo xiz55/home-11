@@ -46,7 +46,10 @@
     a.addEventListener('click', function (e) {
       e.preventDefault();
       var d = document.getElementById(a.getAttribute('data-open-policy'));
-      if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+      if (!d) return;
+      var det = d.closest('details');
+      if (det) det.open = true;
+      d.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
   });
 
