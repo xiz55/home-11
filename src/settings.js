@@ -20,7 +20,7 @@ const DEFAULTS = {
   office_address: '',
   office_license: '',
   social_tiktok: 'i14i24', // اسم المستخدم أو رابط الحساب
-  social_snapchat: 'https://snapchat.com/t/gbsev7oG',
+  social_snapchat: 'i14i24',
   site_url: config.BASE_URL,
 
   // أيام العمل (0 = الأحد ... 6 = السبت)

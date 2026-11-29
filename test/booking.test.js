@@ -726,7 +726,7 @@ test('حسابات تيك توك وسناب شات: تظهر في الرئيسي
   H.addUser({ name: 'م', email: 'a@x.sa', freeMorning: 1 });
   let home = await (await fetch(`${base}/`)).text();
   assert.match(home, /href="https:\/\/www\.tiktok\.com\/@i14i24"/, 'حساب المكتب الافتراضي على تيك توك');
-  assert.match(home, /href="https:\/\/snapchat\.com\/t\/gbsev7oG"/, 'حساب المكتب الافتراضي على سناب شات');
+  assert.match(home, /href="https:\/\/www\.snapchat\.com\/add\/i14i24"/, 'حساب المكتب الافتراضي على سناب شات');
   S.setMany({ social_tiktok: '', social_snapchat: '' });
   home = await (await fetch(`${base}/`)).text();
   assert.ok(!home.includes('social-strip'), 'لا تظهر أيقونات بلا حسابات مضبوطة');
