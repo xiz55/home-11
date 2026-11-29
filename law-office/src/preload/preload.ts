@@ -28,4 +28,7 @@ contextBridge.exposeInMainWorld('lawAssistant', {
   home() {
     ipcRenderer.send('assistant:home');
   },
+  avatar: (): Promise<string | null> => ipcRenderer.invoke('assistant:avatar'),
+  pickAvatar: (): Promise<string | null> => ipcRenderer.invoke('assistant:avatar-pick'),
+  resetAvatar: (): Promise<null> => ipcRenderer.invoke('assistant:avatar-reset'),
 });

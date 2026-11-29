@@ -14,6 +14,7 @@ import { CalendarPage } from './pages/Calendar';
 import { TasksPage, DocumentsPage, SearchPage, FeesPage } from './pages/Misc';
 import { ReportsPage } from './pages/Reports';
 import { SettingsPage } from './pages/Settings';
+import { AssistantPage } from './pages/Assistant';
 import { AppointmentsPage, ConsultationPage, MeetingPage } from './pages/Appointments';
 
 function RouteError() {
@@ -48,6 +49,7 @@ const router = createHashRouter([
       { path: 'documents', element: <DocumentsPage /> },
       { path: 'fees', element: <FeesPage /> },
       { path: 'reports', element: <ReportsPage /> },
+      { path: 'assistant', element: <AssistantPage /> },
       { path: 'settings', element: <SettingsPage /> },
       { path: 'search', element: <SearchPage /> },
       { path: '*', element: <DashboardPage /> },

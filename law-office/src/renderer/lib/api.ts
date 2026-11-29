@@ -7,6 +7,15 @@ declare global {
       invoke(channel: string, payload?: unknown): Promise<{ ok: boolean; data?: unknown; error?: { code: string; message: string; fields?: Record<string, string>; extra?: Record<string, unknown> } }>;
       on(event: string, cb: (data: unknown) => void): () => void;
     };
+    /** Claude داخل البرنامج (نسخة الحاسب فقط؛ غير موجود في الرابط الآمن والآيفون) */
+    lawAssistant?: {
+      show(r: { x: number; y: number; width: number; height: number }): void;
+      hide(): void;
+      home(): void;
+      avatar(): Promise<string | null>;
+      pickAvatar(): Promise<string | null>;
+      resetAvatar(): Promise<null>;
+    };
   }
 }
 

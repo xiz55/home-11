@@ -634,10 +634,13 @@ app.whenReady().then(() => {
   registerIpc();
   // Claude داخل البرنامج: يُعرض فقط لجلسة مفتوحة غير مقفلة
   assistant = setupAssistant({
+    // لصاحب المكتب فقط: الاشتراك وسجل محادثاته في Claude خاصة به
     canShow: (e) => {
       const s = core?.sessions.get(`wc-${e.sender.id}`);
-      return !!s && !s.locked;
+      if (!s || s.locked || !core) return false;
+      return core.db.get<{ role: string }>('SELECT role FROM users WHERE id = ? AND active = 1', [s.userId])?.role === 'owner';
     },
+    dataDir,
   });
   (globalThis as { __lawAssistant?: unknown }).__lawAssistant = assistant;
   createWindow();

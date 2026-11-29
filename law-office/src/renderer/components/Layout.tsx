@@ -29,6 +29,7 @@ import {
   ClipboardPlus,
   MessagesSquare,
   Menu,
+  Bot,
 } from 'lucide-react';
 import { Button, Dropdown, Modal, Select, toast, Ltr } from './ui';
 import { api, invalidate } from '../lib/api';
@@ -43,6 +44,7 @@ import { ChangePasswordForm } from '../pages/settingsForms';
 import { ConsultationForm, MeetingForm } from '../forms/appointments';
 import { CloudStatusChip } from '../pages/Cloud';
 import { fmtDateTime } from '../../shared/dates';
+import { useAssistantAvailable } from '../pages/Assistant';
 
 const NAV = [
   { to: '/', label: 'الرئيسية', icon: LayoutDashboard, end: true },
@@ -54,6 +56,7 @@ const NAV = [
   { to: '/documents', label: 'المستندات والمذكرات', icon: FileText },
   { to: '/fees', label: 'الأتعاب', icon: Wallet, perm: 'fees.view' as const },
   { to: '/reports', label: 'التقارير', icon: BarChart3, perm: ['reports.export', 'reports.office'] as const },
+  { to: '/assistant', label: 'وكيل ذكاء', icon: Bot, assistant: true },
   { to: '/settings', label: 'الإعدادات', icon: Settings },
 ];
 
@@ -158,6 +161,7 @@ function MissedReminders() {
 
 export function Layout() {
   const { state, refresh, can, isOwner } = useSession();
+  const assistantOk = useAssistantAvailable();
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sidebar') === 'collapsed');
   const [q, setQ] = useState('');
   const [quick, setQuick] = useState<QuickKind | null>(null);
@@ -220,7 +224,7 @@ export function Layout() {
           <div className="name" title={state?.officeName}>{state?.officeName}</div>
         </div>
         <nav>
-          {NAV.filter((n) => !n.perm || (Array.isArray(n.perm) ? n.perm.some((p) => can(p)) : can(n.perm as never))).map((n) => (
+          {NAV.filter((n) => !('assistant' in n) || assistantOk).filter((n) => !n.perm || (Array.isArray(n.perm) ? n.perm.some((p) => can(p)) : can(n.perm as never))).map((n) => (
             <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => `navlink ${isActive ? 'active' : ''}`} data-tip={n.label} aria-label={n.label} title={collapsed ? n.label : undefined}>
               <n.icon />
               <span className="nav-label">{n.label}</span>

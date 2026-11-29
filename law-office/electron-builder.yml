@@ -65,6 +65,7 @@ mac:
     CFBundleDevelopmentRegion: ar
     CFBundleLocalizations: [ar]
     NSHumanReadableCopyright: "Law Office Manager — بيانات محلية على هذا الجهاز"
+    NSMicrophoneUsageDescription: "للمحادثة الصوتية مع مساعدك الشخصي (Claude) داخل البرنامج."
 linux:
   executableName: law-office-manager
   icon: resources/icon.png

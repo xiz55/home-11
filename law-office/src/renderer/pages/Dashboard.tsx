@@ -7,6 +7,7 @@ import { useApi } from '../lib/hooks';
 import { useSession } from '../lib/session';
 import { EVENT_KIND, When, TimeOf, eventPath } from '../lib/display';
 import { KindIcon } from './Calendar';
+import { AssistantLauncher, useAssistantAvailable } from './Assistant';
 import { fmtAmount } from '../../shared/money';
 import { fmtDateLong, fmtDate } from '../../shared/dates';
 import { PRIORITIES, TASK_STATUSES, HEARING_STATUSES, CONSULT_STATUSES, MEETING_STATUSES } from '../../shared/constants';
@@ -15,6 +16,7 @@ export function DashboardPage() {
   const q = useApi(() => api('dashboard.get', {}), []);
   const navigate = useNavigate();
   const { state } = useSession();
+  const assistant = useAssistantAvailable();
   if (q.loading && !q.data) return <Loading />;
   if (q.error) return <ErrorBox error={q.error} onRetry={q.reload} />;
   const d = q.data!;
@@ -25,6 +27,7 @@ export function DashboardPage() {
           <h1>مرحبًا، {state?.user?.displayName}</h1>
           <div className="sub">{fmtDateLong(d.today)} — بتوقيت الرياض</div>
         </div>
+        {assistant && <AssistantLauncher />}
       </div>
       {d.backup?.due && !isIOS() && (
         <Alert tone="warning">
