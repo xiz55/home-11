@@ -53,15 +53,91 @@
     });
   });
 
-  // أسماء الملفات المختارة بالعربية
-  Array.prototype.forEach.call(document.querySelectorAll('.file-native'), function (inp) {
-    inp.addEventListener('change', function () {
-      var out = inp.parentNode.querySelector('[data-file-names]');
-      if (!out) return;
-      var n = inp.files.length;
-      out.textContent = !n ? 'لم يتم اختيار ملفات' : n === 1 ? inp.files[0].name : n + ' ملفات: ' + Array.prototype.map.call(inp.files, function (f) { return f.name; }).join('، ');
-    });
+  // ---------- رفع الملفات: زر + لإضافة ملف أو أكثر، مع إمكانية الحذف ----------
+  var ALLOWED_EXT = ['.pdf', '.jpg', '.jpeg', '.png', '.heic', '.heif', '.docx'];
+  var uploads = {};
+  function fmtSize(b) { return b >= 1048576 ? (b / 1048576).toFixed(1) + ' م.ب' : Math.max(1, Math.round(b / 1024)) + ' ك.ب'; }
+  $$('[data-uploader]').forEach(function (box) {
+    var key = box.getAttribute('data-uploader');
+    var max = Number(box.getAttribute('data-max')) || 10;
+    var maxMb = Number(box.getAttribute('data-max-mb')) || 10;
+    var input = $('.upl-input', box), list = $('[data-list]', box), add = $('[data-add]', box), title = $('[data-add-title]', box);
+    uploads[key] = [];
+    function render() {
+      list.textContent = '';
+      uploads[key].forEach(function (f, i) {
+        var rm = el('button', { type: 'button', class: 'upl-remove', 'aria-label': 'حذف ' + f.name, text: '×' });
+        rm.addEventListener('click', function () { uploads[key].splice(i, 1); render(); });
+        list.appendChild(el('li', { class: 'upl-item' }, [
+          el('span', { class: 'upl-file', 'aria-hidden': 'true', text: (f.name.split('.').pop() || '').toUpperCase().slice(0, 4) }),
+          el('span', { class: 'upl-name', text: f.name }),
+          el('span', { class: 'upl-size', text: fmtSize(f.size) }),
+          rm,
+        ]));
+      });
+      var n = uploads[key].length;
+      title.textContent = n ? 'إضافة ملف آخر' : 'ارفع ملفاتك';
+      add.hidden = n >= max;
+      box.classList.toggle('has-files', n > 0);
+      if (n) fieldError(add, '');
+    }
+    function addFiles(fileList) {
+      var err = '';
+      Array.prototype.forEach.call(fileList, function (f) {
+        var ext = (f.name.match(/\.[^.]+$/) || [''])[0].toLowerCase();
+        if (ALLOWED_EXT.indexOf(ext) < 0) { err = 'نوع الملف غير مسموح: ' + f.name; return; }
+        if (f.size > maxMb * 1024 * 1024) { err = 'حجم الملف ' + f.name + ' يتجاوز ' + maxMb + ' ميجابايت'; return; }
+        if (uploads[key].length >= max) { err = 'الحد الأقصى ' + max + ' ملفات'; return; }
+        if (uploads[key].some(function (x) { return x.name === f.name && x.size === f.size; })) return;
+        uploads[key].push(f);
+      });
+      render();
+      fieldError(add, err);
+    }
+    add.addEventListener('click', function () { input.click(); });
+    input.addEventListener('change', function () { addFiles(input.files); input.value = ''; });
+    ['dragenter', 'dragover'].forEach(function (ev) { add.addEventListener(ev, function (e) { e.preventDefault(); add.classList.add('drag'); }); });
+    ['dragleave', 'drop'].forEach(function (ev) { add.addEventListener(ev, function (e) { e.preventDefault(); add.classList.remove('drag'); }); });
+    add.addEventListener('drop', function (e) { if (e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files); });
+    render();
   });
+
+  // ---------- نوع الهوية ----------
+  function validSaudiId(id) {
+    if (!/^[12]\d{9}$/.test(id)) return false;
+    var sum = 0;
+    for (var i = 0; i < 10; i++) {
+      var d = Number(id[i]);
+      if (i % 2 === 0) { var x = d * 2; sum += Math.floor(x / 10) + (x % 10); } else sum += d;
+    }
+    return sum % 10 === 0;
+  }
+  function latin(v) {
+    return String(v || '').replace(/[٠-٩]/g, function (d) { return d.charCodeAt(0) - 0x0660; })
+      .replace(/[۰-۹]/g, function (d) { return d.charCodeAt(0) - 0x06f0; });
+  }
+  $$('[data-id-field]').forEach(function (f) {
+    var input = $('.id-input', f), label = $('[data-id-label]', f);
+    function sync() {
+      var t = (f.querySelector('input[name="id_type"]:checked') || {}).value || 'national';
+      var L = cfg.idLabels[t];
+      label.textContent = L.label;
+      input.placeholder = L.ph;
+      input.setAttribute('inputmode', L.mode);
+      input.maxLength = L.max;
+    }
+    $$('input[name="id_type"]', f).forEach(function (r) { r.addEventListener('change', function () { sync(); fieldError(input, ''); }); });
+    sync();
+  });
+  function idError(form) {
+    var t = (form.querySelector('input[name="id_type"]:checked') || {}).value;
+    var v = latin(form.elements.id_number.value).replace(/[\s-]/g, '');
+    if (!v) return form.elements.id_number.required ? 'اكتب ' + cfg.idLabels[t || 'national'].label : '';
+    if (t === 'national') return !/^1\d{9}$/.test(v) ? 'رقم الهوية الوطنية يتكون من 10 أرقام ويبدأ بالرقم 1' : !validSaudiId(v) ? 'رقم الهوية الوطنية غير صحيح، تأكد من كتابته' : '';
+    if (t === 'iqama') return !/^2\d{9}$/.test(v) ? 'رقم الإقامة يتكون من 10 أرقام ويبدأ بالرقم 2' : !validSaudiId(v) ? 'رقم الإقامة غير صحيح، تأكد من كتابته' : '';
+    return !/^[A-Za-z0-9]{6,15}$/.test(v) ? 'رقم جواز السفر يتكون من 6 إلى 15 حرفًا لاتينيًا أو رقمًا' : '';
+  }
+  function formFiles(form) { return uploads[form.id === 'free-form' ? 'f' : 'p'] || []; }
 
   // ---------- عداد الوصف ----------
   $$('[data-counter-for]').forEach(function (c) {
@@ -101,13 +177,17 @@
       var em = form.elements.email.value.trim();
       check(form.elements.email, em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em) ? 'البريد الإلكتروني غير صحيح' : '');
     }
+    check(form.elements.city, form.elements.city.value.trim().length < 2 ? 'اكتب المدينة' : '');
+    check(form.elements.id_number, idError(form));
     check(cat, !cat.value ? 'اختر تصنيف الموضوع' : '');
     check(desc, desc.value.trim().length < 20 ? 'اكتب وصفًا لا يقل عن 20 حرفًا' : '');
-    var files = form.elements.files.files;
-    var fe = '';
-    if (files.length > 5) fe = 'الحد الأقصى 5 ملفات';
-    for (var i = 0; i < files.length; i++) if (files[i].size > 10 * 1024 * 1024) fe = 'حجم الملف ' + files[i].name + ' يتجاوز 10 ميجابايت';
-    check(form.elements.files, fe);
+    var box = form.querySelector('[data-uploader]');
+    var addBtn = box.querySelector('[data-add]');
+    fieldError(addBtn, '');
+    if (!box.getAttribute('data-optional') && !formFiles(form).length) {
+      fieldError(addBtn, 'ارفع المستندات المتعلقة بموضوعك (ملف واحد على الأقل)');
+      if (!first) first = addBtn;
+    }
     if (first) first.focus();
     return !first;
   }
@@ -222,6 +302,7 @@
     if (!free.date || !free.period) return setError(err, 'اختر اليوم والفترة');
     if (!freeForm.querySelector('[data-f-consent]').checked) return setError(err, 'يلزم الموافقة على سياسة الخصوصية وشروط الخدمة');
     var fd = new FormData(freeForm);
+    formFiles(freeForm).forEach(function (f) { fd.append('files', f, f.name); });
     fd.set('date', free.date);
     fd.set('period', free.period);
     if (free.waitlist) fd.set('waitlist', '1');
@@ -353,6 +434,12 @@
     });
   }
 
+  function idSummary() {
+    var t = (paidForm.querySelector('input[name="id_type"]:checked') || {}).value || 'national';
+    var v = latin(paidForm.elements.id_number.value).replace(/[\s-]/g, '');
+    var last4 = v ? v.slice(-4) : cfg.upgradeIdLast4;
+    return { national: 'هوية وطنية', iqama: 'إقامة', passport: 'جواز سفر' }[t] + (last4 ? ' — ينتهي بـ ' + last4 : '');
+  }
   function renderReview() {
     var dl = $('#p-review');
     dl.textContent = '';
@@ -366,7 +453,9 @@
       ['الاسم', paidForm.elements.name.value.trim()],
       ['الجوال', paidForm.elements.phone.value.trim()],
       ['التصنيف', paidForm.elements.category.value],
-      ['المستندات', paidForm.elements.files.files.length ? paidForm.elements.files.files.length + ' ملف' : 'لا يوجد'],
+      ['المدينة', paidForm.elements.city.value.trim()],
+      ['إثبات الهوية', idSummary()],
+      ['المستندات', formFiles(paidForm).length ? formFiles(paidForm).length + ' ملف' : 'مستندات الحجز المجاني'],
     ];
     rows.forEach(function (r) { dl.appendChild(el('dt', { text: r[0] })); dl.appendChild(el('dd', { text: r[1] })); });
   }
@@ -384,6 +473,7 @@
     setError(err, '');
     var btn = $('#p-submit');
     var fd = new FormData(paidForm);
+    formFiles(paidForm).forEach(function (f) { fd.append('files', f, f.name); });
     fd.set('mode', paid.mode === 'instant' ? 'instant' : 'scheduled');
     if (paid.start) fd.set('start', String(paid.start));
     if (cfg.upgradeToken) fd.set('upgrade', cfg.upgradeToken);

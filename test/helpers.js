@@ -194,6 +194,9 @@ async function postForm(url, fields, fileList = [], headers = {}) {
 const client = (over = {}) => ({
   name: 'عميل تجريبي',
   phone: '0551234567',
+  city: 'الرياض',
+  id_type: 'national',
+  id_number: '1000000008', // رقم صالح وفق خوارزمية التحقق
   category: 'عمالي',
   description: 'لدي خلاف مع جهة العمل بخصوص مستحقات نهاية الخدمة',
   consent: 'yes',

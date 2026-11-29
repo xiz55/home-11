@@ -42,6 +42,6 @@ module.exports = {
   DAILY_API_BASE: process.env.DAILY_API_BASE || 'https://api.daily.co/v1',
   DISABLE_JOBS: process.env.DISABLE_JOBS === '1',
   MAX_FILE_MB: 10,
-  MAX_FILES: 5,
+  MAX_FILES: 10,
 };
 fs.mkdirSync(module.exports.FILES_DIR, { recursive: true, mode: 0o700 });

@@ -240,6 +240,22 @@ CREATE INDEX IF NOT EXISTS idx_audit_booking ON audit_log (booking_id);
 `;
 db.exec(SCHEMA);
 
+// ترقية قاعدة بيانات قائمة: إضافة الأعمدة الجديدة إن لم تكن موجودة
+function ensureColumns(table, cols) {
+  const have = new Set(db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name));
+  for (const [name, type] of Object.entries(cols)) {
+    if (!have.has(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
+  }
+}
+ensureColumns('bookings', {
+  client_city: 'TEXT',
+  client_id_type: 'TEXT', // national | iqama | passport
+  client_id_enc: 'TEXT', // رقم الهوية مشفّرًا
+  client_id_hash: 'TEXT', // بصمة للبحث ومراجعة التعارض دون كشف الرقم
+  client_id_last4: 'TEXT',
+});
+db.exec('CREATE INDEX IF NOT EXISTS idx_bookings_idhash ON bookings (client_id_hash)');
+
 let depth = 0;
 /** تنفيذ دالة داخل معاملة كتابة حصرية (BEGIN IMMEDIATE) لمنع السباق على المواعيد والسعة */
 function tx(fn) {

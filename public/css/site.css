@@ -183,6 +183,39 @@ p { margin: 0 0 1em; }
 .file-btn { flex: none; background: var(--white); border: 1.5px solid var(--olive-700); color: var(--olive-800); border-radius: 10px; padding: 8px 14px; font-weight: 600; font-size: 15px; }
 .file-names { font-size: 14px; color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .period-btn span { white-space: nowrap; }
+.form-required-note { font-size: 14px; color: var(--muted); margin: -4px 0 16px; }
+/* إثبات الهوية */
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: var(--olive-50); border: 1px solid var(--line); border-radius: 12px; padding: 4px; margin-bottom: 10px; }
+.seg-opt { position: relative; cursor: pointer; }
+.seg-opt input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.seg-opt span { display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 9px; font-weight: 600; font-size: 15px; color: var(--ink-2); text-align: center; padding: 4px; }
+.seg-opt input:checked + span { background: var(--olive-800); color: var(--white); }
+.seg-opt input:focus-visible + span { outline: 3px solid var(--gold-400); outline-offset: 1px; }
+.id-input { text-align: right; letter-spacing: .5px; }
+/* رفع الملفات */
+.upl-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.upl-list { list-style: none; padding: 0; margin: 0 0 10px; display: grid; gap: 8px; }
+.upl-list:empty { display: none; }
+.upl-item { display: flex; align-items: center; gap: 10px; background: var(--white); border: 1px solid var(--line-2); border-radius: 12px; padding: 8px 10px; }
+.upl-file { flex: none; width: 40px; height: 40px; border-radius: 8px; display: grid; place-items: center; background: var(--olive-50); color: var(--olive-700); font-size: 11px; font-weight: 700; direction: ltr; }
+.upl-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+.upl-size { flex: none; font-size: 13px; color: var(--muted); }
+.upl-remove { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line-2); background: var(--white); color: var(--danger); font-size: 20px; line-height: 1; cursor: pointer; }
+.upl-remove:hover { background: var(--danger-bg); }
+.upl-add {
+  width: 100%; display: flex; align-items: center; gap: 14px; padding: 14px 16px; min-height: 76px; text-align: start;
+  border: 2px dashed var(--olive-600); border-radius: 14px; background: var(--olive-50); color: var(--olive-900); font: inherit; cursor: pointer;
+}
+.upl-add:hover, .upl-add.drag { background: var(--olive-100); }
+.upl-icon { flex: none; width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; background: var(--white); color: var(--olive-700); border: 1px solid var(--olive-100); }
+.upl-icon svg { width: 26px; height: 26px; }
+.upl-text { flex: 1; display: flex; flex-direction: column; line-height: 1.5; }
+.upl-text strong { font-size: 16.5px; }
+.upl-text span { font-size: 13.5px; color: var(--muted); }
+.upl-plus { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--olive-800); color: var(--white); font-size: 28px; line-height: 1; }
+.has-files .upl-add { min-height: 60px; padding: 10px 14px; }
+.has-files .upl-icon { display: none; }
+.invalid .upl-add { border-color: var(--danger); }
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
 
 .chips { display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 10px; scrollbar-width: thin; }

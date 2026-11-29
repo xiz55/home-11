@@ -209,8 +209,10 @@ router.get('/bookings', (req, res) => {
   if (f.to) { where.push("COALESCE(b.free_date, strftime('%Y-%m-%d', (b.start_at / 1000) + 10800, 'unixepoch')) <= ?"); args.push(f.to); }
   if (f.q) {
     const phone = V.normalizeSaudiMobile(f.q);
-    where.push('(b.client_name LIKE ? OR b.ref LIKE ? OR b.other_party LIKE ? OR b.client_phone = ?)');
-    args.push(`%${f.q}%`, `%${f.q}%`, `%${f.q}%`, phone || f.q);
+    const idq = V.toLatinDigits(f.q).replace(/[\s-]/g, '').toUpperCase();
+    const hashes = ['national', 'iqama', 'passport'].map((t) => B.idHash(t, idq));
+    where.push('(b.client_name LIKE ? OR b.ref LIKE ? OR b.other_party LIKE ? OR b.client_phone = ? OR b.client_id_hash IN (?, ?, ?))');
+    args.push(`%${f.q}%`, `%${f.q}%`, `%${f.q}%`, phone || f.q, ...hashes);
   }
   if (req.user.role !== 'admin') {
     where.push(`((b.kind = 'paid' AND EXISTS (SELECT 1 FROM booking_members m WHERE m.booking_id = b.id AND m.user_id = ?))
@@ -236,12 +238,11 @@ router.get('/bookings/:id', (req, res) => {
     url: d.kind === 'client' && b.conflict_status !== 'clear' ? null : sec.signFileLink(d.id, aud, 300),
   }));
   const names = [b.client_name, b.other_party].filter(Boolean);
-  const similar = names.length
-    ? all(
-        `SELECT id, ref, client_name, other_party FROM bookings WHERE id != ? AND id != COALESCE(?, -1) AND id != COALESCE(?, -1) AND (${names.map(() => 'client_name LIKE ? OR other_party LIKE ?').join(' OR ')}) ORDER BY id DESC LIMIT 10`,
-        b.id, b.upgraded_from_id, b.upgraded_to_id, ...names.flatMap((n) => [`%${n}%`, `%${n}%`]),
-      )
-    : [];
+  const similar = all(
+    `SELECT id, ref, client_name, other_party FROM bookings WHERE id != ? AND id != COALESCE(?, -1) AND id != COALESCE(?, -1)
+     AND (${[...names.map(() => 'client_name LIKE ? OR other_party LIKE ?'), 'client_id_hash = ?'].join(' OR ')}) ORDER BY id DESC LIMIT 10`,
+    b.id, b.upgraded_from_id, b.upgraded_to_id, ...names.flatMap((n) => [`%${n}%`, `%${n}%`]), b.client_id_hash || '__none__',
+  );
   const members = b.kind === 'paid' ? B.members(b.id) : [];
   const candidates = b.kind === 'paid'
     ? all('SELECT id, name FROM users WHERE active = 1 AND is_consultant = 1 ORDER BY name').filter((x) => !members.some((m) => m.id === x.id))
@@ -259,6 +260,7 @@ router.get('/bookings/:id', (req, res) => {
     opinionDoc: op?.document_id ? docs.find((d) => d.id === op.document_id) : null,
     followup: B.followup(b.id),
     similar,
+    idNumber: B.clientIdNumber(b),
     audit: all('SELECT l.*, u.name user_name FROM audit_log l LEFT JOIN users u ON u.id = l.user_id WHERE l.booking_id = ? ORDER BY l.id DESC LIMIT 60', b.id),
     notifications: notify.lastNotifications(b.id),
   }));

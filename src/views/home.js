@@ -29,11 +29,24 @@ function consentBox(name) {
     <span>اطلعت على <a href="#policy-privacy" data-open-policy="policy-privacy">سياسة الخصوصية</a> و<a href="#policy-terms" data-open-policy="policy-terms">شروط الخدمة</a> وأوافق عليها، وأعلم أن طلب الاستشارة لا يعني قبول الترافع أو التوكيل.</span></label>`;
 }
 
-function clientFields(prefix, s, prefill = {}, { email = false } = {}) {
+const ICON_UPLOAD = raw('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>');
+const CITIES = ['الرياض', 'جدة', 'مكة المكرمة', 'المدينة المنورة', 'الدمام', 'الخبر', 'الظهران', 'الأحساء', 'القطيف', 'الجبيل', 'الطائف', 'أبها', 'خميس مشيط', 'جازان', 'نجران', 'الباحة', 'تبوك', 'حائل', 'بريدة', 'عنيزة', 'سكاكا', 'عرعر', 'ينبع', 'القنفذة', 'بيشة', 'الخرج', 'حفر الباطن', 'المجمعة', 'الدوادمي', 'محايل عسير'];
+const ID_LABELS = {
+  national: { label: 'رقم الهوية الوطنية', ph: '1XXXXXXXXX', mode: 'numeric', max: 10 },
+  iqama: { label: 'رقم الإقامة', ph: '2XXXXXXXXX', mode: 'numeric', max: 10 },
+  passport: { label: 'رقم جواز السفر', ph: 'A1234567', mode: 'text', max: 15 },
+};
+
+function clientFields(prefix, s, prefill = {}, { email = false, upgrade = null } = {}) {
+  const idType = ID_LABELS[prefill.idType] ? prefill.idType : 'national';
+  const idL = ID_LABELS[idType];
+  const idOptional = !!upgrade?.hasId;
+  const filesOptional = (upgrade?.docCount || 0) > 0;
   return html`
+  <p class="form-required-note">جميع الحقول مطلوبة لإكمال الحجز ما لم يُذكر أنها اختيارية.</p>
   <div class="grid-2">
     <div class="field">
-      <label for="${prefix}-name">الاسم</label>
+      <label for="${prefix}-name">الاسم الكامل</label>
       <input class="input" id="${prefix}-name" name="name" autocomplete="name" required minlength="2" maxlength="80" value="${prefill.name || ''}">
     </div>
     <div class="field">
@@ -41,10 +54,27 @@ function clientFields(prefix, s, prefill = {}, { email = false } = {}) {
       <input class="input" id="${prefix}-phone" name="phone" type="tel" inputmode="tel" dir="ltr" autocomplete="tel" placeholder="05XXXXXXXX" required maxlength="16" value="${prefill.phone || ''}">
     </div>
   </div>
-  ${email ? html`<div class="field">
-      <label for="${prefix}-email">البريد الإلكتروني <span class="opt">(اختياري — لاستلام التأكيد والتذكير)</span></label>
+  <div class="grid-2">
+    <div class="field">
+      <label for="${prefix}-city">المدينة</label>
+      <input class="input" id="${prefix}-city" name="city" list="sa-cities" autocomplete="address-level2" required minlength="2" maxlength="60" placeholder="مثال: الرياض" value="${prefill.city || ''}">
+    </div>
+    ${email ? html`<div class="field">
+      <label for="${prefix}-email">البريد الإلكتروني <span class="opt">(اختياري)</span></label>
       <input class="input" id="${prefix}-email" name="email" type="email" dir="ltr" autocomplete="email" maxlength="120" value="${prefill.email || ''}">
     </div>` : ''}
+  </div>
+  <div class="field" data-id-field>
+    <span class="label" id="${prefix}-idtype-label">إثبات الهوية</span>
+    <div class="seg" role="radiogroup" aria-labelledby="${prefix}-idtype-label">
+      ${Object.entries({ national: 'هوية وطنية', iqama: 'إقامة', passport: 'جواز سفر' }).map(([v, l]) => html`<label class="seg-opt"><input type="radio" name="id_type" value="${v}" ${v === idType ? 'checked' : ''}><span>${l}</span></label>`)}
+    </div>
+    <label class="sr-only" for="${prefix}-idnum" data-id-label>${idL.label}</label>
+    <input class="input id-input" id="${prefix}-idnum" name="id_number" dir="ltr" inputmode="${idL.mode}" maxlength="${idL.max}" autocomplete="off" spellcheck="false" placeholder="${idL.ph}" ${idOptional ? '' : 'required'} aria-describedby="${prefix}-id-hint">
+    <p class="hint" id="${prefix}-id-hint">${idOptional
+      ? `اتركه فارغًا لاستخدام الرقم المسجل في حجزك المجاني (المنتهي بـ ${upgrade.idLast4}).`
+      : 'يُحفظ مشفّرًا ولا يطّلع عليه إلا المختصون في المكتب.'}</p>
+  </div>
   <div class="field">
     <label for="${prefix}-category">تصنيف الموضوع</label>
     <select class="select" id="${prefix}-category" name="category" required>
@@ -57,14 +87,19 @@ function clientFields(prefix, s, prefill = {}, { email = false } = {}) {
     <textarea class="textarea" id="${prefix}-description" name="description" required minlength="20" maxlength="3000" placeholder="اكتب الوقائع الأساسية وسؤالك الرئيسي (20 حرفًا على الأقل)">${prefill.description || ''}</textarea>
   </div>
   <div class="field">
-    <label for="${prefix}-other">اسم الطرف الآخر <span class="opt">(اختياري — لمراجعة تعارض المصالح قبل الاطلاع التفصيلي)</span></label>
+    <label for="${prefix}-other">اسم الطرف الآخر <span class="opt">(اختياري — لمراجعة تعارض المصالح)</span></label>
     <input class="input" id="${prefix}-other" name="other_party" maxlength="200" value="${prefill.otherParty || ''}">
   </div>
-  <div class="field">
-    <label for="${prefix}-files">المستندات <span class="opt">(اختياري)</span></label>
-    <span class="file-pick"><input class="file-native" id="${prefix}-files" name="files" type="file" multiple accept="${files.ACCEPT_ATTR}" aria-describedby="${prefix}-files-hint">
-      <span class="file-btn" aria-hidden="true">اختيار الملفات</span><span class="file-names" data-file-names>لم يتم اختيار ملفات</span></span>
-    <p class="hint" id="${prefix}-files-hint">حتى ${config.MAX_FILES} ملفات، بحد ${config.MAX_FILE_MB} ميجابايت للملف. الأنواع: ${files.ALLOWED_LABEL}. تُحفظ بشكل خاص ولا يطّلع عليها إلا المختصون في المكتب.</p>
+  <div class="field" data-uploader="${prefix}" data-optional="${filesOptional ? '1' : ''}" data-max="${config.MAX_FILES}" data-max-mb="${config.MAX_FILE_MB}">
+    <span class="label" id="${prefix}-files-label">المستندات المتعلقة بالموضوع ${filesOptional ? html`<span class="opt">(اختياري — ستُنقل مستندات حجزك المجاني تلقائيًا)</span>` : ''}</span>
+    <input type="file" class="upl-input" id="${prefix}-files" multiple accept="${files.ACCEPT_ATTR}" tabindex="-1" aria-hidden="true">
+    <ul class="upl-list" data-list aria-live="polite"></ul>
+    <button type="button" class="upl-add" data-add aria-describedby="${prefix}-files-hint">
+      <span class="upl-icon">${ICON_UPLOAD}</span>
+      <span class="upl-text"><strong data-add-title>ارفع ملفاتك</strong><span>صور، PDF، أو Word</span></span>
+      <span class="upl-plus" aria-hidden="true">+</span>
+    </button>
+    <p class="hint" id="${prefix}-files-hint">اضغط + لإضافة ملف، ويمكنك إضافة أكثر من ملف (حتى ${config.MAX_FILES} ملفات، بحد ${config.MAX_FILE_MB} ميجابايت للملف). تُحفظ بشكل خاص ولا يطّلع عليها إلا المختصون في المكتب.</p>
   </div>`;
 }
 
@@ -176,7 +211,7 @@ ${siteHeader({ cta: false })}
         <ol class="steps" id="p-steps"><li class="current">البيانات</li><li>الموعد</li><li>المراجعة</li><li>الدفع</li></ol>
 
         <div data-step="1">
-          ${clientFields('p', s, upgrade?.prefill || {}, { email: true })}
+          ${clientFields('p', s, upgrade?.prefill || {}, { email: true, upgrade })}
           <button type="button" class="btn btn-primary btn-block" data-next="2">التالي: اختيار الموعد</button>
         </div>
 
@@ -234,6 +269,7 @@ ${siteHeader({ cta: false })}
 
 </main>
 
+<datalist id="sa-cities">${CITIES.map((c) => html`<option value="${c}">`)}</datalist>
 <footer class="site-footer">
   <div class="wrap">
     <p class="footer-name">${s.office_name}</p>
@@ -248,6 +284,8 @@ ${jsonScript('app-config', {
   opinionDaysLabel: ar.workDays(s.opinion_business_days),
   paidOpen: rd.paidOpen,
   priceLabel: pb ? S.fmtSAR(pb.total) : null,
+  idLabels: ID_LABELS,
+  upgradeIdLast4: upgrade?.hasId ? upgrade.idLast4 : null,
   upgradeToken: upgrade?.token || null,
   openPaid: !!upgrade,
 })}`;

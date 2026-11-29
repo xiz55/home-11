@@ -3,6 +3,8 @@ const { get, all, run, tx, audit } = require('./db');
 const S = require('./settings');
 const A = require('./availability');
 const time = require('./time');
+const crypto = require('node:crypto');
+const config = require('./config');
 const { randomToken, sha256, encrypt, decrypt } = require('./security');
 const files = require('./files');
 const { userError } = files;
@@ -45,6 +47,26 @@ function newAccess() {
   const token = randomToken(32);
   return { token, hash: sha256(token), enc: encrypt(token) };
 }
+// ---------- الهوية: تُخزَّن مشفّرة، مع بصمة HMAC للبحث ومراجعة التعارض ----------
+const idKey = crypto.createHash('sha256').update(config.APP_SECRET + ':client-id').digest();
+function idHash(type, number) {
+  return crypto.createHmac('sha256', idKey).update(`${type}:${number}`).digest('hex');
+}
+function idColumns(client) {
+  if (!client.idNumber) return { type: null, enc: null, hash: null, last4: null };
+  return { type: client.idType, enc: encrypt(client.idNumber), hash: idHash(client.idType, client.idNumber), last4: client.idNumber.slice(-4) };
+}
+function clientIdNumber(b) {
+  try {
+    return b.client_id_enc ? decrypt(b.client_id_enc) : null;
+  } catch {
+    return null;
+  }
+}
+function clientDocCount(bookingId) {
+  return get("SELECT COUNT(*) c FROM documents WHERE booking_id = ? AND kind = 'client'", bookingId).c;
+}
+
 function byToken(token) {
   if (typeof token !== 'string' || token.length < 30 || token.length > 100) return null;
   return get('SELECT * FROM bookings WHERE access_hash = ?', sha256(token)) || null;
@@ -116,11 +138,14 @@ function createFreeBooking({ client, date, period, waitlist }, validatedFiles = 
       }
     }
     const acc = newAccess();
+    const idc = idColumns(client);
     const r = run(
-      `INSERT INTO bookings (kind, status, access_hash, access_enc, client_name, client_phone, client_email, category, description, other_party,
+      `INSERT INTO bookings (kind, status, access_hash, access_enc, client_name, client_phone, client_email, client_city,
+        client_id_type, client_id_enc, client_id_hash, client_id_last4, category, description, other_party,
         free_date, free_period, queue_seq, consent_at, policy_version, confirmed_at, created_at, updated_at)
-       VALUES ('free', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      status, acc.hash, acc.enc, client.name, client.phone, client.email, client.category, client.description, client.otherParty,
+       VALUES ('free', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      status, acc.hash, acc.enc, client.name, client.phone, client.email, client.city,
+      idc.type, idc.enc, idc.hash, idc.last4, client.category, client.description, client.otherParty,
       date, period, status === 'confirmed' ? nextQueueSeq(date, period) : null, nowMs, s.policy_version,
       status === 'confirmed' ? nowMs : null, nowMs, nowMs,
     );
@@ -251,18 +276,26 @@ function createPaidBooking({ client, mode, start, upgradeToken }, validatedFiles
       endMs = slot.endMs;
     }
     let upgradedFrom = null;
+    let idc = idColumns(client);
     if (upgradeToken) {
       const fb = byToken(upgradeToken);
-      if (fb && fb.kind === 'free' && ['confirmed', 'waitlist'].includes(fb.status)) upgradedFrom = fb.id;
+      if (fb && fb.kind === 'free' && ['confirmed', 'waitlist'].includes(fb.status)) {
+        upgradedFrom = fb.id;
+        // عند الترقية دون إدخال الهوية مجددًا: تُستخدم الهوية المسجلة في الحجز المجاني
+        if (!idc.enc && fb.client_id_enc) idc = { type: fb.client_id_type, enc: fb.client_id_enc, hash: fb.client_id_hash, last4: fb.client_id_last4 };
+      }
     }
+    if (!idc.enc) throw userError('رقم الهوية الوطنية أو الإقامة أو جواز السفر مطلوب');
     const acc = newAccess();
     const holdExp = nowMs + s.hold_minutes * 60000;
     const r = run(
-      `INSERT INTO bookings (kind, status, access_hash, access_enc, client_name, client_phone, client_email, category, description, other_party,
+      `INSERT INTO bookings (kind, status, access_hash, access_enc, client_name, client_phone, client_email, client_city,
+        client_id_type, client_id_enc, client_id_hash, client_id_last4, category, description, other_party,
         mode, start_at, end_at, hold_expires_at, price_halalas, vat_halalas, total_halalas, vat_rate, opinion_days, upgraded_from_id,
         meeting_provider, consent_at, policy_version, created_at, updated_at)
-       VALUES ('paid', 'pending_payment', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      acc.hash, acc.enc, client.name, client.phone, client.email, client.category, client.description, client.otherParty,
+       VALUES ('paid', 'pending_payment', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      acc.hash, acc.enc, client.name, client.phone, client.email, client.city,
+      idc.type, idc.enc, idc.hash, idc.last4, client.category, client.description, client.otherParty,
       m, startMs, endMs, holdExp, price.subtotal, price.vat, price.total, price.vatRate, s.opinion_business_days, upgradedFrom,
       s.meeting_provider || null, nowMs, s.policy_version, nowMs, nowMs,
     );
@@ -591,6 +624,7 @@ function canAccess(user, b) {
 
 module.exports = {
   STATUS_LABEL, CANCEL_REASONS, PAYMENT_STATUS_LABEL, ATTEMPT_OUTCOMES, ACTIVE_FREE, TRANSITIONS,
+  idHash, clientIdNumber, clientDocCount,
   byToken, byId, accessToken, bookingLink, update, members, latestPayment, publicPeriod,
   createFreeBooking, promoteWaitlist, afterFreeSeatReleased, recordCallAttempt,
   createPaidBooking, applyPaymentSuccess, cancelByClient,

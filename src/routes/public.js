@@ -68,7 +68,13 @@ router.get('/', (req, res) => {
       upgrade = {
         token,
         ref: fb.ref,
-        prefill: { name: fb.client_name, phone: '0' + fb.client_phone.slice(3), category: fb.category, description: fb.description, otherParty: fb.other_party },
+        hasId: !!fb.client_id_enc,
+        idLast4: fb.client_id_last4,
+        docCount: B.clientDocCount(fb.id),
+        prefill: {
+          name: fb.client_name, phone: '0' + fb.client_phone.slice(3), city: fb.client_city, idType: fb.client_id_type,
+          category: fb.category, description: fb.description, otherParty: fb.other_party,
+        },
       };
     }
   }
@@ -104,6 +110,7 @@ router.post('/api/free/book', bookLimiter, uploadMw('json'), (req, res) => {
     const s = S.getAll();
     const client = V.clientFields(req.body, s);
     const validated = files.validateFiles(req.files);
+    if (!validated.length) throw files.userError('ارفع المستندات المتعلقة بموضوعك (ملف واحد على الأقل) لإكمال الحجز', 'files_required');
     const r = B.createFreeBooking(
       { client, date: String(req.body.date || ''), period: String(req.body.period || ''), waitlist: req.body.waitlist === '1' },
       validated,
@@ -153,10 +160,17 @@ router.get('/api/paid/slots', apiLimiter, (req, res) => {
 router.post('/api/paid/book', bookLimiter, uploadMw('json'), async (req, res) => {
   try {
     const s = S.getAll();
-    const client = V.clientFields(req.body, s);
+    const upgradeToken = req.body.upgrade ? String(req.body.upgrade) : null;
+    const fb = upgradeToken ? B.byToken(upgradeToken) : null;
+    const fromFree = fb && fb.kind === 'free' && ['confirmed', 'waitlist'].includes(fb.status) ? fb : null;
+    const client = V.clientFields(req.body, s, { optionalId: !!fromFree?.client_id_enc });
     const validated = files.validateFiles(req.files);
+    // عند الترقية تُنقل مستندات الحجز المجاني تلقائيًا بعد الدفع، فلا يلزم رفعها مجددًا
+    if (!validated.length && !(fromFree && B.clientDocCount(fromFree.id) > 0)) {
+      throw files.userError('ارفع المستندات المتعلقة بموضوعك (ملف واحد على الأقل) لإكمال الحجز', 'files_required');
+    }
     const r = B.createPaidBooking(
-      { client, mode: String(req.body.mode || ''), start: req.body.start, upgradeToken: req.body.upgrade ? String(req.body.upgrade) : null },
+      { client, mode: String(req.body.mode || ''), start: req.body.start, upgradeToken },
       validated,
     );
     const url = await payments.startCheckout({ bookingId: r.id, paymentId: r.paymentId, baseUrl: S.siteUrl(req) });

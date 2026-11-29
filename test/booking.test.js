@@ -31,11 +31,12 @@ beforeEach(() => {
 
 const at = (date, hm) => time.localToMs(date, time.hmToMin(hm));
 const tokenOf = (url) => url.replace('/b/', '');
-async function bookFree(over = {}, files = []) {
+const DEFAULT_DOC = [{ name: 'مستند.pdf', content: Buffer.from('%PDF-1.4\n%doc\n%%EOF') }];
+async function bookFree(over = {}, files = DEFAULT_DOC) {
   const { date = DAY, period = 'morning', waitlist, ...c } = over;
   return H.postForm(`${base}/api/free/book`, { ...H.client(c), date, period, waitlist }, files);
 }
-async function bookPaid(fields = {}, files = []) {
+async function bookPaid(fields = {}, files = DEFAULT_DOC) {
   return H.postForm(`${base}/api/paid/book`, { ...H.client({ phone: '0559999999' }), mode: 'scheduled', ...fields }, files);
 }
 async function webhook(body) {
@@ -459,7 +460,7 @@ test('الترقية للموسعة لا تلغي المجانية إلا بعد
   H.addAvailability(u, 0, '16:00', '21:00');
   H.enablePaid(base);
   const freeR = [];
-  for (let i = 0; i < 6; i++) freeR.push(await bookFree({ phone: `055500000${i}` }, i === 0 ? [{ name: 'وثيقة.pdf', content: H.PDF }] : []));
+  for (let i = 0; i < 6; i++) freeR.push(await bookFree({ phone: `055500000${i}` }, i === 0 ? [{ name: 'وثيقة.pdf', content: H.PDF }] : undefined));
   const wl = await bookFree({ phone: '0555000009', waitlist: '1' });
   const fb = B.byToken(tokenOf(freeR[0].json.url));
   const upgradeToken = tokenOf(freeR[0].json.url);
@@ -468,16 +469,18 @@ test('الترقية للموسعة لا تلغي المجانية إلا بعد
   assert.match(home, /يبقى قائمًا، ولن يُلغى إلا بعد نجاح الدفع/);
 
   // الضغط على الترقية ثم إلغاء الدفع → المجانية باقية
-  await bookPaid({ start: at(DAY, '16:00'), upgrade: upgradeToken });
+  await bookPaid({ start: at(DAY, '16:00'), upgrade: upgradeToken, id_number: '' }, []);
   const firstPaid = db.get('SELECT * FROM bookings WHERE kind = ? ORDER BY id DESC', 'paid');
   assert.equal(B.byId(fb.id).status, 'confirmed');
   await fetch(`${base}/b/${B.accessToken(firstPaid)}/cancel`, { method: 'POST', redirect: 'manual' });
   assert.equal(B.byId(fb.id).status, 'confirmed');
 
   // ترقية ودفع ناجح → إلغاء المجانية تلقائيًا ونقل مستنداتها
-  await bookPaid({ start: at(DAY, '16:00'), upgrade: upgradeToken });
+  const up2 = await bookPaid({ start: at(DAY, '16:00'), upgrade: upgradeToken, id_number: '' }, []);
+  assert.equal(up2.status, 200, up2.text);
   const p = db.get('SELECT * FROM payments ORDER BY id DESC');
   assert.equal(B.byId(fb.id).status, 'confirmed');
+  assert.equal(B.byId(p.booking_id).client_id_hash, fb.client_id_hash, 'تُستخدم هوية الحجز المجاني');
   await webhook(paidEvent('evt_u', H.simulatePay(p.provider_invoice_id)));
   const fAfter = B.byId(fb.id);
   assert.equal(fAfter.status, 'cancelled');
@@ -790,4 +793,58 @@ test('عبارة تحفيز الحجز تحت البطاقتين، والتنب�
   assert.ok(!home.includes('class="tiles-note"'));
   assert.match(home, /وأعلم أن طلب الاستشارة لا يعني قبول الترافع أو التوكيل/, 'الإقرار باقٍ في نموذج الحجز');
   assert.match(home, /لا يتضمن وعدًا بنتيجة قضائية أو ضمان نجاح/, 'التنبيه باقٍ في خطوة المراجعة');
+});
+
+test('الملفات والمدينة والهوية إلزامية لإكمال الحجز في المجانية والمدفوعة، والهوية تُحفظ مشفّرة', async () => {
+  const u = H.addUser({ name: 'المدير', email: 'admin@x.sa', role: 'admin', freeMorning: 1 });
+  H.addAvailability(u, 0, '16:00', '21:00');
+  H.enablePaid(base);
+
+  // بلا ملفات
+  const noFiles = await bookFree({ phone: '0559000001' }, []);
+  assert.equal(noFiles.status, 400);
+  assert.equal(noFiles.json.code, 'files_required');
+  const paidNoFiles = await bookPaid({ start: at(DAY, '16:00') }, []);
+  assert.equal(paidNoFiles.json.code, 'files_required');
+  // بلا مدينة أو هوية، أو بهوية غير صحيحة
+  assert.match((await bookFree({ phone: '0559000001', city: '' })).json.error, /المدينة/);
+  assert.match((await bookFree({ phone: '0559000001', id_number: '' })).json.error, /رقم الهوية الوطنية مطلوب/);
+  assert.match((await bookFree({ phone: '0559000001', id_type: '' })).json.error, /نوع الهوية/);
+  assert.match((await bookFree({ phone: '0559000001', id_number: '1000000007' })).json.error, /غير صحيح/);
+  assert.match((await bookFree({ phone: '0559000001', id_type: 'iqama', id_number: '1000000008' })).json.error, /يبدأ بالرقم 2/);
+  assert.match((await bookPaid({ start: at(DAY, '16:00'), id_number: '' })).json.error, /مطلوب/);
+  assert.equal(db.get('SELECT COUNT(*) c FROM bookings').c, 0);
+
+  // إقامة وجواز سفر صالحان، وأكثر من ملف
+  const many = Array.from({ length: 10 }, (_, i) => ({ name: `ملف-${i + 1}.pdf`, content: H.PDF }));
+  const iq = await bookFree({ phone: '0559000002', id_type: 'iqama', id_number: '٢٠٠٠٠٠٠٠٠٦' }, many);
+  assert.equal(iq.status, 200, iq.text);
+  assert.equal(db.get('SELECT COUNT(*) c FROM documents WHERE booking_id = ?', B.byToken(tokenOf(iq.json.url)).id).c, 10);
+  const tooMany = await bookFree({ phone: '0559000003' }, [...many, { name: 'x.pdf', content: H.PDF }]);
+  assert.equal(tooMany.status, 400);
+  const pp = await bookFree({ phone: '0559000004', id_type: 'passport', id_number: 'a1234567', city: 'جدة' });
+  assert.equal(pp.status, 200, pp.text);
+
+  // التخزين المشفّر والعرض المقنّع للعميل والكامل للمكتب
+  const b = B.byToken(tokenOf(iq.json.url));
+  assert.equal(b.client_city, 'الرياض');
+  assert.equal(b.client_id_type, 'iqama');
+  assert.ok(!b.client_id_enc.includes('2000000006') && b.client_id_enc.startsWith('enc:v1:'));
+  assert.equal(B.clientIdNumber(b), '2000000006');
+  const clientPage = await (await fetch(`${base}${iq.json.url}`)).text();
+  assert.match(clientPage, /إقامة — ينتهي بـ 0006/);
+  assert.ok(!clientPage.includes('2000000006'));
+  const { cookie } = await login('admin@x.sa');
+  const detail = await adminGet(cookie, `/admin/bookings/${b.id}`);
+  assert.match(detail.text, /2000000006/);
+  assert.match(detail.text, /الرياض/);
+  // البحث برقم الهوية، ومطابقة الحجوزات بنفس الهوية عند مراجعة التعارض
+  const found = await adminGet(cookie, '/admin/bookings?q=2000000006');
+  assert.match(found.text, new RegExp(b.ref));
+  time.setNowForTests(NOW + 2 * 86400000);
+  B.cancelByClient(b);
+  const again = await bookFree({ phone: '0559000009', name: 'اسم مختلف', id_type: 'iqama', id_number: '2000000006', date: '2026-12-08' });
+  assert.equal(again.status, 200, again.text);
+  const d2 = await adminGet(cookie, `/admin/bookings/${B.byToken(tokenOf(again.json.url)).id}`);
+  assert.match(d2.text, new RegExp(`حجوزات أخرى بالاسم أو رقم الهوية نفسه[\\s\\S]*${b.ref}`));
 });

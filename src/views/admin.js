@@ -170,7 +170,7 @@ function bookingsList(ctx, { rows, f }) {
     <div class="field"><label>الحالة</label><select class="select input-sm" name="status">${opt('', 'الكل', f.status)}${Object.entries(B.STATUS_LABEL).map(([k, v]) => opt(k, v, f.status))}</select></div>
     <div class="field"><label>من تاريخ</label><input class="input input-sm" type="date" name="from" value="${f.from}"></div>
     <div class="field"><label>إلى تاريخ</label><input class="input input-sm" type="date" name="to" value="${f.to}"></div>
-    <div class="field"><label>بحث (اسم، جوال، رقم حجز، طرف آخر)</label><input class="input input-sm" name="q" value="${f.q}"></div>
+    <div class="field"><label>بحث (اسم، جوال، هوية، رقم حجز، طرف آخر)</label><input class="input input-sm" name="q" value="${f.q}"></div>
     <div class="field"><label>&nbsp;</label><button class="btn btn-primary btn-sm btn-block" type="submit">تصفية</button></div>
   </form>
   <div class="cardx table-wrap"><table class="t">
@@ -200,6 +200,8 @@ function bookingDetail(ctx, d) {
       <dl class="kv">
         <dt>الاسم</dt><dd>${b.client_name}</dd>
         <dt>الجوال</dt><dd>${phoneLink(b.client_phone)}</dd>
+        ${b.client_city ? html`<dt>المدينة</dt><dd>${b.client_city}</dd>` : ''}
+        ${b.client_id_type ? html`<dt>${V.ID_TYPES[b.client_id_type]}</dt><dd class="ltr">${d.idNumber || '—'}</dd>` : ''}
         ${b.client_email ? html`<dt>البريد</dt><dd class="ltr">${b.client_email}</dd>` : ''}
         <dt>التصنيف</dt><dd>${b.category}</dd>
         <dt>الطرف الآخر</dt><dd>${b.other_party || '—'}</dd>
@@ -213,7 +215,7 @@ function bookingDetail(ctx, d) {
     </div>
     <div class="cardx"><h2>مراجعة تعارض المصالح</h2>
       <p class="muted small">راجع اسم العميل والطرف الآخر مقابل الموكلين والقضايا الحالية قبل الاطلاع التفصيلي.</p>
-      ${d.similar.length ? html`<div class="alert alert-warn"><strong>حجوزات أخرى بأسماء مشابهة:</strong><ul>${d.similar.map((x) => html`<li><a href="/admin/bookings/${x.id}">${x.ref}</a> — ${x.client_name}${x.other_party ? ` / طرف آخر: ${x.other_party}` : ''}</li>`)}</ul></div>` : html`<p class="small">لا توجد حجوزات أخرى بأسماء مطابقة في النظام.</p>`}
+      ${d.similar.length ? html`<div class="alert alert-warn"><strong>حجوزات أخرى بالاسم أو رقم الهوية نفسه:</strong><ul>${d.similar.map((x) => html`<li><a href="/admin/bookings/${x.id}">${x.ref}</a> — ${x.client_name}${x.other_party ? ` / طرف آخر: ${x.other_party}` : ''}</li>`)}</ul></div>` : html`<p class="small">لا توجد حجوزات أخرى بأسماء مطابقة في النظام.</p>`}
       ${b.conflict_checked_at ? html`<p class="small">آخر مراجعة: ${time.fmtDateTime(b.conflict_checked_at)} ${b.conflict_note ? `— ${b.conflict_note}` : ''}</p>` : ''}
       <form method="post" action="/admin/bookings/${b.id}/conflict">${csrf(ctx)}
         <div class="field"><input class="input input-sm" name="note" placeholder="ملاحظة (اختياري)" maxlength="1000"></div>

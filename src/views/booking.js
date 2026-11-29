@@ -3,12 +3,18 @@ const { html, paragraphs, jsonScript } = require('../html');
 const ar = require('../ar');
 const { page, siteHeader } = require('./layout');
 const { bookingSocial } = require('./social');
+const V = require('../validate');
 const S = require('../settings');
 const A = require('../availability');
 const B = require('../bookings');
 const time = require('../time');
 const files = require('../files');
 const config = require('../config');
+
+function idMasked(b) {
+  if (!b.client_id_type) return '';
+  return `${V.ID_TYPES[b.client_id_type] || ''} — ينتهي بـ ${b.client_id_last4 || ''}`;
+}
 
 function maskPhone(p) {
   const local = '0' + String(p).slice(3);
@@ -103,6 +109,8 @@ function freeView(b, ctx) {
       <dt>اليوم</dt><dd>${time.fmtDate(b.free_date)} <span class="muted small">(${time.fmtHijri(b.free_date)})</span></dd>
       <dt>الفترة</dt><dd>${periodName}: ${w.label} بتوقيت السعودية</dd>
       <dt>رقم الجوال المسجل</dt><dd class="ltr">${maskPhone(b.client_phone)}</dd>
+      ${b.client_city ? html`<dt>المدينة</dt><dd>${b.client_city}</dd>` : ''}
+      ${b.client_id_type ? html`<dt>إثبات الهوية</dt><dd>${idMasked(b)}</dd>` : ''}
       <dt>التصنيف</dt><dd>${b.category}</dd>
       ${b.call_attempts > 0 && b.status === 'confirmed' ? html`<dt>محاولات الاتصال</dt><dd>حاول المكتب الاتصال بك ${ar.times(b.call_attempts)} دون رد، وسيعيد المحاولة خلال الفترة نفسها.</dd>` : ''}
     </dl>
@@ -211,6 +219,8 @@ function paidView(b, ctx) {
       <dt>الموعد</dt><dd>${when}</dd>
       <dt>وسيلة التواصل</dt><dd>مكالمة مرئية عبر رابط خاص بحجزك</dd>
       ${['confirmed', 'in_progress', 'completed'].includes(b.status) && team.length ? html`<dt>من المكتب</dt><dd>${team.map((m) => m.name + (m.title ? ` (${m.title})` : '')).join('، ')}</dd>` : ''}
+      ${b.client_city ? html`<dt>المدينة</dt><dd>${b.client_city}</dd>` : ''}
+      ${b.client_id_type ? html`<dt>إثبات الهوية</dt><dd>${idMasked(b)}</dd>` : ''}
       <dt>التصنيف</dt><dd>${b.category}</dd>
       <dt>المبلغ</dt><dd>${S.fmtSAR(b.total_halalas)}${b.vat_halalas ? ` (شامل ضريبة ${S.fmtSAR(b.vat_halalas)})` : ''}${p?.status === 'paid' ? ' — مدفوع' : ''}${p?.method ? ` عبر ${p.method}` : ''}</dd>
     </dl>
