@@ -50,7 +50,7 @@ export function setupAssistant(opts: { canShow: (e: IpcMainEvent | IpcMainInvoke
   const ensure = (win: BrowserWindow) => {
     if (!view) {
       view = new WebContentsView({ webPreferences: { partition: PARTITION, sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false } });
-      view.setBackgroundColor('#F7F7F5');
+      view.setBackgroundColor('#FAF9F5');
       const wc = view.webContents;
       wc.setWindowOpenHandler(({ url }) => {
         if (ALLOWED.test(url)) return { action: 'allow', overrideBrowserWindowOptions: { width: 520, height: 720, autoHideMenuBar: true, webPreferences: { partition: PARTITION, sandbox: true, contextIsolation: true, nodeIntegration: false } } };

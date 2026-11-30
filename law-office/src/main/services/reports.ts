@@ -101,9 +101,9 @@ function shell(ctx: Ctx, title: string, subtitle: string, lastUpdate: string | n
 ${fontCss ?? ''}
 @page { size: A4; margin: 16mm 14mm 18mm 14mm; }
 * { box-sizing: border-box; }
-body { font-family: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif; color: #20252B; font-size: 11.5pt; line-height: 1.75; margin: 0; background: #fff; }
+body { font-family: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif; color: #1B2119; font-size: 11.5pt; line-height: 1.75; margin: 0; background: #fff; }
 .wrap { max-width: 190mm; margin: 0 auto; padding: 8px 0; }
-header.r { border-bottom: 2px solid #8A642F; padding-bottom: 8px; margin-bottom: 14px; }
+header.r { border-bottom: 2px solid #B8954F; padding-bottom: 8px; margin-bottom: 14px; }
 header.r .office { font-weight: 600; font-size: 13pt; }
 header.r .contact { color: #59636E; font-size: 9.5pt; }
 h1 { font-size: 16pt; margin: 6px 0 2px; font-weight: 600; }
@@ -114,7 +114,7 @@ table { width: 100%; border-collapse: collapse; margin: 4px 0 8px; font-size: 10
 tr { page-break-inside: avoid; }
 th, td { border: 1px solid #E3E5E8; padding: 4px 6px; text-align: right; vertical-align: top; }
 thead th { background: #F3ECDD; color: #6E5024; font-weight: 600; }
-table.kv th { width: 30%; background: #F7F7F5; font-weight: 500; }
+table.kv th { width: 30%; background: #FAF9F5; font-weight: 500; }
 .ltr { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
 .badge { display: inline-block; padding: 0 6px; border: 1px solid #D8DCE0; border-radius: 4px; font-size: 9pt; background: #EEF0F3; color: #4F5966; }
 .empty { color: #59636E; font-style: normal; }

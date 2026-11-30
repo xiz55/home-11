@@ -12,7 +12,7 @@ export function Ltr({ children, className = '' }: { children: ReactNode; classNa
   );
 }
 
-type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'ghost' | 'danger' | 'default'; size?: 'sm' | 'md'; icon?: ReactNode; loading?: boolean; iconOnly?: boolean };
+type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'gold' | 'ghost' | 'danger' | 'default'; size?: 'sm' | 'md'; icon?: ReactNode; loading?: boolean; iconOnly?: boolean };
 export function Button({ variant = 'default', size = 'md', icon, loading, iconOnly, children, className = '', disabled, type = 'button', ...rest }: BtnProps) {
   const cls = ['btn', variant !== 'default' ? variant : '', size === 'sm' ? 'sm' : '', iconOnly ? 'icon' : '', className].filter(Boolean).join(' ');
   return (

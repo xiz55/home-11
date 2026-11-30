@@ -18,7 +18,6 @@ import {
   LogOut,
   Lock,
   KeyRound,
-  Scale,
   BellRing,
   UserPlus,
   Gavel,
@@ -48,6 +47,7 @@ import { CloudStatusChip } from '../pages/Cloud';
 import { fmtDateTime } from '../../shared/dates';
 import { useAssistantAvailable } from '../pages/Assistant';
 import { useUnreadMessages } from '../pages/Messages';
+import emblem from '../assets/brand/emblem.png';
 
 const NAV = [
   { to: '/', label: 'الرئيسية', icon: LayoutDashboard, end: true },
@@ -225,7 +225,7 @@ export function Layout() {
       <aside className={`sidebar ${collapsed ? 'collapsed' : ''}`} aria-label="القائمة الرئيسية" onClick={(e) => (e.target as HTMLElement).closest('a') && setNavOpen(false)}>
         <div className="brand">
           <div className="mark" aria-hidden>
-            <Scale size={22} />
+            <img src={emblem} alt="" />
           </div>
           <div className="name" title={state?.officeName}>{state?.officeName}</div>
         </div>

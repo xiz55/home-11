@@ -233,7 +233,7 @@ function createWindow() {
     minWidth: 800,
     minHeight: 500,
     show: false,
-    backgroundColor: '#F7F7F5',
+    backgroundColor: '#FAF9F5',
     title: readSetting(core!.db, 'office.name'),
     icon: fs.existsSync(iconFile) ? iconFile : undefined,
     autoHideMenuBar: true,

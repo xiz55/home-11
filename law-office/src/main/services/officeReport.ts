@@ -1013,8 +1013,8 @@ export function renderOfficeReportHtml(r: OfficeReport): string {
 ${reportFontCssText()}
 @page { size: A4 landscape; margin: 12mm 10mm 16mm 10mm; }
 * { box-sizing: border-box; }
-body { font-family: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif; color: #20252B; font-size: 9pt; line-height: 1.55; margin: 0; }
-header.r { border-bottom: 2px solid #8A642F; padding-bottom: 6px; margin-bottom: 10px; }
+body { font-family: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif; color: #1B2119; font-size: 9pt; line-height: 1.55; margin: 0; }
+header.r { border-bottom: 2px solid #B8954F; padding-bottom: 6px; margin-bottom: 10px; }
 .office { font-weight: 600; font-size: 12pt; }
 h1 { font-size: 15pt; margin: 4px 0; font-weight: 600; }
 .conf { display: inline-block; border: 1.5px solid #9F2D2D; color: #9F2D2D; padding: 0 8px; border-radius: 4px; font-weight: 600; font-size: 10pt; }

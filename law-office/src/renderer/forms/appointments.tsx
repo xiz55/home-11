@@ -287,7 +287,7 @@ function Field2({ label, value }: { label: string; value: string }) {
   return (
     <div className="field">
       <label>{label}</label>
-      <div className="input" style={{ background: 'var(--surface-2, #F7F7F5)' }} aria-live="polite">
+      <div className="input" style={{ background: 'var(--surface-2, #FAF9F5)' }} aria-live="polite">
         <Ltr>{value}</Ltr>
       </div>
     </div>

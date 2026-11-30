@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Eye, EyeOff, KeyRound, Lock, LogIn, Scale } from 'lucide-react';
+import { Eye, EyeOff, KeyRound, Lock, LogIn } from 'lucide-react';
 import { Alert, Button, TextInput, Field } from '../components/ui';
 import { ApiError, api } from '../lib/api';
 import { useForm } from '../lib/hooks';
 import { useSession, useOs } from '../lib/session';
 import { CloudSignIn, JoinDevice } from './Cloud';
 import { DEFAULT_OFFICE_NAME } from '../../shared/constants';
+import emblem from '../assets/brand/emblem.png';
 
 function PasswordInput({ label, value, onChange, error, autoFocus, name, hint }: { label: string; value: string; onChange: (v: string) => void; error?: string; autoFocus?: boolean; name?: string; hint?: string }) {
   const [show, setShow] = useState(false);
@@ -25,7 +26,7 @@ function OfficeHeader({ name, sub }: { name: string; sub?: string }) {
   return (
     <div className="office">
       <div className="mark">
-        <Scale size={28} />
+        <img src={emblem} alt="" />
       </div>
       <h1>{name}</h1>
       {sub && <div className="help" style={{ marginTop: 6 }}>{sub}</div>}

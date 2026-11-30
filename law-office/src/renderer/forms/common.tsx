@@ -53,7 +53,7 @@ export function FormModal({
       size={size}
       footer={
         <>
-          <Button variant="primary" icon={<Save />} loading={saving} onClick={() => void submit()} disabled={disabled}>
+          <Button variant="gold" icon={<Save />} loading={saving} onClick={() => void submit()} disabled={disabled}>
             {submitLabel}
           </Button>
           <Button onClick={onClose}>إلغاء</Button>
