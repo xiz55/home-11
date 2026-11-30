@@ -507,6 +507,7 @@ router.post('/free', adminOnly, act((req) => {
     free_max_attempts: int(b.free_max_attempts, 1, 5, 'المحاولات'),
     free_enabled: bool(b.free_enabled),
     free_waitlist_enabled: bool(b.free_waitlist_enabled),
+    free_duty_blocks_paid: bool(b.free_duty_blocks_paid),
   });
   audit(null, req.user.id, 'free_settings', null);
   return 'تم حفظ إعدادات الاستشارة المجانية';

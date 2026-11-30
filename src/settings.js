@@ -52,6 +52,7 @@ const DEFAULTS = {
   free_fixed_capacity: 10, // سعة كل فترة (صباحية ومسائية) في الوضع الثابت
   free_days_ahead: 1, // 1 = الحجز المجاني لنفس اليوم فقط
   free_waitlist_enabled: true,
+  free_duty_blocks_paid: false, // المكالمات المجانية مرنة داخل الفترة فلا تحجب مواعيد الموسعة الثابتة
   free_max_attempts: 2,
 
   // الاستشارة الموسعة

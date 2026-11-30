@@ -226,7 +226,7 @@ function worksAt(user, startMs, endMs, s = S.getAll()) {
 function userCanTake(user, startMs, endMs, s = S.getAll(), { excludeId = null, nowMs = time.now(), checkSchedule = true } = {}) {
   if (!user || !user.active || !user.is_consultant) return false;
   if (checkSchedule && !worksAt(user, startMs, endMs, s)) return false;
-  if (freeDutyOverlap(user, startMs, endMs, s)) return false;
+  if (s.free_duty_blocks_paid && freeDutyOverlap(user, startMs, endMs, s)) return false;
   if (memberBusy(user.id, startMs, endMs, s.paid_buffer_min, excludeId, nowMs)) return false;
   return true;
 }

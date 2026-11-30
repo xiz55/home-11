@@ -386,6 +386,8 @@ function freePage(ctx, { s, days }) {
     </div>
     <label class="check"><input type="checkbox" name="free_enabled" value="1" ${s.free_enabled ? 'checked' : ''}> استقبال حجوزات الاستشارة المجانية</label>
     <label class="check"><input type="checkbox" name="free_waitlist_enabled" value="1" ${s.free_waitlist_enabled ? 'checked' : ''}> إتاحة قائمة انتظار عند امتلاء الفترة</label>
+    <label class="check"><input type="checkbox" name="free_duty_blocks_paid" value="1" ${s.free_duty_blocks_paid ? 'checked' : ''}> حجب وقت المناوبة المجانية عن مواعيد الاستشارة الموسعة للمستشار نفسه</label>
+    <p class="muted small">دون هذا الخيار تبقى مواعيد الموسعة متاحة طوال توافر المستشار، وتُجرى المكالمات المجانية بين المواعيد.</p>
     <div class="alert alert-info">${s.free_capacity_mode === 'fixed'
       ? `السعة الحالية: ${s.free_fixed_capacity} حجوزات لكل فترة (صباحية ومسائية). بعد اكتمالها يُسجَّل العميل في قائمة الانتظار مع رسالة اعتذار.`
       : `السعة = عدد المستشارين المناوبين × عدد الاستشارات لكل مستشار. حاليًا: ${perLine} استشارة لكل مستشار في الصباحية، و${perLineE} في المسائية (مدة ${s.free_duration_min} دقيقة + فاصل ${s.free_buffer_min}).`}
@@ -471,7 +473,7 @@ function userPage(ctx, { u, availability, timeOff }) {
     <label class="check"><input type="checkbox" name="accepts_paid" value="1" ${u.accepts_paid ? 'checked' : ''}> يقدّم الاستشارة الموسعة</label>
     <label class="check"><input type="checkbox" name="free_morning" value="1" ${u.free_morning ? 'checked' : ''}> مناوب في الفترة الصباحية المجانية</label>
     <label class="check"><input type="checkbox" name="free_evening" value="1" ${u.free_evening ? 'checked' : ''}> مناوب في الفترة المسائية المجانية</label>
-    <p class="muted small">وقت المناوبة المجانية يُستبعد تلقائيًا من مواعيد الاستشارة الموسعة لنفس العضو لمنع التضارب.</p>
+    <p class="muted small">${S.getAll().free_duty_blocks_paid ? 'وقت المناوبة المجانية يُستبعد من مواعيد الاستشارة الموسعة لنفس العضو.' : 'المناوبة المجانية لا تحجب مواعيد الاستشارة الموسعة؛ تُجرى المكالمات المجانية بين المواعيد.'}</p>
     <button class="btn btn-primary btn-sm">حفظ</button>
   </form>
   <div class="cardx"><h2>التوافر الأسبوعي للاستشارة الموسعة</h2>

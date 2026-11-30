@@ -169,12 +169,15 @@ test('ترتيب الانتظار يُحسب من الحجوزات الفعلي�
   assert.equal(A.queueInfo(tb).estimate, null, 'لا تقدير لوقت الاتصال في يوم لاحق');
 });
 
-test('تجهيز مواعيد المدفوعة: يمنع التضارب مع مناوبة المجانية ومع الفواصل', () => {
+test('تجهيز مواعيد المدفوعة: المناوبة المجانية لا تحجبها افتراضيًا، ويمكن تفعيل الحجب مع الفواصل', () => {
   const u = H.addUser({ name: 'م1', email: 'a@x.sa', freeMorning: 1 });
   H.addAvailability(u, 0, '09:00', '13:00');
   H.enablePaid(base, { paid_min_notice_min: 0 });
-  const slots = A.paidSlotsForDate(DAY).map((x) => time.fmtTime(x.startMs));
-  assert.deepEqual(slots, ['11:30 ص', '12:00 م']);
+  assert.equal(S.DEFAULTS.free_duty_blocks_paid, false);
+  S.setMany({ free_duty_blocks_paid: false });
+  assert.deepEqual(A.paidSlotsForDate(DAY).map((x) => time.fmtTime(x.startMs)), ['9:00 ص', '9:30 ص', '10:00 ص', '10:30 ص', '11:00 ص', '11:30 ص', '12:00 م']);
+  S.setMany({ free_duty_blocks_paid: true });
+  assert.deepEqual(A.paidSlotsForDate(DAY).map((x) => time.fmtTime(x.startMs)), ['11:30 ص', '12:00 م']);
 });
 
 // ======================================================================
