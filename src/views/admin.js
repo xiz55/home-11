@@ -124,7 +124,7 @@ function dashboard(ctx, d) {
     </table></div></div>` : ''}
     ${isAdmin && !d.readiness.paidOpen ? readinessBox(d.readiness) : ''}
     ${instantBox(ctx, d.me, d.instant)}
-    <div class="cols">
+    <div class="periods-stack">
     ${d.periods.map((p) => html`<div class="cardx">
       <h2>الفترة ${A.PERIOD_NAME[p.period]} (${p.st.label})</h2>
       <div class="kpi">
@@ -138,8 +138,8 @@ function dashboard(ctx, d) {
         <tr><th>الترتيب</th><th>الحجز</th><th>العميل</th><th>المحاولات</th><th></th></tr>
         ${p.queue.map((b, i) => html`<tr>
           <td>${b.status === 'in_progress' ? html`<span class="tag s-in_progress">جارٍ</span>` : i + 1 - p.queue.filter((x, j) => j < i && x.status === 'in_progress').length}</td>
-          <td><a href="/admin/bookings/${b.id}">${b.ref}</a><div class="muted small">${b.category}</div></td>
-          <td>${b.client_name}<div>${phoneLink(b.client_phone)}</div></td>
+          <td class="nowrap"><a href="/admin/bookings/${b.id}">${b.ref}</a><div class="muted small">${b.category}</div></td>
+          <td>${b.client_name}<div class="nowrap">${phoneLink(b.client_phone)}</div></td>
           <td>${b.call_attempts}</td>
           <td>${attemptForms(ctx, b)}</td></tr>`)}
       </table></div>` : html`<p class="muted">لا توجد اتصالات معلقة في هذه الفترة.</p>`}
