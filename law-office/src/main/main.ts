@@ -18,7 +18,7 @@ import { attachmentPath } from './paths';
 import { HubClient } from '../sync/hubClient';
 import { HubController } from '../hub/controller';
 import { setupAssistant } from './assistant';
-import { getState } from '../sync/local';
+import { getState, installSyncTriggers } from '../sync/local';
 import { safeStorage } from 'electron';
 
 const APP_ID = 'com.lawoffice.manager';
@@ -526,6 +526,8 @@ function setupCloud(c: AppCore) {
   setBlobEnsurer((versionId) => (c.hubClient?.linked() ? c.hubClient.blobs : c.cloud!.blobs!).download(versionId));
   void secrets.get('pref.autoDownload').then((v) => (autoDownload = v !== '0'));
   const hubMode = getState(c.db, 'mode') === 'hub';
+  // جهاز مرتبط: مشغلات التقاط التغييرات للجداول الجديدة بعد تحديث البرنامج (مثل البريد الداخلي)
+  if (getState(c.db, 'mode')) installSyncTriggers(c.db);
   void c.hubClient
     .init()
     .then(() => {

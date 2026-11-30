@@ -15,6 +15,7 @@ import { TasksPage, DocumentsPage, SearchPage, FeesPage } from './pages/Misc';
 import { ReportsPage } from './pages/Reports';
 import { SettingsPage } from './pages/Settings';
 import { AssistantPage } from './pages/Assistant';
+import { MessagesPage } from './pages/Messages';
 import { AppointmentsPage, ConsultationPage, MeetingPage } from './pages/Appointments';
 
 function RouteError() {
@@ -50,6 +51,7 @@ const router = createHashRouter([
       { path: 'fees', element: <FeesPage /> },
       { path: 'reports', element: <ReportsPage /> },
       { path: 'assistant', element: <AssistantPage /> },
+      { path: 'messages', element: <MessagesPage /> },
       { path: 'settings', element: <SettingsPage /> },
       { path: 'search', element: <SearchPage /> },
       { path: '*', element: <DashboardPage /> },
@@ -78,11 +80,18 @@ class Boundary extends Component<{ children: ReactNode }, { err: Error | null }>
   }
 }
 
+// بعد تسجيل الدخول (أو تبديل المستخدم) تبدأ الواجهة من الرئيسية، لا من آخر صفحة فتحها المستخدم السابق
+let shownUser: string | null | undefined;
 function Gate() {
   const { state } = useSession();
   if (!state) return <Loading />;
   if (!state.initialized) return <SetupScreen />;
-  if (!state.user) return <LoginScreen />;
+  if (!state.user) {
+    shownUser = null;
+    return <LoginScreen />;
+  }
+  if (shownUser !== undefined && shownUser !== state.user.id && router.state.location.pathname + router.state.location.search !== '/') void router.navigate('/', { replace: true });
+  shownUser = state.user.id;
   return (
     <>
       <RouterProvider router={router} />

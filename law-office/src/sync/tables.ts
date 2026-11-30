@@ -44,6 +44,8 @@ export const SYNC_TABLES = [
   'evidence_items',
   'notes',
   'communications',
+  'messages',
+  'message_recipients',
   'activity_log',
 ] as const;
 export type SyncTable = (typeof SYNC_TABLES)[number];
@@ -58,6 +60,7 @@ export const TABLE_KEYS: Partial<Record<SyncTable, string[]>> = {
   user_case_access: ['user_id', 'case_id'],
   user_client_access: ['user_id', 'client_id'],
   case_analysis: ['case_id'],
+  message_recipients: ['message_id', 'user_id'],
 };
 export const keyCols = (t: string): string[] => TABLE_KEYS[t as SyncTable] ?? ['id'];
 

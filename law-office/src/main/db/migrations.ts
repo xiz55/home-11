@@ -780,6 +780,35 @@ CREATE TABLE sync_blobs (
 CREATE TABLE number_blocks (name TEXT NOT NULL, next INTEGER NOT NULL, last INTEGER NOT NULL, PRIMARY KEY (name, next));
 `,
   },
+  {
+    version: 5,
+    name: 'internal mail',
+    // البريد الداخلي بين مستخدمي البرنامج: رسالة واحدة ومستلموها؛ لا حذف نهائي (أرشفة لكل مستلم)
+    sql: `
+CREATE TABLE messages (
+  id TEXT PRIMARY KEY,
+  thread_id TEXT NOT NULL,
+  reply_to TEXT REFERENCES messages(id),
+  sender_id TEXT NOT NULL REFERENCES users(id),
+  subject TEXT NOT NULL,
+  body TEXT NOT NULL,
+  to_all INTEGER NOT NULL DEFAULT 0,
+  case_id TEXT REFERENCES cases(id),
+  sender_archived_at TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX idx_messages_thread ON messages(thread_id, created_at);
+CREATE INDEX idx_messages_sender ON messages(sender_id, created_at);
+CREATE TABLE message_recipients (
+  message_id TEXT NOT NULL REFERENCES messages(id),
+  user_id TEXT NOT NULL REFERENCES users(id),
+  read_at TEXT,
+  archived_at TEXT,
+  PRIMARY KEY (message_id, user_id)
+);
+CREATE INDEX idx_msgrcpt_user ON message_recipients(user_id, read_at);
+`,
+  },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

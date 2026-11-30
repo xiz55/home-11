@@ -123,6 +123,19 @@ describe('خادم المكتب المحلي: الماك يتزامن مع جه�
     expect(localCounts(M.core.db)).toEqual(localCounts(A.core.db));
   });
 
+  it('3b. البريد الداخلي: رسالة من الماك لموظف تصل جهاز المكتب ويظهر له غير مقروءة، وقراءتها تعود للماك', async () => {
+    const staff = await call(A.core, 'S-A', 'users.create', { displayName: 'موظف خيالي للبريد', username: 'mailstaff', password: 'Staff#Pass2026', permissions: [] });
+    await mac.syncNow();
+    const sent = await call(M.core, 'S-M2', 'messages.send', { recipientIds: [staff.id], subject: 'من الماك', body: 'رسالة كُتبت على الماك' });
+    await mac.syncNow();
+    await call(A.core, 'S-STAFF', 'auth.login', { username: 'mailstaff', password: 'Staff#Pass2026' });
+    expect((await call(A.core, 'S-STAFF', 'messages.unreadCount')).unread).toBe(1);
+    await call(A.core, 'S-STAFF', 'messages.open', { id: sent.id });
+    await mac.syncNow();
+    const sentBox = await call(M.core, 'S-M2', 'messages.list', { box: 'sent' });
+    expect(sentBox.find((x: { id: string }) => x.id === sent.id).recipients[0].read).toBe(true);
+  });
+
   it('4. تعديل النص نفسه من الجهازين: يحفظ جهاز المكتب نسخته، ويسجل الماك النسختين للمراجعة', async () => {
     const getC = async (core: typeof A.core, s: string) => (await call(core, s, 'clients.get', { id: ids.clientId })).client;
     await call(A.core, 'S-A', 'clients.update', { ...(await getC(A.core, 'S-A')), id: ids.clientId, notes: 'نسخة المكتب' });

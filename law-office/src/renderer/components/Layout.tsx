@@ -30,6 +30,7 @@ import {
   MessagesSquare,
   Menu,
   Bot,
+  Mail,
 } from 'lucide-react';
 import { Button, Dropdown, Modal, Select, toast, Ltr } from './ui';
 import { api, invalidate } from '../lib/api';
@@ -45,6 +46,7 @@ import { ConsultationForm, MeetingForm } from '../forms/appointments';
 import { CloudStatusChip } from '../pages/Cloud';
 import { fmtDateTime } from '../../shared/dates';
 import { useAssistantAvailable } from '../pages/Assistant';
+import { useUnreadMessages } from '../pages/Messages';
 
 const NAV = [
   { to: '/', label: 'الرئيسية', icon: LayoutDashboard, end: true },
@@ -53,6 +55,7 @@ const NAV = [
   { to: '/calendar', label: 'التقويم والجلسات', icon: CalendarDays },
   { to: '/appointments', label: 'الاستشارات والاجتماعات', icon: MessagesSquare },
   { to: '/tasks', label: 'المهام', icon: ListChecks },
+  { to: '/messages', label: 'البريد الداخلي', icon: Mail, mail: true },
   { to: '/documents', label: 'المستندات والمذكرات', icon: FileText },
   { to: '/fees', label: 'الأتعاب', icon: Wallet, perm: 'fees.view' as const },
   { to: '/reports', label: 'التقارير', icon: BarChart3, perm: ['reports.export', 'reports.office'] as const },
@@ -162,6 +165,7 @@ function MissedReminders() {
 export function Layout() {
   const { state, refresh, can, isOwner } = useSession();
   const assistantOk = useAssistantAvailable();
+  const unreadMail = useUnreadMessages();
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sidebar') === 'collapsed');
   const [q, setQ] = useState('');
   const [quick, setQuick] = useState<QuickKind | null>(null);
@@ -228,6 +232,11 @@ export function Layout() {
             <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => `navlink ${isActive ? 'active' : ''}`} data-tip={n.label} aria-label={n.label} title={collapsed ? n.label : undefined}>
               <n.icon />
               <span className="nav-label">{n.label}</span>
+              {'mail' in n && unreadMail > 0 && (
+                <span className="nav-badge" data-testid="mail-badge" aria-label={`${unreadMail} رسالة غير مقروءة`}>
+                  {unreadMail > 99 ? '99+' : unreadMail}
+                </span>
+              )}
             </NavLink>
           ))}
         </nav>

@@ -26,6 +26,7 @@ import * as backup from '../services/backup';
 import * as integration from '../services/integration';
 import * as appts from '../services/appointments';
 import * as officeReport from '../services/officeReport';
+import * as messages from '../services/messages';
 import { riyadhToUtcIso } from '../../shared/dates';
 import { syncEnabled } from '../../sync/engine';
 import { getState as syncState } from '../../sync/local';
@@ -366,6 +367,23 @@ export const REGISTRY = {
   'serviceTxns.void': def('user', S.paymentVoidInput, (ctx, i) => appts.voidServiceTxn(ctx, i)),
 
   // ———— الملاحظات وسجل التواصل ————
+  'messages.list': def('user', z.object({ box: z.enum(['inbox', 'sent', 'archive']).default('inbox'), query: z.string().trim().max(200).nullish() }), (ctx, i) => messages.listMessages(ctx, i), { passive: true }),
+  'messages.open': def('user', byId, (ctx, i) => messages.openMessage(ctx, i)),
+  'messages.send': def(
+    'user',
+    z.object({
+      recipientIds: z.array(S.id).max(200).default([]),
+      toAll: z.boolean().default(false),
+      subject: z.string().trim().max(300).default(''),
+      body: z.string().trim().min(1, 'اكتب نص الرسالة').max(50000),
+      caseId: S.optId,
+      replyTo: S.optId,
+    }),
+    (ctx, i) => messages.sendMessage(ctx, i),
+  ),
+  'messages.archive': def('user', z.object({ id: S.id, archived: z.boolean() }), (ctx, i) => messages.archiveMessage(ctx, i)),
+  'messages.markUnread': def('user', byId, (ctx, i) => messages.markUnread(ctx, i)),
+  'messages.unreadCount': def('user', empty, (ctx) => messages.unreadCount(ctx), { passive: true }),
   'notes.list': def('user', z.object({ clientId: S.id, caseId: S.optId }), (ctx, i) => notes.listNotes(ctx, i)),
   'notes.save': def('user', S.noteInput, (ctx, i) => notes.saveNote(ctx, i)),
   'notes.remove': def('user', byId, (ctx, i) => notes.removeNote(ctx, i)),
