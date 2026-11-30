@@ -593,6 +593,26 @@ router.get('/team', adminOnly, (req, res) => {
   }));
   send(res, views.teamPage(ctxOf(req, res), { users }));
 });
+/** رابط خرائط Google فقط؛ تُحذف معاملات المشاركة من الروابط المختصرة */
+function mapUrl(v) {
+  const t = String(v || '').trim();
+  if (!t) return '';
+  let u;
+  try {
+    u = new URL(t);
+  } catch {
+    throw files.userError('رابط الموقع غير صحيح');
+  }
+  const short = ['maps.app.goo.gl', 'goo.gl', 'g.page'];
+  const full = /^(www\.|maps\.)?google\.(com|com\.sa)$/;
+  if (u.protocol !== 'https:' || !(short.includes(u.hostname) || full.test(u.hostname))) throw files.userError('أدخل رابطًا من خرائط Google (يبدأ بـ https://maps.app.goo.gl أو https://www.google.com/maps)');
+  if (short.includes(u.hostname)) {
+    u.search = '';
+    u.hash = '';
+  }
+  return u.toString().slice(0, 500);
+}
+
 function userFields(b, { requirePassword }) {
   const name = V.text(b.name, { min: 2, max: 80, label: 'الاسم' });
   const email = String(b.email || '').trim().toLowerCase();
@@ -757,7 +777,8 @@ router.post('/settings', adminOnly, act((req) => {
     office_phone: String(b.office_phone || '').trim().slice(0, 30),
     office_email: String(b.office_email || '').trim().slice(0, 120),
     office_address: String(b.office_address || '').trim().slice(0, 200),
-    office_license: String(b.office_license || '').trim().slice(0, 120),
+    office_license: V.toLatinDigits(String(b.office_license || '')).trim().slice(0, 60),
+    ...(b.office_map_url !== undefined ? { office_map_url: mapUrl(b.office_map_url) } : {}),
     ...socialValues,
     categories,
     ...texts,

@@ -564,7 +564,8 @@ function settingsPage(ctx, { s }) {
       <div class="field"><label>هاتف التواصل</label><input class="input input-sm ltr" name="office_phone" value="${s.office_phone}"></div>
       <div class="field"><label>البريد</label><input class="input input-sm ltr" name="office_email" value="${s.office_email}"></div>
       <div class="field"><label>العنوان</label><input class="input input-sm" name="office_address" value="${s.office_address}"></div>
-      <div class="field"><label>الترخيص/السجل <span class="opt">(يظهر في التذييل)</span></label><input class="input input-sm" name="office_license" value="${s.office_license}"></div>
+      <div class="field"><label>رقم ترخيص المحاماة <span class="opt">(يظهر أسفل الصفحة)</span></label><input class="input input-sm ltr" name="office_license" value="${s.office_license}"></div>
+      <div class="field"><label>رابط موقع المكتب على الخريطة <span class="opt">(خرائط Google)</span></label><input class="input input-sm ltr" name="office_map_url" type="url" value="${s.office_map_url}" placeholder="https://maps.app.goo.gl/..."></div>
       <div class="field"><label>حساب تيك توك <span class="opt">(اسم المستخدم أو الرابط)</span></label><input class="input input-sm ltr" name="social_tiktok" value="${s.social_tiktok}" placeholder="@username"></div>
       <div class="field"><label>حساب سناب شات <span class="opt">(اسم المستخدم أو الرابط)</span></label><input class="input input-sm ltr" name="social_snapchat" value="${s.social_snapchat}" placeholder="username"></div>
     </div>

@@ -298,6 +298,10 @@ details.policy .policy-body { padding: 0 16px 14px; font-size: 15.5px; color: va
 /* ---------- التذييل ---------- */
 .site-footer { background: var(--olive-950); color: #cfd6c8; padding: 26px 0 22px; font-size: 14.5px; }
 .footer-name { color: var(--white); font-weight: 600; margin-bottom: 4px; }
+.footer-license { color: var(--gold-400); font-weight: 600; margin-bottom: 4px; }
+.map-link { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; padding: 10px 16px; border: 1px solid var(--gold-500); border-radius: 12px; color: var(--gold-400); text-decoration: none; font-weight: 600; min-height: 46px; }
+.map-link:hover { background: rgba(205, 176, 122, .1); color: var(--gold-200); }
+.map-link svg { width: 20px; height: 20px; flex: none; }
 .footer-contact { color: #aab3a3; margin-bottom: 4px; }
 .site-footer details.policy { margin-top: 14px; }
 .site-footer .policy-body h4 { color: var(--gold-400); font-size: 15px; margin: 14px 0 6px; }

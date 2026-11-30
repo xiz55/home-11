@@ -1210,3 +1210,37 @@ test('مواعيد الموسعة داخل الدوام الرسمي فقط: 8 �
   assert.match(page.text, /name="oh1_start" value="08:00"/);
   assert.match(page.text, /name="oh2_end" value="22:00"/);
 });
+
+test('رقم الترخيص وموقع المكتب على الخريطة في أسفل الصفحة', async () => {
+  assert.equal(S.DEFAULTS.office_map_url, 'https://maps.app.goo.gl/gFHcrmD8iEz6Qrpj7');
+  let home = await (await fetch(`${base}/`)).text();
+  assert.match(home, /href="https:\/\/maps\.app\.goo\.gl\/gFHcrmD8iEz6Qrpj7"[^>]*target="_blank" rel="noopener noreferrer"/);
+  assert.match(home, /موقع مكتبنا على الخريطة/);
+  assert.equal(S.DEFAULTS.office_license, '481664');
+  assert.match(home, /ترخيص المحاماة رقم: <span class="ltr">481664<\/span>/);
+  // الحفظ من لوحة الإدارة
+  H.addUser({ name: 'المدير', email: 'admin@x.sa', role: 'admin' });
+  const { cookie } = await login('admin@x.sa');
+  const page = await adminGet(cookie, '/admin/settings');
+  const csrf = csrfOf(page.text);
+  const s0 = S.getAll();
+  const save = (extra) => fetch(`${base}/admin/settings`, {
+    method: 'POST', redirect: 'manual', headers: { Cookie: cookie, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      _csrf: csrf, price: '300', vat_rate: '15', paid_duration_min: '60', paid_buffer_min: '15', paid_slot_step_min: '30', paid_min_notice_min: '180',
+      paid_days_ahead: '30', hold_minutes: '15', opinion_business_days: '3', followup_hours: '48', reminder_hours: '24,1', office_name: s0.office_name,
+      categories: s0.categories.join('\n'), scope_text: s0.scope_text, cancellation_text: s0.cancellation_text, privacy_text: s0.privacy_text, terms_text: s0.terms_text,
+      oh1_start: '08:00', oh1_end: '14:00', oh2_start: '16:00', oh2_end: '22:00', ...extra,
+    }),
+  });
+  await save({ office_license: '٤٥٦٧٨', office_map_url: 'https://maps.app.goo.gl/AbC123?g_st=ic' });
+  assert.equal(S.getSetting('office_license'), '45678');
+  assert.equal(S.getSetting('office_map_url'), 'https://maps.app.goo.gl/AbC123');
+  home = await (await fetch(`${base}/`)).text();
+  assert.match(home, /ترخيص المحاماة رقم: <span class="ltr">45678<\/span>/);
+  assert.match(home, /href="https:\/\/maps\.app\.goo\.gl\/AbC123"/);
+  const bad = await save({ office_license: '1', office_map_url: 'https://evil.example/maps' });
+  const fl = JSON.parse(decodeURIComponent((bad.headers.get('set-cookie') || '').match(/aflash=([^;]+)/)[1]));
+  assert.equal(fl.type, 'error');
+  assert.equal(S.getSetting('office_map_url'), 'https://maps.app.goo.gl/AbC123');
+});

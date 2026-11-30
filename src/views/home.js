@@ -30,6 +30,7 @@ function consentBox(name) {
 }
 
 const ICON_UPLOAD = raw('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>');
+const ICON_PIN = raw('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>');
 const CITIES = ['الرياض', 'جدة', 'مكة المكرمة', 'المدينة المنورة', 'الدمام', 'الخبر', 'الظهران', 'الأحساء', 'القطيف', 'الجبيل', 'الطائف', 'أبها', 'خميس مشيط', 'جازان', 'نجران', 'الباحة', 'تبوك', 'حائل', 'بريدة', 'عنيزة', 'سكاكا', 'عرعر', 'ينبع', 'القنفذة', 'بيشة', 'الخرج', 'حفر الباطن', 'المجمعة', 'الدوادمي', 'محايل عسير'];
 const ID_LABELS = {
   national: { label: 'رقم الهوية الوطنية', ph: '1XXXXXXXXX', mode: 'numeric', max: 10 },
@@ -275,8 +276,9 @@ ${siteHeader({ cta: false })}
 <footer class="site-footer">
   <div class="wrap">
     <p class="footer-name">${s.office_name}</p>
+    ${s.office_license ? html`<p class="footer-license">ترخيص المحاماة رقم: <span class="ltr">${s.office_license}</span></p>` : ''}
     ${s.office_phone || s.office_email || s.office_address ? html`<p class="footer-contact">${[s.office_address, s.office_phone, s.office_email].filter(Boolean).join(' · ')}</p>` : ''}
-    ${s.office_license ? html`<p class="footer-contact">${s.office_license}</p>` : ''}
+    ${s.office_map_url ? html`<p><a class="map-link" href="${s.office_map_url}" target="_blank" rel="noopener noreferrer">${ICON_PIN}<span>موقع مكتبنا على الخريطة</span></a></p>` : ''}
     ${policiesBlock(s)}
   </div>
 </footer>

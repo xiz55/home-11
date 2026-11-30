@@ -19,7 +19,8 @@ const DEFAULTS = {
   office_phone: '',
   office_email: '',
   office_address: '',
-  office_license: '',
+  office_license: '481664', // رقم ترخيص المحاماة (يظهر في أسفل الصفحة)
+  office_map_url: 'https://maps.app.goo.gl/gFHcrmD8iEz6Qrpj7', // موقع المكتب على خرائط Google
   social_tiktok: 'i14i24', // اسم المستخدم أو رابط الحساب
   social_snapchat: 'i14i24',
   site_url: config.BASE_URL,
