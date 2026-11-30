@@ -7,6 +7,8 @@ const S = require('./settings');
 const B = require('./bookings');
 const A = require('./availability');
 const time = require('./time');
+const config = require('./config');
+const V = require('./validate');
 
 async function sendSms(to, body, s = S.getAll()) {
   if (s.sms_provider === 'taqnyat') {
@@ -50,11 +52,48 @@ async function sendEmail(to, subject, body, s = S.getAll()) {
     });
     transporterKey = key;
   }
+  if (config.MAIL_TRANSPORT === 'json') {
+    sentEmails.push({ to, subject, body });
+    return;
+  }
   await transporter.sendMail({ from: s.smtp_from, to, subject, text: body });
+}
+const sentEmails = []; // للاختبارات فقط
+
+/** واتساب الرسمي (WhatsApp Cloud API من Meta): رسالة قالب معتمد بأربعة متغيرات */
+async function sendWhatsApp(to, params, s = S.getAll()) {
+  if (!S.whatsappConfigured(s)) throw new Error('not_configured');
+  // متغيرات القالب لا تقبل الأسطر الجديدة أو المسافات المتتالية
+  const clean = (t) => String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, 300) || '-';
+  const r = await fetch(`${config.WHATSAPP_API_BASE}/${encodeURIComponent(s.whatsapp_phone_number_id)}/messages`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${s.whatsapp_token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      messaging_product: 'whatsapp',
+      to,
+      type: 'template',
+      template: {
+        name: s.whatsapp_template,
+        language: { code: s.whatsapp_template_lang || 'ar' },
+        components: [{ type: 'body', parameters: params.map((p) => ({ type: 'text', text: clean(p) })) }],
+      },
+    }),
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!r.ok) {
+    const t = await r.text();
+    let msg = t.slice(0, 200);
+    try {
+      msg = JSON.parse(t).error?.message || msg;
+    } catch {
+      /* */
+    }
+    throw new Error(`WhatsApp ${r.status}: ${msg}`);
+  }
 }
 
 /** يسجل محاولة الإرسال مرة واحدة فقط لكل مفتاح */
-async function deliver({ bookingId, dedupeKey, channel, recipient, template, subject, body }) {
+async function deliver({ bookingId, dedupeKey, channel, recipient, template, subject, body, waParams }) {
   const ins = run(
     "INSERT OR IGNORE INTO notifications (booking_id, dedupe_key, channel, recipient, template, status, created_at) VALUES (?, ?, ?, ?, ?, 'skipped', ?)",
     bookingId ?? null, dedupeKey, channel, recipient, template, Date.now(),
@@ -62,6 +101,7 @@ async function deliver({ bookingId, dedupeKey, channel, recipient, template, sub
   if (ins.changes === 0) return 'duplicate';
   try {
     if (channel === 'sms') await sendSms(recipient, body);
+    else if (channel === 'whatsapp') await sendWhatsApp(recipient, waParams);
     else await sendEmail(recipient, subject, body);
     run("UPDATE notifications SET status = 'sent' WHERE dedupe_key = ?", dedupeKey);
     return 'sent';
@@ -202,8 +242,120 @@ async function runReminders() {
   }
 }
 
+// ===================== تنبيه المكتب =====================
+const OFFICE_EVENTS = {
+  free_booked: 'حجز استشارة مجانية جديد',
+  free_waitlist: 'طلب جديد في قائمة انتظار المجانية',
+  paid_confirmed: 'حجز استشارة موسعة مدفوعة جديد',
+  instant: 'استشارة فورية مدفوعة — العميل بانتظاركم الآن',
+  client_cancelled: 'ألغى العميل حجزه',
+  cancel_requested: 'طلب إلغاء استشارة موسعة',
+  followup: 'سؤال توضيحي جديد من العميل',
+  payment_issue: 'دفع ناجح والموعد لم يعد متاحًا — يلزم إجراء',
+};
+
+function whenText(b, s) {
+  if (b.kind === 'free') {
+    const w = A.periodWindow(b.free_date, b.free_period, s);
+    return `${time.fmtDate(b.free_date)} — الفترة ${A.PERIOD_NAME[b.free_period]} (${w.label})`;
+  }
+  if (b.mode === 'instant' && b.status === 'confirmed') return `الآن (${time.fmtTime(b.start_at)})`;
+  return b.start_at ? time.fmtDateTime(b.start_at) : '—';
+}
+
+/** نص تنبيه المكتب (لا يتضمن رقم الهوية) */
+function officeMessage(event, b, s = S.getAll()) {
+  const label = OFFICE_EVENTS[event];
+  const link = `${S.siteUrl()}/admin/bookings/${b.id}`;
+  const phone = V.displayPhone(b.client_phone);
+  const when = whenText(b, s);
+  const docs = all("SELECT COUNT(*) c FROM documents WHERE booking_id = ? AND kind = 'client'", b.id)[0].c;
+  const p = b.kind === 'paid' ? B.latestPayment(b.id) : null;
+  const fee = b.kind === 'free' ? 'مجانية' : `${S.fmtSAR(b.total_halalas)}${p?.status === 'paid' ? ` — مدفوع${p.method ? ` عبر ${p.method}` : ''}` : ''}`;
+  const lines = [
+    `${label} — ${b.ref}`,
+    '',
+    `العميل: ${b.client_name}`,
+    `الجوال: ${phone}`,
+    b.client_city ? `المدينة: ${b.client_city}` : null,
+    `الموعد: ${when}`,
+    `التصنيف: ${b.category}`,
+    `المبلغ: ${fee}`,
+    `المستندات: ${docs ? `${docs} ملف` : 'لا يوجد'}`,
+    '',
+    'وصف المشكلة:',
+    String(b.description || '').slice(0, 800),
+    '',
+    'التفاصيل في لوحة الإدارة:',
+    link,
+  ].filter((x) => x !== null);
+  return {
+    subject: `${label} — ${b.ref} — ${b.client_name}`,
+    body: lines.join('\n'),
+    // القالب: {{1}} نوع الحدث ورقم الحجز، {{2}} العميل وجواله، {{3}} الموعد، {{4}} رابط التفاصيل
+    waParams: [`${label} ${b.ref}`, `${b.client_name} — ${phone}`, when, link],
+  };
+}
+
+function officeWhatsappNumbers(s) {
+  return S.listOf(s.office_notify_whatsapp)
+    .map((n) => V.normalizeSaudiMobile(n) || V.toLatinDigits(n).replace(/\D/g, ''))
+    .filter((n) => /^\d{8,15}$/.test(n));
+}
+
+/** يرسل تنبيه المكتب على البريد و/أو واتساب (مرة واحدة لكل حدث) */
+async function office(event, bookingId) {
+  if (!OFFICE_EVENTS[event]) return [];
+  const b = B.byId(bookingId);
+  if (!b) return [];
+  const s = S.getAll();
+  const m = officeMessage(event, b, s);
+  const out = [];
+  if (s.smtp_host) {
+    for (const to of S.listOf(s.office_notify_emails)) {
+      out.push(await deliver({ bookingId: b.id, dedupeKey: `office:${event}:${b.id}:email:${to}`, channel: 'email', recipient: to, template: `office_${event}`, subject: m.subject, body: m.body }));
+    }
+  }
+  if (S.whatsappConfigured(s)) {
+    for (const to of officeWhatsappNumbers(s)) {
+      out.push(await deliver({ bookingId: b.id, dedupeKey: `office:${event}:${b.id}:wa:${to}`, channel: 'whatsapp', recipient: to, template: `office_${event}`, waParams: m.waParams }));
+    }
+  }
+  return out;
+}
+
+/** رسالة تجريبية لقنوات تنبيه المكتب (لا تُسجَّل كحجز) */
+async function officeTest() {
+  const s = S.getAll();
+  const out = [];
+  const when = time.fmtDateTime(time.now());
+  const subject = 'تجربة تنبيه الحجوزات — مكتب المحامي محمد إبراهيم الشهراني';
+  const body = `هذه رسالة تجريبية: ستصلك رسائل مثلها عند كل حجز جديد في الموقع.\n\nلوحة الإدارة: ${S.siteUrl()}/admin`;
+  if (s.smtp_host) {
+    for (const to of S.listOf(s.office_notify_emails)) {
+      try {
+        await sendEmail(to, subject, body, s);
+        out.push({ to, ok: true });
+      } catch (e) {
+        out.push({ to, ok: false, error: String(e.message).slice(0, 120) });
+      }
+    }
+  }
+  if (S.whatsappConfigured(s)) {
+    for (const to of officeWhatsappNumbers(s)) {
+      try {
+        await sendWhatsApp(to, ['تجربة تنبيه الحجوزات', 'عميل تجريبي', when, `${S.siteUrl()}/admin`], s);
+        out.push({ to, ok: true });
+      } catch (e) {
+        out.push({ to, ok: false, error: String(e.message).slice(0, 120) });
+      }
+    }
+  }
+  return out;
+}
+
 function lastNotifications(bookingId) {
   return all('SELECT * FROM notifications WHERE booking_id = ? ORDER BY id DESC LIMIT 20', bookingId);
 }
 
-module.exports = { client, staff, runReminders, lastNotifications, sendSms, sendEmail, messageFor };
+module.exports = { client, staff, office, officeTest, runReminders, lastNotifications, sendSms, sendEmail, sendWhatsApp, messageFor, officeMessage, officeWhatsappNumbers, OFFICE_EVENTS, sentEmails };

@@ -40,6 +40,9 @@ module.exports = {
   // تستخدم في الاختبارات فقط لتوجيه طلبات مزوّد الدفع/الاجتماعات إلى خادم محلي
   MOYASAR_API_BASE: process.env.MOYASAR_API_BASE || 'https://api.moyasar.com/v1',
   DAILY_API_BASE: process.env.DAILY_API_BASE || 'https://api.daily.co/v1',
+  WHATSAPP_API_BASE: process.env.WHATSAPP_API_BASE || 'https://graph.facebook.com/v21.0',
+  // للاختبارات فقط: حفظ الرسائل في الذاكرة بدل إرسالها عبر SMTP
+  MAIL_TRANSPORT: process.env.MAIL_TRANSPORT || 'smtp',
   DISABLE_JOBS: process.env.DISABLE_JOBS === '1',
   MAX_FILE_MB: 10,
   MAX_FILES: 10,

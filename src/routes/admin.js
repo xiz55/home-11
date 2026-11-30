@@ -753,6 +753,21 @@ router.post('/integrations', adminOnly, act((req) => {
   out.sms_provider = ['taqnyat', 'unifonic'].includes(b.sms_provider) ? b.sms_provider : '';
   for (const k of ['taqnyat_sender', 'unifonic_sender', 'smtp_host', 'smtp_user', 'smtp_from']) out[k] = String(b[k] || '').trim().slice(0, 200);
   out.smtp_port = int(b.smtp_port || 587, 1, 65535, 'المنفذ');
+  // تنبيه المكتب
+  const emails = S.listOf(b.office_notify_emails);
+  if (emails.length > 5 || emails.some((e) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))) throw files.userError('بريد التنبيه غير صحيح (حتى 5 عناوين مفصولة بفاصلة)');
+  out.office_notify_emails = emails.join(', ');
+  const nums = S.listOf(b.office_notify_whatsapp);
+  const normNums = nums.map((n) => V.normalizeSaudiMobile(n) || V.toLatinDigits(n).replace(/[^\d]/g, ''));
+  if (nums.length > 5 || normNums.some((n) => !/^\d{8,15}$/.test(n))) throw files.userError('أرقام واتساب غير صحيحة (حتى 5 أرقام مفصولة بفاصلة)');
+  out.office_notify_whatsapp = normNums.map((n) => (n.startsWith('9665') ? '0' + n.slice(3) : n)).join(', ');
+  out.whatsapp_phone_number_id = V.toLatinDigits(b.whatsapp_phone_number_id || '').replace(/\D/g, '').slice(0, 30);
+  const tpl = String(b.whatsapp_template || '').trim();
+  if (tpl && !/^[a-z0-9_]{1,512}$/.test(tpl)) throw files.userError('اسم قالب واتساب يتكون من حروف إنجليزية صغيرة وأرقام وشرطة سفلية');
+  out.whatsapp_template = tpl || 'new_booking';
+  const lang = String(b.whatsapp_template_lang || 'ar').trim();
+  if (!/^[a-z]{2}(_[A-Z]{2})?$/.test(lang)) throw files.userError('لغة القالب غير صحيحة (مثل ar)');
+  out.whatsapp_template_lang = lang;
   out.smtp_secure = bool(b.smtp_secure);
   out.notify_staff_sms = bool(b.notify_staff_sms);
   for (const k of S.SECRET_KEYS) {
@@ -772,6 +787,13 @@ router.post('/integrations/test', adminOnly, act(async (req) => {
     const r = await fetch(`${config.DAILY_API_BASE}/rooms?limit=1`, { headers: { Authorization: `Bearer ${s.daily_api_key}` }, signal: AbortSignal.timeout(10000) });
     if (!r.ok) throw files.userError(`رفض Daily المفتاح (${r.status})`);
     return 'مفتاح Daily يعمل';
+  }
+  if (req.body.kind === 'office') {
+    const r = await notify.officeTest();
+    if (!r.length) throw files.userError('لم يُضبط بريد أو واتساب للتنبيه، أو لم تكتمل إعدادات الإرسال');
+    const failed = r.filter((x) => !x.ok);
+    if (failed.length) throw files.userError(`تعذّر الإرسال إلى: ${failed.map((x) => `${x.to} (${x.error})`).join('، ')}`);
+    return `أُرسلت رسالة تجريبية إلى: ${r.map((x) => x.to).join('، ')}`;
   }
   if (req.body.kind === 'sms') {
     const phone = V.normalizeSaudiMobile(to);

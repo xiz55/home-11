@@ -10,6 +10,7 @@ const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'law-test-'));
 process.env.DATA_DIR = dataDir;
 process.env.DISABLE_JOBS = '1';
 process.env.RATE_LIMIT_FACTOR = '100';
+process.env.MAIL_TRANSPORT = 'json';
 process.env.APP_SECRET = 'test-secret-test-secret-test-secret-0123456789';
 
 // ---------- محاكاة ميسّر ----------
@@ -105,11 +106,28 @@ function startMock(handler) {
   });
 }
 
+// ---------- محاكاة WhatsApp Cloud API ----------
+const wa = { messages: [], fail: false };
+function waHandler(req, res, body) {
+  const send = (code, obj) => {
+    res.writeHead(code, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(obj));
+  };
+  if (req.headers.authorization !== 'Bearer wa_test_token') return send(401, { error: { message: 'Invalid OAuth access token' } });
+  if (wa.fail) return send(400, { error: { message: 'Template name does not exist in the translation' } });
+  const m = req.url.match(/^\/(\d+)\/messages$/);
+  if (req.method !== 'POST' || !m) return send(404, { error: { message: 'no route' } });
+  wa.messages.push({ phoneId: m[1], ...body });
+  send(200, { messages: [{ id: `wamid.${wa.messages.length}` }] });
+}
+
 let ctx = null;
 async function setup() {
   if (ctx) return ctx;
   const mSrv = await startMock(moyasarHandler);
   const dSrv = await startMock(dailyHandler);
+  const wSrv = await startMock(waHandler);
+  process.env.WHATSAPP_API_BASE = `http://127.0.0.1:${wSrv.address().port}`;
   process.env.MOYASAR_API_BASE = `http://127.0.0.1:${mSrv.address().port}`;
   process.env.DAILY_API_BASE = `http://127.0.0.1:${dSrv.address().port}`;
   const app = require('../server');
@@ -117,7 +135,7 @@ async function setup() {
     const s = app.listen(0, '127.0.0.1', () => resolve(s));
   });
   const base = `http://127.0.0.1:${server.address().port}`;
-  ctx = { base, server, mSrv, dSrv };
+  ctx = { base, server, mSrv, dSrv, wSrv };
   return ctx;
 }
 async function teardown() {
@@ -125,6 +143,7 @@ async function teardown() {
   await new Promise((r) => ctx.server.close(r));
   ctx.mSrv.close();
   ctx.dSrv.close();
+  ctx.wSrv.close();
   fs.rmSync(dataDir, { recursive: true, force: true });
 }
 
@@ -136,7 +155,7 @@ function resetDb() {
   const { db } = mod('db');
   db.exec(`DELETE FROM payment_events; DELETE FROM payments; DELETE FROM notifications; DELETE FROM followups; DELETE FROM opinions;
     DELETE FROM documents; DELETE FROM call_attempts; DELETE FROM booking_members; DELETE FROM audit_log; DELETE FROM bookings;
-    DELETE FROM sessions; DELETE FROM availability; DELETE FROM time_off; DELETE FROM holidays; DELETE FROM free_overrides; DELETE FROM users; DELETE FROM settings;`);
+    DELETE FROM sessions; DELETE FROM integration_tokens; DELETE FROM availability; DELETE FROM time_off; DELETE FROM holidays; DELETE FROM free_overrides; DELETE FROM users; DELETE FROM settings;`);
   mod('settings').resetCache();
   moyasar.invoices.clear();
   moyasar.payments.clear();
@@ -144,6 +163,9 @@ function resetDb() {
   moyasar.failCreate = false;
   daily.rooms.clear();
   daily.tokens.length = 0;
+  wa.messages.length = 0;
+  wa.fail = false;
+  mod('notify').sentEmails.length = 0;
 }
 function addUser({ name, email, role = 'consultant', freeMorning = 0, freeEvening = 0, acceptsPaid = 1, password = 'Password1234', phone = null }) {
   const { run } = mod('db');
@@ -205,4 +227,4 @@ const client = (over = {}) => ({
 
 const PDF = Buffer.from('%PDF-1.4\n%test\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF');
 
-module.exports = { setup, teardown, resetDb, addUser, addAvailability, enablePaid, postForm, client, mod, moyasar, simulatePay, daily, PDF, dataDir };
+module.exports = { setup, teardown, resetDb, addUser, addAvailability, enablePaid, postForm, client, mod, moyasar, simulatePay, daily, wa, PDF, dataDir };

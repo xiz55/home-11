@@ -10,6 +10,7 @@ const SECRET_KEYS = new Set([
   'taqnyat_token',
   'unifonic_app_sid',
   'smtp_pass',
+  'whatsapp_token',
 ]);
 
 const DEFAULTS = {
@@ -109,6 +110,13 @@ const DEFAULTS = {
   smtp_pass: '',
   smtp_from: '',
   notify_staff_sms: true,
+  // تنبيه المكتب بكل حجز جديد (بريد و/أو واتساب)
+  office_notify_emails: '', // مفصولة بفاصلة
+  office_notify_whatsapp: '', // أرقام مفصولة بفاصلة
+  whatsapp_phone_number_id: '', // من WhatsApp Cloud API (Meta)
+  whatsapp_token: '',
+  whatsapp_template: 'new_booking',
+  whatsapp_template_lang: 'ar',
 };
 
 let cache = null;
@@ -204,6 +212,7 @@ function readiness() {
     { key: 'consultants', label: 'مستشار واحد على الأقل بجدول توافر للمدفوعة', ok: consultants > 0, required: true, hint: 'أضف جدول التوافر من صفحة الفريق.' },
     { key: 'policies', label: 'مراجعة السياسات والنصوص واعتمادها', ok: !!s.policies_reviewed, required: true, hint: 'راجع نطاق الخدمة وسياسة الإلغاء والخصوصية والشروط ثم اعتمدها.' },
     { key: 'free_consultants', label: 'مستشار مناوب للاستشارات المجانية', ok: freeConsultants > 0, required: false, hint: 'بدونه تُعرض الفترات المجانية مغلقة.' },
+    { key: 'office_alerts', label: 'تنبيه المكتب بالحجوزات الجديدة (بريد/واتساب)', ok: officeAlertsConfigured(s), required: false, hint: 'أضف بريد المكتب مع إعداد SMTP، أو رقم واتساب مع إعداد WhatsApp Cloud API.' },
     { key: 'notifications', label: 'وسيلة إرسال التأكيدات والتذكيرات (SMS/بريد)', ok: !!(smsConfigured(s) || s.smtp_host), required: false, hint: 'اختياري: بدونها لا تُرسل رسائل، ويبقى رابط الحجز ظاهرًا للعميل.' },
   ];
   const paidReady = checks.filter((c) => c.required).every((c) => c.ok);
@@ -213,6 +222,15 @@ function smsConfigured(s = load()) {
   if (s.sms_provider === 'taqnyat') return !!(s.taqnyat_token && s.taqnyat_sender);
   if (s.sms_provider === 'unifonic') return !!(s.unifonic_app_sid && s.unifonic_sender);
   return false;
+}
+function whatsappConfigured(s = load()) {
+  return !!(s.whatsapp_phone_number_id && s.whatsapp_token && s.whatsapp_template);
+}
+function listOf(v) {
+  return String(v || '').split(/[,،\n]/).map((x) => x.trim()).filter(Boolean);
+}
+function officeAlertsConfigured(s = load()) {
+  return (listOf(s.office_notify_emails).length > 0 && !!s.smtp_host) || (listOf(s.office_notify_whatsapp).length > 0 && whatsappConfigured(s));
 }
 function instantPossible(s = load()) {
   return !!s.instant_enabled && s.meeting_provider === 'daily' && !!s.daily_api_key;
@@ -227,4 +245,5 @@ function siteUrl(req) {
 module.exports = {
   DEFAULTS, SECRET_KEYS, getAll, getSetting, setMany, resetCache, mask,
   priceBreakdown, fmtSAR, readiness, paymentMode, smsConfigured, instantPossible, siteUrl,
+  whatsappConfigured, officeAlertsConfigured, listOf,
 };

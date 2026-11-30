@@ -934,3 +934,85 @@ test('ربط برنامج المكتب: مفتاح يُنشأ من اللوحة�
   });
   assert.equal((await api('/ping', token)).status, 401);
 });
+
+test('تنبيه المكتب بالبريد والواتساب عند كل حجز جديد وإلغاء وسؤال توضيحي — دون تكرار ودون رقم الهوية', async () => {
+  const u = H.addUser({ name: 'المدير', email: 'admin@x.sa', role: 'admin', freeMorning: 1 });
+  H.addAvailability(u, 0, '16:00', '21:00');
+  H.enablePaid(base, {
+    paid_price_halalas: 30000, vat_registered: false,
+    smtp_host: 'smtp.test', smtp_from: 'site@x.sa', office_notify_emails: 'office@x.sa, lawyer@x.sa', office_notify_whatsapp: '0551112222',
+    whatsapp_phone_number_id: '123456', whatsapp_token: 'wa_test_token', whatsapp_template: 'new_booking', whatsapp_template_lang: 'ar',
+  });
+  const notify = H.mod('notify');
+  const waitFor = async (fn) => { for (let i = 0; i < 50 && !fn(); i++) await new Promise((r) => setTimeout(r, 20)); };
+  const officeMails = () => notify.sentEmails.filter((m) => m.to === 'office@x.sa');
+
+  // حجز مجاني
+  const fr = await bookFree({ phone: '0551231234', name: 'سالم العتيبي', city: 'أبها', id_number: '1000000008' });
+  await waitFor(() => officeMails().length >= 1 && H.wa.messages.length >= 1);
+  const m1 = officeMails()[0];
+  assert.match(m1.subject, /^حجز استشارة مجانية جديد — F-\d+ — سالم العتيبي$/);
+  assert.match(m1.body, /الجوال: 055 123 1234/);
+  assert.match(m1.body, /المدينة: أبها/);
+  assert.match(m1.body, /الفترة الصباحية/);
+  assert.match(m1.body, /\/admin\/bookings\/\d+/);
+  assert.ok(!m1.body.includes('1000000008'), 'لا يتضمن رقم الهوية');
+  assert.equal(notify.sentEmails.filter((m) => m.to === 'lawyer@x.sa').length, 1, 'كل بريد في القائمة');
+  const w1 = H.wa.messages[0];
+  assert.equal(w1.phoneId, '123456');
+  assert.equal(w1.to, '966551112222');
+  assert.equal(w1.template.name, 'new_booking');
+  assert.equal(w1.template.language.code, 'ar');
+  const params = w1.template.components[0].parameters.map((p) => p.text);
+  assert.equal(params.length, 4);
+  assert.match(params[0], /حجز استشارة مجانية جديد F-\d+/);
+  assert.match(params[1], /سالم العتيبي — 055 123 1234/);
+  assert.ok(params.every((p) => !/\n/.test(p)), 'متغيرات القالب بلا أسطر جديدة');
+
+  // لا تكرار لنفس الحدث
+  const fid = B.byToken(tokenOf(fr.json.url)).id;
+  await notify.office('free_booked', fid);
+  assert.equal(officeMails().length, 1);
+  assert.equal(H.wa.messages.length, 1);
+
+  // حجز مدفوع بعد تأكيد الدفع
+  await bookPaid({ start: at(DAY, '16:00'), phone: '0559876543', name: 'نورة القحطاني', id_type: 'iqama', id_number: '2000000006' });
+  assert.equal(officeMails().length, 1, 'لا تنبيه قبل اكتمال الدفع');
+  const p = db.get('SELECT * FROM payments');
+  await webhook(paidEvent('evt_office', H.simulatePay(p.provider_invoice_id, { method: 'mada' })));
+  await waitFor(() => officeMails().length >= 2);
+  const m2 = officeMails()[1];
+  assert.match(m2.subject, /^حجز استشارة موسعة مدفوعة جديد — P-\d+/);
+  assert.match(m2.body, /المبلغ: 300 ريال — مدفوع عبر مدى/);
+  assert.ok(!m2.body.includes('2000000006'));
+
+  // إلغاء العميل للمجانية، وسؤال توضيحي
+  await fetch(`${base}${fr.json.url}/cancel`, { method: 'POST', redirect: 'manual' });
+  await waitFor(() => officeMails().length >= 3);
+  assert.match(officeMails()[2].subject, /^ألغى العميل حجزه/);
+  B.saveOpinion(p.booking_id, { summary: 'ملخص', deliver: true }, u);
+  await fetch(`${base}/b/${B.accessToken(B.byId(p.booking_id))}/followup`, {
+    method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ question: 'هل يمكن رفع الدعوى إلكترونيًا؟' }),
+  });
+  await waitFor(() => officeMails().length >= 4);
+  assert.match(officeMails()[3].subject, /^سؤال توضيحي جديد من العميل/);
+
+  // فشل واتساب لا يعطّل الحجز، ويُسجَّل كفشل
+  H.wa.fail = true;
+  const r2 = await bookFree({ phone: '0557700000', date: '2026-12-07' });
+  assert.equal(r2.status, 200);
+  await waitFor(() => db.get("SELECT COUNT(*) c FROM notifications WHERE channel = 'whatsapp' AND status = 'failed'").c > 0);
+  assert.match(db.get("SELECT error FROM notifications WHERE channel = 'whatsapp' AND status = 'failed'").error, /Template name/);
+
+  // زر التجربة في لوحة الإدارة
+  H.wa.fail = false;
+  const { cookie } = await login('admin@x.sa');
+  const csrf = csrfOf((await adminGet(cookie, '/admin/integrations')).text);
+  const t = await fetch(`${base}/admin/integrations/test`, {
+    method: 'POST', redirect: 'manual', headers: { Cookie: cookie, 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ _csrf: csrf, kind: 'office' }),
+  });
+  const fl = JSON.parse(decodeURIComponent((t.headers.get('set-cookie') || '').match(/aflash=([^;]+)/)[1]));
+  assert.equal(fl.type, 'success', fl.msg);
+  assert.match(fl.msg, /office@x\.sa/);
+  assert.match(fl.msg, /966551112222/);
+});

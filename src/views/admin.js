@@ -607,6 +607,27 @@ function integrationsPage(ctx, { s, rd, base, tokens = [], newToken = null }) {
     <label class="check"><input type="checkbox" name="smtp_secure" value="1" ${s.smtp_secure ? 'checked' : ''}> اتصال SMTP آمن مباشر (المنفذ 465)</label>
     <label class="check"><input type="checkbox" name="notify_staff_sms" value="1" ${s.notify_staff_sms ? 'checked' : ''}> تنبيه أعضاء الفريق المعيّنين بالحجوزات الموسعة والفورية</label>
   </div>
+  <div class="cardx" id="office-alerts"><h2>تنبيه المكتب بالحجوزات الجديدة</h2>
+    <p>تصلك رسالة عند كل حجز جديد (مجاني أو مدفوع أو فوري)، وعند إلغاء العميل أو طلبه الإلغاء، وعند وصول سؤال توضيحي. لا تتضمن الرسالة رقم الهوية.</p>
+    <div class="form-grid">
+      <div class="field"><label>بريد المكتب <span class="opt">(أكثر من بريد بفاصلة)</span></label><input class="input input-sm ltr" name="office_notify_emails" value="${s.office_notify_emails}" placeholder="office@example.com"></div>
+      <div class="field"><label>أرقام واتساب للتنبيه <span class="opt">(بفاصلة)</span></label><input class="input input-sm ltr" name="office_notify_whatsapp" value="${s.office_notify_whatsapp}" placeholder="05XXXXXXXX"></div>
+    </div>
+    <p class="small">${s.smtp_host ? 'البريد: يُرسل عبر خادم SMTP المضبوط أعلاه.' : html`<strong>البريد:</strong> يلزم ضبط SMTP أعلاه. مع Gmail: الخادم <code class="url">smtp.gmail.com</code> المنفذ 465 (اتصال آمن)، المستخدم بريدك، وكلمة المرور «كلمة مرور تطبيق» من إعدادات أمان حساب Google.`}</p>
+    <h3>واتساب (WhatsApp Cloud API الرسمي من Meta)</h3>
+    <div class="form-grid">
+      <div class="field"><label>معرّف رقم الهاتف (Phone number ID)</label><input class="input input-sm ltr" name="whatsapp_phone_number_id" value="${s.whatsapp_phone_number_id}" inputmode="numeric"></div>
+      ${secret('whatsapp_token', 'رمز الوصول (Access token)')}
+      <div class="field"><label>اسم القالب المعتمد</label><input class="input input-sm ltr" name="whatsapp_template" value="${s.whatsapp_template}"></div>
+      <div class="field"><label>لغة القالب</label><input class="input input-sm ltr" name="whatsapp_template_lang" value="${s.whatsapp_template_lang}" maxlength="10"></div>
+    </div>
+    <details class="policy"><summary>طريقة إعداد واتساب</summary><div class="policy-body">
+      <p>1) من Meta Business أنشئ تطبيقًا وأضف منتج WhatsApp، واربط رقمًا للإرسال (رقم غير مستخدم في تطبيق واتساب العادي)، ثم انسخ «Phone number ID» و«رمز وصول دائم» (System User).</p>
+      <p>2) من WhatsApp Manager أنشئ قالبًا باسم <code class="url">new_booking</code> من فئة Utility وباللغة العربية، نصه مثلًا:</p>
+      <p><code class="url">حجز جديد في موقع المكتب: {{1}} — العميل: {{2}} — الموعد: {{3}} — التفاصيل: {{4}}</code></p>
+      <p>3) بعد اعتماد القالب أدخل البيانات هنا ورقم جوالك في «أرقام واتساب للتنبيه» واضغط «تجربة تنبيه المكتب». تحتسب Meta رسوم المحادثات حسب تسعيرتها.</p>
+    </div></details>
+  </div>
   <button class="btn btn-primary">حفظ التكاملات</button>
   </form>
   <div class="cardx"><h2>اختبار الإرسال</h2>
@@ -615,6 +636,9 @@ function integrationsPage(ctx, { s, rd, base, tokens = [], newToken = null }) {
       <button class="btn btn-quiet btn-sm" name="kind" value="sms">رسالة SMS تجريبية</button>
       <button class="btn btn-quiet btn-sm" name="kind" value="email">بريد تجريبي</button>
       <button class="btn btn-quiet btn-sm" name="kind" value="daily" formnovalidate>اختبار مفتاح Daily</button>
+    </form>
+    <form method="post" action="/admin/integrations/test" class="inline-form">${csrf(ctx)}
+      <button class="btn btn-primary btn-sm" name="kind" value="office">تجربة تنبيه المكتب (البريد والواتساب المضبوطان)</button>
     </form></div>
   <div class="cardx" id="office-app"><h2>ربط برنامج إدارة المكتب</h2>
     <p>يسحب برنامج إدارة المكتب الحجوزات من الموقع تلقائيًا: كل حجز يُضاف إلى «الاستشارات»، وتُضاف بيانات العميل إلى «العملاء» (أو تُحدَّث إن كان موجودًا)، مع مستنداته. الربط للقراءة فقط ولا يغيّر شيئًا في الموقع.</p>

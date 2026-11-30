@@ -19,9 +19,11 @@ async function afterPayment(r) {
     const b = B.byId(r.bookingId);
     await safe(() => notify.client('paid_confirmed', r.bookingId));
     await safe(() => notify.staff(b.mode === 'instant' ? 'staff_instant' : 'staff_paid', r.bookingId));
+    await safe(() => notify.office(b.mode === 'instant' ? 'instant' : 'paid_confirmed', r.bookingId));
     if (r.cancelledFree) await afterFreeRelease(r.cancelledFree);
   } else if (r.result === 'paid_slot_unavailable') {
     await safe(() => notify.client('payment_issue', r.bookingId));
+    await safe(() => notify.office('payment_issue', r.bookingId));
   }
 }
 

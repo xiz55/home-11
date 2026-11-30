@@ -116,6 +116,7 @@ router.post('/api/free/book', bookLimiter, uploadMw('json'), (req, res) => {
       validated,
     );
     effects.safe(() => notify.client(r.status === 'waitlist' ? 'free_waitlist' : 'free_confirmed', r.id));
+    effects.safe(() => notify.office(r.status === 'waitlist' ? 'free_waitlist' : 'free_booked', r.id));
     res.json({ ok: true, url: `/b/${r.token}`, ref: r.ref, status: r.status });
   } catch (e) {
     files.discardTemp(req.files);
@@ -287,6 +288,7 @@ router.post('/b/:token/cancel', tokenLimiter, async (req, res) => {
   try {
     const r = B.cancelByClient(b);
     if (r.kind === 'free') await effects.afterFreeRelease(r.released);
+    if (r.kind === 'free' || r.kind === 'paid_requested') effects.safe(() => notify.office(r.kind === 'free' ? 'client_cancelled' : 'cancel_requested', b.id));
     setFlash(res, 'success', r.kind === 'paid_requested' ? 'تم إرسال طلب الإلغاء إلى المكتب.' : 'تم إلغاء الحجز.');
   } catch (e) {
     setFlash(res, 'error', e.userMessage || 'تعذّر الإلغاء');
@@ -322,6 +324,7 @@ router.post('/b/:token/followup', tokenLimiter, express.urlencoded({ extended: f
   try {
     if (b.kind !== 'paid') throw files.userError('غير متاح');
     B.askFollowup(b, req.body.question);
+    effects.safe(() => notify.office('followup', b.id));
     setFlash(res, 'success', 'تم إرسال سؤالك التوضيحي.');
   } catch (e) {
     setFlash(res, 'error', e.userMessage || 'تعذّر الإرسال');
