@@ -379,6 +379,7 @@ export const REGISTRY = {
       body: z.string().trim().min(1, 'اكتب نص الرسالة').max(50000),
       caseId: S.optId,
       replyTo: S.optId,
+      kind: z.enum(messages.MESSAGE_KINDS).default('normal'),
       task: z
         .object({ dueDate: S.optDate, dueTime: S.optTime, priority: z.enum(PRIORITY_KEYS).default('normal') })
         .nullish(),
@@ -388,7 +389,7 @@ export const REGISTRY = {
   'messages.setTaskStatus': def('user', z.object({ messageId: S.id, status: z.enum(['pending', 'in_progress', 'done', 'waiting_other']) }), (ctx, i) => messages.setMailTaskStatus(ctx, i)),
   'messages.archive': def('user', z.object({ id: S.id, archived: z.boolean() }), (ctx, i) => messages.archiveMessage(ctx, i)),
   'messages.markUnread': def('user', byId, (ctx, i) => messages.markUnread(ctx, i)),
-  'performance.summary': def('user', z.object({ period: z.enum(['week', 'month', 'quarter', 'year', 'all']).default('month'), userId: S.optId }), (ctx, i) => perf.performanceSummary(ctx, i), { passive: true }),
+  'performance.summary': def('user', z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).nullish(), userId: S.optId }), (ctx, i) => perf.performanceSummary(ctx, i), { passive: true }),
   'messages.unreadCount': def('user', empty, (ctx) => messages.unreadCount(ctx), { passive: true }),
   'notes.list': def('user', z.object({ clientId: S.id, caseId: S.optId }), (ctx, i) => notes.listNotes(ctx, i)),
   'notes.save': def('user', S.noteInput, (ctx, i) => notes.saveNote(ctx, i)),

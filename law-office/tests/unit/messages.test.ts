@@ -93,7 +93,7 @@ describe('رسائل المهام والأداء الوظيفي', () => {
 
   it('1) رسالة «مهمة»: تُنشأ مهمة للمستلم، ويحدد حالتها فيصل للمرسل إشعار في السلسلة نفسها', async () => {
     const today = new Date(clock.now().getTime() + 3 * 3600_000).toISOString().slice(0, 10);
-    const r = await call(core, s, 'messages.send', { recipientIds: [c1], subject: 'إعداد لائحة اعتراضية', body: 'أعد اللائحة وأرفقها.', task: { dueDate: today, dueTime: null, priority: 'high' } });
+    const r = await call(core, s, 'messages.send', { recipientIds: [c1], subject: 'إعداد لائحة اعتراضية', body: 'أعد اللائحة وأرفقها.', task: { dueDate: today, dueTime: '23:59', priority: 'high' } });
     const t = await call(core, S2, 'messages.open', { id: r.id });
     expect(t.messages[0].task).toMatchObject({ status: 'pending', dueDate: today, priority: 'high' });
     const tasks = await call(core, S2, 'tasks.list', { assigneeUserId: c1 });
@@ -110,23 +110,51 @@ describe('رسائل المهام والأداء الوظيفي', () => {
   });
 
   it('2) إكمال المهمة من صفحة «المهام» يرسل الإشعار أيضًا', async () => {
-    const r = await call(core, s, 'messages.send', { recipientIds: [c1], subject: 'مراجعة العقد', body: 'راجع العقد.', task: { dueDate: '2020-01-01', dueTime: null, priority: 'normal' } });
+    const r = await call(core, s, 'messages.send', { recipientIds: [c1], subject: 'مراجعة العقد', body: 'راجع العقد.', task: { dueDate: '2020-01-01', dueTime: '10:00', priority: 'normal' } });
     const taskId = (await call(core, S2, 'messages.open', { id: r.id })).messages[0].task.id;
     await call(core, S2, 'tasks.setStatus', { id: taskId, status: 'done' });
     const ot = await call(core, s, 'messages.open', { id: r.id });
     expect(ot.messages.at(-1).body).toBe('✅ تم الانتهاء: مراجعة العقد');
   });
 
-  it('3) الأداء الوظيفي: صاحب المكتب يرى الجميع، والموظف يرى نفسه فقط؛ المنجز في موعده والمتأخر', async () => {
-    await call(core, s, 'messages.send', { recipientIds: [c1], subject: 'مهمة متأخرة', body: 'ن', task: { dueDate: '2020-01-01', dueTime: null, priority: 'normal' } });
-    const o = await call(core, s, 'performance.summary', { period: 'all' });
-    const p = o.people.find((x: { userId: string }) => x.userId === c1);
-    expect(p).toMatchObject({ total: 3, done: 2, onTime: 1, late: 1, overdue: 1, open: 0, completionRate: 67, onTimeRate: 50 });
-    expect(o.trend.at(-1).done).toBe(2);
-    const mine = await call(core, S2, 'performance.summary', { period: 'month' });
+  it('3) مهمة دون آخر مهلة (تاريخ ووقت) تُرفض؛ ونوع الرسالة يُحفظ (تنبيه)', async () => {
+    expect((await callErr(core, s, 'messages.send', { recipientIds: [c1], subject: 'س', body: 'ن', kind: 'task', task: { dueDate: '2026-12-01', dueTime: null } })).code).toBe('VALIDATION');
+    expect((await callErr(core, s, 'messages.send', { recipientIds: [c1], subject: 'س', body: 'ن', kind: 'task' })).code).toBe('VALIDATION');
+    const r = await call(core, s, 'messages.send', { recipientIds: [c1], subject: 'لا يوجد دوام غدًا', body: 'إجازة.', kind: 'alert' });
+    expect((await call(core, S2, 'messages.list', { box: 'inbox' })).find((m: { id: string }) => m.id === r.id).kind).toBe('alert');
+  });
+
+  it('4) الأداء الشهري: يُقيَّم الشهر بمهام تنتهي مهلتها فيه؛ المهلة بالتاريخ والوقت', async () => {
+    // مهمة متأخرة لم تُنجز في يناير 2020
+    await call(core, s, 'messages.send', { recipientIds: [c1], subject: 'مهمة متأخرة', body: 'ن', task: { dueDate: '2020-01-01', dueTime: '10:00', priority: 'normal' } });
+    const jan = await call(core, s, 'performance.summary', { month: '2020-01' });
+    const p = jan.people.find((x: { userId: string }) => x.userId === c1);
+    // «مراجعة العقد» أُنجزت بعد مهلتها (متأخرة)، و«مهمة متأخرة» لم تُنجز
+    expect(p).toMatchObject({ total: 2, done: 1, onTime: 0, late: 1, overdue: 1, open: 0, completionRate: 50, onTimeRate: 0 });
+    // الشهر الحالي: مهمة اليوم أُنجزت قبل 23:59 = في موعدها
+    const cur = await call(core, s, 'performance.summary', {});
+    expect(cur.people.find((x: { userId: string }) => x.userId === c1)).toMatchObject({ total: 1, onTime: 1, completionRate: 100 });
+    expect(cur.trend).toHaveLength(12);
+    expect(cur.trend.at(-1).month).toBe(cur.currentMonth);
+    expect(cur.months[0]).toBe(cur.currentMonth);
+    expect(cur.months.length).toBeLessThanOrEqual(60);
+    const mine = await call(core, S2, 'performance.summary', { month: '2020-01' });
     expect(mine.people).toHaveLength(1);
     expect(mine.detail.remaining.map((x: { title: string }) => x.title)).toEqual(['مهمة متأخرة']);
-    expect(mine.detail.completed).toHaveLength(2);
-    expect((await callErr(core, S2, 'performance.summary', { period: 'month', userId: (await call(core, s, 'auth.me')).id })).code).toBe('FORBIDDEN');
+    expect(mine.detail.completed.map((x: { title: string }) => x.title)).toEqual(['مراجعة العقد']);
+    expect((await callErr(core, S2, 'performance.summary', { userId: (await call(core, s, 'auth.me')).id })).code).toBe('FORBIDDEN');
+  });
+
+  it('5) انقضاء المهلة بالوقت (لا بالتاريخ فقط): بعد الوقت المحدد تُحسب متأخرة', async () => {
+    const now = clock.now();
+    const riy = new Date(now.getTime() + 3 * 3600_000);
+    const date = riy.toISOString().slice(0, 10);
+    const past = new Date(riy.getTime() - 3600_000).toISOString().slice(11, 16);
+    if (riy.getUTCHours() < 1) return; // تجنب حافة منتصف الليل
+    const r = await call(core, s, 'messages.send', { recipientIds: [c1], subject: 'مهلتها قبل ساعة', body: 'ن', task: { dueDate: date, dueTime: past, priority: 'normal' } });
+    const t = (await call(core, S2, 'messages.open', { id: r.id })).messages[0].task;
+    expect(t.late).toBe(true);
+    const cur = await call(core, S2, 'performance.summary', {});
+    expect(cur.detail.remaining.find((x: { title: string }) => x.title === 'مهلتها قبل ساعة').state).toBe('overdue');
   });
 });

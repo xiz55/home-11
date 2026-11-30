@@ -6,17 +6,10 @@ import { Badge, Card, Empty, ErrorBox, Loading, Select, Ltr } from '../component
 import { api } from '../lib/api';
 import { useApi } from '../lib/hooks';
 import { useSession } from '../lib/session';
-import { fmtDate } from '../../shared/dates';
+import { fmtDate, fmtDateTime, monthName } from '../../shared/dates';
 import { PRIORITIES, TASK_STATUSES } from '../../shared/constants';
 
-type Period = 'week' | 'month' | 'quarter' | 'year' | 'all';
-const PERIODS: { value: Period; label: string }[] = [
-  { value: 'week', label: 'هذا الأسبوع' },
-  { value: 'month', label: 'هذا الشهر' },
-  { value: 'quarter', label: 'هذا الربع' },
-  { value: 'year', label: 'هذه السنة' },
-  { value: 'all', label: 'كل الفترات' },
-];
+const monthLabel = (m: string) => `${monthName(Number(m.slice(5, 7)))} ${m.slice(0, 4)}`;
 // ألوان الحالات (مُتحقق منها لعمى الألوان وتمايز الأجزاء المتجاورة)
 const SEGS = [
   { key: 'onTime', label: 'منجزة في موعدها', color: '#008a17' },
@@ -88,16 +81,21 @@ function StackedBars({ people, onPick, selected }: { people: Person[]; onPick?: 
   );
 }
 
-/** أعمدة أسبوعية: عدد المهام المنجزة (آخر 8 أسابيع) */
-function WeeklyColumns({ trend }: { trend: { weekStart: string; done: number; onTime: number }[] }) {
+/** أعمدة شهرية مكدّسة: توزيع مهام كل شهر (آخر 12 شهرًا) */
+function MonthlyColumns({ trend, current, onPick }: { trend: { month: string; total: number; onTime: number; late: number; open: number; overdue: number; completionRate: number | null }[]; current: string; onPick: (m: string) => void }) {
   const [tip, setTip] = useState<{ x: number; y: number; body: ReactNode } | null>(null);
-  const top = Math.max(4, ...trend.map((t) => t.done));
-  const step = top <= 5 ? 1 : top <= 10 ? 2 : top <= 25 ? 5 : 10;
+  const top = Math.max(4, ...trend.map((t) => t.total));
+  const step = top <= 5 ? 1 : top <= 10 ? 2 : top <= 25 ? 5 : top <= 50 ? 10 : 20;
   const max = Math.ceil(top / step) * step;
   const ticks = Array.from({ length: max / step + 1 }, (_, i) => i * step);
-  const H = 180;
+  const H = 190;
   return (
     <div className="viz" onMouseLeave={() => setTip(null)}>
+      <div className="viz-legend" aria-hidden>
+        {SEGS.map((s) => (
+          <span key={s.key}><i style={{ background: s.color }} /> {s.label}</span>
+        ))}
+      </div>
       <div className="cols" style={{ height: H + 28 }}>
         <div className="cols-grid" style={{ height: H }}>
           {ticks.map((t) => (
@@ -105,20 +103,31 @@ function WeeklyColumns({ trend }: { trend: { weekStart: string; done: number; on
           ))}
         </div>
         <div className="cols-bars" style={{ height: H }}>
-          {trend.map((w, i) => (
-            <div key={w.weekStart} className="col-slot">
-              <div
-                className="col"
-                style={{ height: Math.max(w.done ? 3 : 0, (w.done / max) * H) }}
-                aria-label={`أسبوع ${fmtDate(w.weekStart)}: ${w.done} منجزة، منها ${w.onTime} في موعدها`}
-                onMouseMove={(e) => {
-                  const r = (e.currentTarget.closest('.viz') as HTMLElement).getBoundingClientRect();
-                  setTip({ x: e.clientX - r.left, y: e.clientY - r.top, body: <>أسبوع <Ltr>{fmtDate(w.weekStart)}</Ltr><br />منجزة: <Ltr>{w.done}</Ltr> — في موعدها: <Ltr>{w.onTime}</Ltr></> });
-                }}
-              />
-              {i === trend.length - 1 && w.done > 0 && <span className="col-val" style={{ bottom: (w.done / max) * H + 4 }}><Ltr>{w.done}</Ltr></span>}
-              <span className="col-x">{i === trend.length - 1 ? 'هذا الأسبوع' : <Ltr>{`${Number(w.weekStart.slice(8))}/${Number(w.weekStart.slice(5, 7))}`}</Ltr>}</span>
-            </div>
+          {trend.map((m) => (
+            <button
+              key={m.month}
+              className={`col-slot ${m.month === current ? 'sel' : ''}`}
+              onClick={() => onPick(m.month)}
+              aria-label={`${monthLabel(m.month)}: ${m.total} مهمة، في موعدها ${m.onTime}، متأخرة ${m.late}، متبقية ${m.open}، متأخرة لم تُنجز ${m.overdue}`}
+              onMouseMove={(e) => {
+                const r = (e.currentTarget.closest('.viz') as HTMLElement).getBoundingClientRect();
+                setTip({
+                  x: e.clientX - r.left,
+                  y: e.clientY - r.top,
+                  body: (
+                    <>
+                      <b>{monthLabel(m.month)}</b> — الإنجاز <Ltr>{pct(m.completionRate)}</Ltr>
+                      {SEGS.map((s) => (m[s.key] ? <div key={s.key}>{s.label}: <Ltr>{m[s.key]}</Ltr></div> : null))}
+                    </>
+                  ),
+                });
+              }}
+            >
+              <span className="col-stack" style={{ height: (m.total / max) * H }}>
+                {[...SEGS].reverse().map((s) => (m[s.key] ? <span key={s.key} style={{ flexGrow: m[s.key], background: s.color }} /> : null))}
+              </span>
+              <span className="col-x">{monthName(Number(m.month.slice(5, 7))).slice(0, 5)}</span>
+            </button>
           ))}
         </div>
       </div>
@@ -127,7 +136,7 @@ function WeeklyColumns({ trend }: { trend: { weekStart: string; done: number; on
   );
 }
 
-function TaskList({ items, empty }: { items: { id: string; title: string; status: string; priority: string; dueDate: string | null; completedAt: string | null; state: string; fileNo: string | null }[]; empty: string }) {
+function TaskList({ items, empty }: { items: { id: string; title: string; status: string; priority: string; dueDate: string | null; deadline: string | null; completedAt: string | null; state: string; fileNo: string | null }[]; empty: string }) {
   const navigate = useNavigate();
   if (!items.length) return <p className="muted">{empty}</p>;
   return (
@@ -142,7 +151,7 @@ function TaskList({ items, empty }: { items: { id: string; title: string; status
               {t.state === 'onTime' && <Badge tone="success" dot>في موعدها</Badge>}
               {t.state === 'open' && <Badge tone={t.status === 'in_progress' ? 'info' : 'neutral'} dot>{t.status === 'in_progress' ? 'تحت الإجراء' : t.status === 'pending' ? 'لم تُنجز بعد' : TASK_STATUSES[t.status as keyof typeof TASK_STATUSES]?.label}</Badge>}
               {t.priority === 'urgent' || t.priority === 'high' ? <Badge tone={PRIORITIES[t.priority].tone}>{PRIORITIES[t.priority].label}</Badge> : null}
-              <span className="help">{t.completedAt ? `أُنجزت ${fmtDate(t.completedAt.slice(0, 10))}` : t.dueDate ? `الموعد ${fmtDate(t.dueDate)}` : 'دون موعد'}{t.fileNo ? ` · ${t.fileNo}` : ''}</span>
+              <span className="help">{t.deadline ? `آخر مهلة ${fmtDateTime(t.deadline)}` : 'دون مهلة'}{t.completedAt ? ` · أُنجزت ${fmtDateTime(t.completedAt)}` : ''}{t.fileNo ? ` · ${t.fileNo}` : ''}</span>
             </span>
           </button>
         </li>
@@ -153,38 +162,39 @@ function TaskList({ items, empty }: { items: { id: string; title: string; status
 
 export function PerformancePage() {
   const { isOwner, state } = useSession();
-  const [period, setPeriod] = useState<Period>('month');
+  const [month, setMonth] = useState<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
-  const q = useApi(() => api('performance.summary', { period, userId }), [period, userId]);
+  const q = useApi(() => api('performance.summary', { month, userId }), [month, userId]);
   if (q.loading && !q.data) return <Loading />;
   if (q.error) return <ErrorBox error={q.error} onRetry={q.reload} />;
   const d = q.data!;
   const people = d.people as Person[];
   const me = isOwner ? (userId ? people.find((p) => p.userId === userId) : null) : people[0];
-  const k = me ?? { ...d.totals, open: people.reduce((a, p) => a + p.open, 0), avgDays: null };
+  const k = me ?? d.totals;
+  const mLabel = monthLabel(d.month) + (d.month === d.currentMonth ? ' (الشهر الحالي)' : '');
   const selName = me?.name;
   return (
     <div className="stack g3">
       <div className="page-head">
         <div>
           <h1>الأداء الوظيفي</h1>
-          <div className="sub">{isOwner ? 'تحليل إنجاز المهام المسندة لأعضاء المكتب' : `أداؤك: ${state?.user?.displayName ?? ''}`} — المنجز خلال الفترة وكل ما لم يُنجز بعد</div>
+          <div className="sub">{isOwner ? 'تحليل إنجاز المهام المسندة لأعضاء المكتب' : `أداؤك: ${state?.user?.displayName ?? ''}`} — {mLabel}. يُقيَّم كل شهر بالمهام التي تنتهي مهلتها فيه</div>
         </div>
         <div className="row">
           {isOwner && (
             <Select label="العضو" value={userId ?? ''} onChange={(v) => setUserId(v || null)} placeholder="كل الأعضاء" options={people.map((p) => ({ value: p.userId, label: p.name }))} />
           )}
-          <Select label="الفترة" value={period} onChange={(v) => setPeriod(v as Period)} options={PERIODS} />
+          <Select label="الشهر" value={d.month} onChange={(v) => setMonth(v)} options={d.months.map((m) => ({ value: m, label: monthLabel(m) + (m === d.currentMonth ? ' — الحالي' : '') }))} />
         </div>
       </div>
       <div className="grid c4">
         <Kpi icon={<Award size={18} />} label="نسبة الإنجاز" value={pct(k.completionRate)} note={`${k.done} من ${k.total} مهمة`} />
         <Kpi icon={<CheckCircle2 size={18} />} label="الإنجاز في الموعد" value={pct(k.onTimeRate)} note="من المهام المنجزة" />
         <Kpi icon={<AlertTriangle size={18} />} label="متأخرة لم تُنجز" value={String(k.overdue)} tone={k.overdue ? 'var(--danger-text)' : undefined} note="تجاوزت موعدها" />
-        <Kpi icon={<Hourglass size={18} />} label="متبقية" value={String(k.open)} note={me?.avgDays != null ? `متوسط الإنجاز ${me.avgDays} يوم` : 'لم يحن موعدها بعد'} />
+        <Kpi icon={<Hourglass size={18} />} label="متبقية" value={String(k.open)} note={k.avgDays != null ? `لم تنتهِ مهلتها — متوسط الإنجاز ${k.avgDays} يوم` : 'لم تنتهِ مهلتها بعد'} />
       </div>
       {!people.some((p) => p.total) ? (
-        <Card><Empty icon={<Timer />} title="لا توجد مهام مسندة في هذه الفترة">أرسل مهمة من «البريد الداخلي» أو أسندها من «المهام» لتظهر هنا.</Empty></Card>
+        <Card><Empty icon={<Timer />} title={`لا توجد مهام تنتهي مهلتها في ${monthLabel(d.month)}`}>أرسل مهمة من «البريد الداخلي» أو أسندها من «المهام» لتظهر هنا.</Empty></Card>
       ) : (
         <div className="grid c2">
           {isOwner && (
@@ -192,8 +202,8 @@ export function PerformancePage() {
               <StackedBars people={people.filter((p) => p.total)} selected={userId} onPick={(id) => setUserId(id === userId ? null : id)} />
             </Card>
           )}
-          <Card title={`المهام المنجزة أسبوعيًا${selName ? ` — ${selName}` : isOwner ? ' — كل الأعضاء' : ''}`} sub="آخر 8 أسابيع">
-            <WeeklyColumns trend={d.trend} />
+          <Card title={`الأداء الشهري${selName ? ` — ${selName}` : isOwner ? ' — كل الأعضاء' : ''}`} sub="آخر 12 شهرًا — اضغط على الشهر لعرضه">
+            <MonthlyColumns trend={d.trend} current={d.month} onPick={(m) => setMonth(m)} />
           </Card>
           {!isOwner && (
             <Card title="توزيع مهامك">
@@ -230,10 +240,10 @@ export function PerformancePage() {
       )}
       {d.detail && (
         <div className="grid c2">
-          <Card title={`المتبقي${selName && isOwner ? ` — ${selName}` : ''}`} sub="لم يُنجز بعد، مرتب حسب الموعد">
+          <Card title={`المتبقي${selName && isOwner ? ` — ${selName}` : ''}`} sub="لم يُنجز بعد، مرتب حسب آخر مهلة">
             <TaskList items={d.detail.remaining} empty="لا توجد مهام متبقية." />
           </Card>
-          <Card title={`المنجز${selName && isOwner ? ` — ${selName}` : ''}`} sub="خلال الفترة المختارة">
+          <Card title={`المنجز${selName && isOwner ? ` — ${selName}` : ''}`} sub={mLabel}>
             <TaskList items={d.detail.completed} empty="لا توجد مهام منجزة في هذه الفترة." />
           </Card>
         </div>

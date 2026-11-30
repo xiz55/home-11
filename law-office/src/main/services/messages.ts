@@ -5,7 +5,12 @@ import { uuid } from '../context';
 import { AppError, notFound } from '../errors';
 import { canAccessCase, requireCase, requireUser } from './access';
 import { createTask, setTaskStatus } from './tasks';
+import { deadlineOf } from './performance';
 import type { Priority, TaskStatus } from '../../shared/constants';
+
+/** أنواع الرسائل: يختارها المرسل ليعرف المستلم طبيعتها */
+export const MESSAGE_KINDS = ['normal', 'task', 'alert', 'congrats', 'notice'] as const;
+export type MessageKind = (typeof MESSAGE_KINDS)[number];
 
 /** حالات مهمة البريد كما يراها الموظف */
 export const MAIL_TASK_STATUS: Record<string, string> = { done: 'تم الانتهاء', in_progress: 'تحت الإجراء', pending: 'لم تُنجز بعد', waiting_other: 'بانتظار طرف آخر' };
@@ -93,7 +98,21 @@ function taskOf(ctx: Ctx, messageId: string, userId: string) {
     `SELECT t.id, t.title, t.status, t.due_date, t.due_time, t.priority, t.completed_at FROM message_recipients r JOIN tasks t ON t.id = r.task_id WHERE r.message_id = ? AND r.user_id = ?`,
     [messageId, userId],
   );
-  return t ? { id: t.id, title: t.title, status: t.status, dueDate: t.due_date, dueTime: t.due_time, priority: t.priority, completedAt: t.completed_at } : null;
+  if (!t) return null;
+  const deadline = deadlineOf(t);
+  const now = ctx.now().toISOString();
+  return {
+    id: t.id,
+    title: t.title,
+    status: t.status,
+    dueDate: t.due_date,
+    dueTime: t.due_time,
+    deadline,
+    // متأخرة: انقضت المهلة دون «تم الانتهاء»، أو أُنجزت بعدها
+    late: !!deadline && (t.status === 'done' ? (t.completed_at ?? '') > deadline : now > deadline),
+    priority: t.priority,
+    completedAt: t.completed_at,
+  };
 }
 
 /** يفتح رسالة ويعرض سلسلتها (ما يخص المستخدم منها فقط)، ويعلّمها مقروءة. */
@@ -143,8 +162,20 @@ export function openMessage(ctx: Ctx, input: { id: string }) {
 
 export function sendMessage(
   ctx: Ctx,
-  input: { recipientIds: string[]; toAll: boolean; subject: string; body: string; caseId?: string | null; replyTo?: string | null; task?: { dueDate: string | null; dueTime: string | null; priority: Priority } | null },
+  input: {
+    recipientIds: string[];
+    toAll: boolean;
+    subject: string;
+    body: string;
+    caseId?: string | null;
+    replyTo?: string | null;
+    kind?: MessageKind;
+    task?: { dueDate: string | null; dueTime: string | null; priority: Priority } | null;
+  },
 ) {
+  const kind: MessageKind = input.task ? 'task' : input.kind && input.kind !== 'task' ? input.kind : 'normal';
+  if ((input.kind === 'task' || input.task) && (!input.task?.dueDate || !input.task?.dueTime))
+    throw new AppError('VALIDATION', 'حدد آخر مهلة للمهمة (التاريخ والوقت)', { ...(input.task?.dueDate ? {} : { dueDate: 'حدد تاريخ آخر مهلة' }), ...(input.task?.dueTime ? {} : { dueTime: 'حدد وقت آخر مهلة' }) });
   const me = requireUser(ctx).id;
   const active = ctx.db.all<{ id: string }>('SELECT id FROM users WHERE active = 1 AND id <> ?', [me]).map((r) => r.id);
   let to: string[];
@@ -173,7 +204,7 @@ export function sendMessage(
   ctx.db.tx(() => {
     ctx.db.run(
       'INSERT INTO messages (id, thread_id, reply_to, sender_id, subject, body, to_all, kind, case_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [id, thread ?? id, input.replyTo ?? null, me, subject, input.body, input.toAll ? 1 : 0, input.task ? 'task' : 'normal', input.caseId ?? null, now],
+      [id, thread ?? id, input.replyTo ?? null, me, subject, input.body, input.toAll ? 1 : 0, kind, input.caseId ?? null, now],
     );
     for (const u of to) {
       // رسالة «مهمة»: مهمة مستقلة لكل مستلم في جدول المهام (تظهر في «المهام» و«الأداء الوظيفي» والتذكيرات)

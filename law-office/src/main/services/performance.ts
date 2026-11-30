@@ -1,11 +1,10 @@
-// الأداء الوظيفي: تحليل إنجاز المهام المسندة لكل عضو (المنجز في موعده، المتأخر، المتبقي) واتجاهه الأسبوعي.
-// صاحب المكتب يرى الجميع؛ كل موظف يرى أداءه فقط.
+// الأداء الوظيفي الشهري: يُقيَّم كل شهر بالمهام التي تنتهي مهلتها فيه (أو أُنشئت فيه إن لم تكن لها مهلة).
+// المنجزة قبل آخر مهلة (التاريخ والوقت) = في موعدها؛ بعدها = متأخرة؛ لم تُنجز وانقضت المهلة = متأخرة لم تُنجز.
+// صاحب المكتب يرى الجميع ويختار أي شهر؛ كل موظف يرى أداءه فقط.
 import type { Ctx } from '../context';
 import { forbidden } from '../errors';
-import { addDays, todayRiyadh, utcIsoToRiyadh, weekdayOf } from '../../shared/dates';
+import { riyadhToUtcIso, todayRiyadh, utcIsoToRiyadh } from '../../shared/dates';
 import { isOwner, requireUser } from './access';
-
-export type Period = 'week' | 'month' | 'quarter' | 'year' | 'all';
 
 interface TaskRow {
   id: string;
@@ -20,32 +19,53 @@ interface TaskRow {
   case_id: string | null;
   file_no: string | null;
 }
+type State = 'onTime' | 'late' | 'open' | 'overdue';
 
-function periodStart(today: string, p: Period): string | null {
-  if (p === 'all') return null;
-  if (p === 'week') return addDays(today, -weekdayOf(today)); // من الأحد
-  const [y, m] = today.split('-').map(Number);
-  if (p === 'month') return `${y}-${String(m).padStart(2, '0')}-01`;
-  if (p === 'quarter') return `${y}-${String(Math.floor((m - 1) / 3) * 3 + 1).padStart(2, '0')}-01`;
-  return `${y}-01-01`;
+/** آخر مهلة كلحظة UTC (دون وقت = نهاية اليوم بتوقيت الرياض) */
+export const deadlineOf = (t: { due_date: string | null; due_time: string | null }) => (t.due_date ? riyadhToUtcIso(t.due_date, t.due_time ?? '23:59') : null);
+
+function classify(t: TaskRow, nowIso: string): State {
+  const dl = deadlineOf(t);
+  if (t.status === 'done') return !dl || (t.completed_at ?? '') <= dl ? 'onTime' : 'late';
+  return dl && nowIso > dl ? 'overdue' : 'open';
+}
+const monthOf = (t: TaskRow) => (t.due_date ?? utcIsoToRiyadh(t.created_at).date).slice(0, 7);
+const prevMonth = (m: string, k: number) => {
+  const [y, mo] = m.split('-').map(Number);
+  const d = new Date(Date.UTC(y, mo - 1 - k, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+};
+
+function tally(list: TaskRow[], nowIso: string) {
+  const c = { onTime: 0, late: 0, open: 0, overdue: 0 };
+  let days = 0;
+  let n = 0;
+  for (const t of list) {
+    c[classify(t, nowIso)]++;
+    if (t.status === 'done' && t.completed_at) {
+      n++;
+      days += Math.max(0, (Date.parse(t.completed_at) - Date.parse(t.created_at)) / 86_400_000);
+    }
+  }
+  const total = list.length;
+  const done = c.onTime + c.late;
+  return {
+    total,
+    done,
+    ...c,
+    completionRate: total ? Math.round((done / total) * 100) : null,
+    onTimeRate: done ? Math.round((c.onTime / done) * 100) : null,
+    avgDays: n ? Math.round((days / n) * 10) / 10 : null,
+  };
 }
 
-const dayOf = (iso: string | null) => (iso ? utcIsoToRiyadh(iso).date : null);
-
-function classify(t: TaskRow, today: string) {
-  const done = t.status === 'done';
-  const doneOn = dayOf(t.completed_at);
-  if (done) return !t.due_date || (doneOn && doneOn <= t.due_date) ? 'onTime' : 'late';
-  if (t.due_date && t.due_date < today) return 'overdue';
-  return 'open';
-}
-
-export function performanceSummary(ctx: Ctx, input: { period: Period; userId?: string | null }) {
+export function performanceSummary(ctx: Ctx, input: { month?: string | null; userId?: string | null }) {
   const u = requireUser(ctx);
   const owner = isOwner(ctx);
   if (input.userId && !owner && input.userId !== u.id) throw forbidden('الأداء الوظيفي لغيرك متاح لصاحب المكتب فقط');
-  const today = todayRiyadh(ctx.now());
-  const from = periodStart(today, input.period);
+  const nowIso = ctx.now().toISOString();
+  const current = todayRiyadh(ctx.now()).slice(0, 7);
+  const month = input.month ?? current;
   const users = owner
     ? ctx.db.all<{ id: string; display_name: string; role: string }>('SELECT id, display_name, role FROM users WHERE active = 1 ORDER BY role DESC, display_name')
     : [{ id: u.id, display_name: u.displayName, role: u.role }];
@@ -55,76 +75,37 @@ export function performanceSummary(ctx: Ctx, input: { period: Period; userId?: s
      FROM tasks t LEFT JOIN cases c ON c.id = t.case_id WHERE t.assignee_user_id IN (${ids.map(() => '?').join(',')})`,
     ids,
   );
-  // الفترة: ما أُنجز خلالها، وكل ما لم يُنجز بعد (المتبقي والمتأخر لا يسقطان بمرور الفترة)
-  const inPeriod = (t: TaskRow) => t.status !== 'done' || !from || (dayOf(t.completed_at) ?? dayOf(t.created_at)!) >= from;
-  const scoped = rows.filter(inPeriod);
-  const people = users.map((p) => {
-    const mine = scoped.filter((t) => t.assignee_user_id === p.id);
-    const c = { onTime: 0, late: 0, open: 0, overdue: 0 };
-    let days = 0;
-    let doneN = 0;
-    for (const t of mine) {
-      c[classify(t, today)]++;
-      if (t.status === 'done' && t.completed_at) {
-        doneN++;
-        days += Math.max(0, (Date.parse(t.completed_at) - Date.parse(t.created_at)) / 86_400_000);
-      }
-    }
-    const total = mine.length;
-    const done = c.onTime + c.late;
-    return {
-      userId: p.id,
-      name: p.display_name,
-      role: p.role,
-      total,
-      done,
-      onTime: c.onTime,
-      late: c.late,
-      open: c.open,
-      overdue: c.overdue,
-      completionRate: total ? Math.round((done / total) * 100) : null,
-      onTimeRate: done ? Math.round((c.onTime / done) * 100) : null,
-      avgDays: doneN ? Math.round((days / doneN) * 10) / 10 : null,
-    };
-  });
-  // الاتجاه: المهام المنجزة أسبوعيًا (آخر 8 أسابيع، من الأحد)
+  const inMonth = rows.filter((t) => monthOf(t) === month);
+  const people = users.map((p) => ({ userId: p.id, name: p.display_name, role: p.role, ...tally(inMonth.filter((t) => t.assignee_user_id === p.id), nowIso) }));
   const sel = input.userId ?? (owner ? null : u.id);
-  const weekStart = addDays(today, -weekdayOf(today));
-  const weeks = Array.from({ length: 8 }, (_, i) => addDays(weekStart, -7 * (7 - i)));
-  const trend = weeks.map((w) => {
-    const end = addDays(w, 6);
-    const list = rows.filter((t) => (!sel || t.assignee_user_id === sel) && t.status === 'done' && t.completed_at);
-    const inW = list.filter((t) => {
-      const d = dayOf(t.completed_at)!;
-      return d >= w && d <= end;
-    });
-    return { weekStart: w, done: inW.length, onTime: inW.filter((t) => classify(t, today) === 'onTime').length };
-  });
-  const detailUser = sel;
-  const view = (t: TaskRow) => ({ id: t.id, title: t.title, status: t.status, priority: t.priority, dueDate: t.due_date, dueTime: t.due_time, completedAt: t.completed_at, state: classify(t, today), caseId: t.case_id, fileNo: t.file_no });
-  const detail = detailUser
-    ? {
-        userId: detailUser,
-        remaining: rows
-          .filter((t) => t.assignee_user_id === detailUser && t.status !== 'done')
-          .sort((a, b) => (a.due_date ?? '9999').localeCompare(b.due_date ?? '9999'))
-          .map(view),
-        completed: scoped
-          .filter((t) => t.assignee_user_id === detailUser && t.status === 'done')
-          .sort((a, b) => (b.completed_at ?? '').localeCompare(a.completed_at ?? ''))
-          .slice(0, 50)
-          .map(view),
-      }
-    : null;
-  const tot = people.reduce((a, p) => ({ total: a.total + p.total, done: a.done + p.done, onTime: a.onTime + p.onTime, overdue: a.overdue + p.overdue }), { total: 0, done: 0, onTime: 0, overdue: 0 });
+  const scope = (l: TaskRow[]) => (sel ? l.filter((t) => t.assignee_user_id === sel) : l);
+  // آخر 12 شهرًا حتى الشهر المختار
+  const trend = Array.from({ length: 12 }, (_, i) => prevMonth(month, 11 - i)).map((m) => ({ month: m, ...tally(scope(rows.filter((t) => monthOf(t) === m)), nowIso) }));
+  // الأشهر المتاحة للاختيار: من أقدم مهمة حتى الشهر الحالي (آخر 5 سنوات على الأكثر)
+  const oldest = rows.reduce((a, t) => (monthOf(t) < a ? monthOf(t) : a), current);
+  const months: string[] = [];
+  for (let i = 0; i < 60; i++) {
+    const m = prevMonth(current, i);
+    months.push(m);
+    if (m <= oldest) break;
+  }
+  const view = (t: TaskRow) => ({ id: t.id, title: t.title, status: t.status, priority: t.priority, dueDate: t.due_date, dueTime: t.due_time, deadline: deadlineOf(t), completedAt: t.completed_at, state: classify(t, nowIso), caseId: t.case_id, fileNo: t.file_no });
+  const mine = scope(inMonth);
+  const byDeadline = (a: TaskRow, b: TaskRow) => (deadlineOf(a) ?? '9').localeCompare(deadlineOf(b) ?? '9');
   return {
-    period: input.period,
-    from,
-    to: today,
+    month,
+    currentMonth: current,
+    months,
     isOwner: owner,
-    totals: { ...tot, completionRate: tot.total ? Math.round((tot.done / tot.total) * 100) : null, onTimeRate: tot.done ? Math.round((tot.onTime / tot.done) * 100) : null },
+    totals: tally(mine, nowIso),
     people,
     trend,
-    detail,
+    detail: sel
+      ? {
+          userId: sel,
+          remaining: mine.filter((t) => t.status !== 'done').sort(byDeadline).map(view),
+          completed: mine.filter((t) => t.status === 'done').sort((a, b) => (b.completed_at ?? '').localeCompare(a.completed_at ?? '')).map(view),
+        }
+      : null,
   };
 }

@@ -624,3 +624,19 @@ pre.snippet { direction: ltr; text-align: left; background: #F4F5F6; border: 1px
 .perf-tasks li button:hover { background: var(--row-hover); }
 .perf-tasks .m { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 tr.selected td { background: var(--selected-bg); }
+button.col-slot { border: 0; background: none; padding: 0; font: inherit; cursor: pointer; border-radius: 6px; }
+button.col-slot:hover, button.col-slot.sel { background: var(--row-hover); }
+button.col-slot.sel .col-x { color: var(--text); font-weight: 700; }
+.col-stack { display: flex; flex-direction: column; gap: 2px; width: min(24px, 70%); border-radius: 4px 4px 0 0; overflow: hidden; }
+.col-stack > span { display: block; min-height: 3px; }
+.kind-pick { display: flex; flex-wrap: wrap; gap: 8px; }
+.kind-opt { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; border: 1px solid var(--border); border-radius: 20px; background: var(--surface); font: inherit; cursor: pointer; color: var(--text); }
+.kind-opt.on { border-color: var(--primary); background: var(--selected-bg); color: var(--selected-text); font-weight: 700; }
+.kind-tag { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; vertical-align: 1px; }
+.kind-tag.task { background: var(--selected-bg); color: var(--selected-text); }
+.kind-tag.alert { background: var(--danger-bg); color: var(--danger-text); }
+.kind-tag.congrats { background: var(--success-bg); color: var(--success-text); }
+.kind-tag.notice { background: var(--info-bg); color: var(--info-text); }
+.thread-head h2 .kind-tag { font-size: 13px; vertical-align: 3px; }
+.deadline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); }
+.deadline.late { border-color: var(--danger-text); }

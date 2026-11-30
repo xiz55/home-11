@@ -1,7 +1,7 @@
 // تشغيل فعلي: البريد الداخلي — صاحب المكتب يرسل لموظف، فيظهر للموظف الرقم 1 على أيقونة البريد ويختفي بعد فتح الرسالة. بيانات خيالية.
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { launch, tmpWorkspace, nav, shot, invoke, modal } from './lib.mjs';
+import { launch, tmpWorkspace, nav, shot, invoke, modal, riyadhDate } from './lib.mjs';
 
 const OWNER = { name: 'أ. محمد الخيالي', user: 'owner', pass: 'Office#Pass-2026' };
 const STAFF = { name: 'سارة الموظفة الخيالية', user: 'sara', pass: 'Staff#Pass-2026' };
@@ -100,9 +100,14 @@ describe('البريد الداخلي', () => {
     await win.getByRole('button', { name: 'رسالة جديدة' }).click();
     let m = modal(win);
     await m.getByRole('button', { name: STAFF.name }).click();
-    await m.getByText('مهمة مطلوب إنجازها').click();
+    await m.getByRole('radio', { name: 'مهمة' }).click();
     await m.getByLabel('الموضوع').fill('إعداد مذكرة الاعتراض');
     await m.getByLabel('الرسالة').fill('أعد مذكرة الاعتراض على الحكم قبل نهاية الأسبوع.');
+    // دون آخر مهلة لا تُرسل
+    await m.getByRole('button', { name: 'إرسال المهمة' }).click();
+    await m.getByText('حدد تاريخ آخر مهلة').waitFor();
+    await m.getByLabel('آخر مهلة — التاريخ').fill(riyadhDate(3));
+    await m.getByLabel('آخر مهلة — الوقت').fill('14:00');
     await shot(win, 'task-compose');
     await m.getByRole('button', { name: 'إرسال المهمة' }).click();
     await win.getByText('أُرسلت المهمة').last().waitFor();
@@ -112,6 +117,8 @@ describe('البريد الداخلي', () => {
     await win.getByRole('tab', { name: /الوارد/ }).click();
     await win.getByText('إعداد مذكرة الاعتراض').first().click();
     const card = win.getByTestId('my-task');
+    await card.getByText('آخر مهلة:').waitFor();
+    await card.getByText(/متبقٍ \d+ (يوم|ساعة)/).waitFor();
     await card.getByRole('radio', { name: 'تحت الإجراء' }).click();
     await card.getByRole('radio', { name: 'تحت الإجراء', checked: true }).waitFor();
     await card.getByRole('radio', { name: 'تم الانتهاء' }).click();
@@ -133,5 +140,25 @@ describe('البريد الداخلي', () => {
     await win.getByRole('cell', { name: STAFF.name }).waitFor();
     await win.locator('.hbar-row', { hasText: STAFF.name }).getByText('100%').waitFor();
     await shot(win, 'performance-owner');
+  });
+
+  it('5. نوع الرسالة «تنبيه» للجميع يظهر للموظف بعلامته', async () => {
+    const { win } = A;
+    await nav(win, 'البريد الداخلي');
+    await win.getByRole('button', { name: 'رسالة جديدة' }).click();
+    const m = modal(win);
+    await m.getByRole('radio', { name: 'تنبيه' }).click();
+    await m.getByRole('button', { name: 'الجميع' }).click();
+    await m.getByLabel('الموضوع').fill('لا يوجد دوام غدًا');
+    await m.getByLabel('الرسالة').fill('نظرًا للإجازة الرسمية لا يوجد دوام غدًا.');
+    await m.getByRole('button', { name: 'إرسال تنبيه' }).click();
+    await win.getByText('أُرسل تنبيه').last().waitFor();
+    await logout(win);
+    await login(win, STAFF);
+    await nav(win, 'البريد الداخلي');
+    await win.getByRole('tab', { name: /الوارد/ }).click();
+    const item = win.locator('.mail-item', { hasText: 'لا يوجد دوام غدًا' });
+    await item.locator('.kind-tag.alert', { hasText: 'تنبيه' }).waitFor();
+    await shot(win, 'message-kinds');
   });
 });
