@@ -65,7 +65,6 @@ function cancelBox(ctx, label, note) {
 // ===================== المجانية =====================
 function freeView(b, ctx) {
   const s = ctx.s;
-  const w = A.periodWindow(b.free_date, b.free_period, s);
   const periodName = A.PERIOD_NAME[b.free_period];
   const q = ctx.queue;
   let hero;
@@ -92,7 +91,6 @@ function freeView(b, ctx) {
   stats.push(html`<div class="stat"><span class="k">رقم الحجز (ثابت)</span><span class="v ltr">${b.ref}</span></div>`);
   if (q?.type === 'queue') {
     stats.push(html`<div class="stat"><span class="k">ترتيب الانتظار الحالي</span><span class="v">${q.position}</span><span class="s">يتغير بحسب سير الاتصالات الفعلية</span></div>`);
-    if (q.estimate) stats.push(html`<div class="stat"><span class="k">وقت الاتصال التقديري</span><span class="v">${time.fmtTime(q.estimate)}</span><span class="s">تقديري وقد يتغير</span></div>`);
   } else if (q?.type === 'in_progress') {
     stats.push(html`<div class="stat"><span class="k">الحالة الآن</span><span class="v">جارٍ الاتصال</span></div>`);
   } else if (q?.type === 'waitlist') {
@@ -108,14 +106,14 @@ function freeView(b, ctx) {
     <dl class="kv">
       <dt>نوع الاستشارة</dt><dd>الاستشارة الهاتفية المجانية (${ar.minutes(s.free_duration_min)})</dd>
       <dt>اليوم</dt><dd>${time.fmtDate(b.free_date)} <span class="muted small">(${time.fmtHijri(b.free_date)})</span></dd>
-      <dt>الفترة</dt><dd>${periodName}: ${w.label} بتوقيت السعودية</dd>
+      <dt>الفترة</dt><dd>الفترة ${periodName}</dd>
       <dt>رقم الجوال المسجل</dt><dd class="ltr">${maskPhone(b.client_phone)}</dd>
       ${b.client_city ? html`<dt>المدينة</dt><dd>${b.client_city}</dd>` : ''}
       ${b.client_id_type ? html`<dt>إثبات الهوية</dt><dd>${idMasked(b)}</dd>` : ''}
       <dt>التصنيف</dt><dd>${b.category}</dd>
       ${b.call_attempts > 0 && b.status === 'confirmed' ? html`<dt>محاولات الاتصال</dt><dd>حاول المكتب الاتصال بك ${ar.times(b.call_attempts)} دون رد، وسيعيد المحاولة خلال الفترة نفسها.</dd>` : ''}
     </dl>
-    ${b.status === 'waitlist' && ctx.nearest ? html`<div class="alert alert-info">أقرب فترة متاحة الآن: ${ctx.nearest.dayLabel} ${ctx.nearest.periodLabel} (${ctx.nearest.window}). يمكنك إلغاء طلب الانتظار وحجزها من الصفحة الرئيسية.</div>` : ''}
+    ${b.status === 'waitlist' && ctx.nearest ? html`<div class="alert alert-info">أقرب فترة متاحة الآن: ${ctx.nearest.dayLabel} ${ctx.nearest.periodLabel}. يمكنك إلغاء طلب الانتظار وحجزها من الصفحة الرئيسية.</div>` : ''}
   </div>
   ${['confirmed', 'in_progress', 'waitlist', 'completed'].includes(b.status) ? bookingSocial(s) : ''}
   ${docsBox(ctx, { allowUpload: active })}

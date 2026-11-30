@@ -241,7 +241,6 @@
     var day = dayObj(date);
     $$('.period-btn', freeForm).forEach(function (btn) {
       var p = day.periods.find(function (x) { return x.period === btn.getAttribute('data-period'); });
-      $('[data-window]', btn).textContent = p.window;
       var note = '';
       if (!p.bookable) note = p.reason === 'full' ? 'مكتملة' : p.reason === 'ended' ? 'انتهت' : 'غير متاحة';
       $('[data-note]', btn).textContent = note;
@@ -276,7 +275,7 @@
     if (!p) return;
     if (p.bookable) {
       fSummary.textContent = '';
-      fSummary.appendChild(el('p', {}, ['سيتصل بك المكتب يوم ', el('strong', { text: p.dateLabel }), ' خلال الفترة ', el('strong', { text: p.periodName + ' (' + p.window + ')' }), ' بتوقيت السعودية، بحسب ترتيب الحجوزات.']));
+      fSummary.appendChild(el('p', {}, ['سيتصل بك المكتب يوم ', el('strong', { text: p.dateLabel }), ' خلال ', el('strong', { text: 'الفترة ' + p.periodName }), ' بحسب ترتيب الحجوزات.']));
       show(fSummary, true);
       return;
     }
@@ -287,7 +286,7 @@
       box.appendChild(el('p', { text: 'يمكنك التسجيل في قائمة الانتظار لهذه الفترة. إذا لم يتم التواصل معك، فنعتذر منك لكثرة حجوزات الاستشارات في هذا اليوم.' }));
     }
     if (p.nearest) {
-      var nb = el('button', { type: 'button', class: 'btn btn-quiet btn-sm' }, ['أو احجز أقرب فترة متاحة: ' + p.nearest.dayLabel + ' ' + p.nearest.periodLabel + ' (' + p.nearest.window + ')']);
+      var nb = el('button', { type: 'button', class: 'btn btn-quiet btn-sm' }, ['أو احجز أقرب فترة متاحة: ' + p.nearest.dayLabel + ' ' + p.nearest.periodLabel]);
       nb.addEventListener('click', function () {
         selectDay(p.nearest.date, p.nearest.period);
         fSummary.scrollIntoView({ block: 'center', behavior: 'smooth' });

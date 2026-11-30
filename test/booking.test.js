@@ -27,7 +27,7 @@ after(() => H.teardown());
 beforeEach(() => {
   H.resetDb();
   // الاختبارات العامة تفترض السعة المحسوبة؛ للسعة الثابتة (الافتراضية للمكتب) اختبار مستقل
-  S.setMany({ free_capacity_mode: 'computed', free_days_ahead: 7 });
+  S.setMany({ free_capacity_mode: 'computed', free_days_ahead: 7, free_morning_start: '10:00', free_morning_end: '11:00', free_evening_start: '18:00', free_evening_end: '19:00' });
   time.setNowForTests(NOW);
 });
 
@@ -156,7 +156,7 @@ test('ترتيب الانتظار يُحسب من الحجوزات الفعلي�
 
   const page = await (await fetch(`${base}/b/${B.accessToken(B.byId(ids[0].id))}`)).text();
   assert.match(page, /ترتيب الانتظار الحالي/);
-  assert.match(page, /تقديري وقد يتغير/);
+  assert.ok(!page.includes('وقت الاتصال التقديري'), 'لا يُعرض للعميل وقت اتصال محدد');
   assert.match(page, new RegExp(refA));
 
   B.recordCallAttempt(ids[0].id, null, 'no_answer');
@@ -1073,4 +1073,34 @@ test('الحجز المجاني لنفس اليوم فقط (الإعداد ال�
   assert.equal((await (await fetch(`${base}/api/free/days`)).json()).days.length, 0);
   time.setNowForTests(at('2026-12-07', '08:00'));
   assert.deepEqual((await (await fetch(`${base}/api/free/days`)).json()).days.map((d) => d.date), ['2026-12-07']);
+});
+
+test('الفترة المجانية تظهر للعميل «صباحًا/مساءً» دون أي وقت محدد', async () => {
+  S.setMany({
+    free_morning_start: S.DEFAULTS.free_morning_start, free_morning_end: S.DEFAULTS.free_morning_end,
+    free_evening_start: S.DEFAULTS.free_evening_start, free_evening_end: S.DEFAULTS.free_evening_end,
+    smtp_host: 'smtp.test', smtp_from: 'site@x.sa', office_notify_emails: 'office@x.sa',
+  });
+  assert.deepEqual([S.DEFAULTS.free_morning_start, S.DEFAULTS.free_morning_end, S.DEFAULTS.free_evening_start, S.DEFAULTS.free_evening_end], ['08:00', '13:00', '16:00', '22:00']);
+  H.addUser({ name: 'م', email: 'a@x.sa', freeMorning: 1, freeEvening: 1 });
+  const timeRe = /\d{1,2}:\d{2}\s*[صم]/;
+  const home = await (await fetch(`${base}/`)).text();
+  const periods = home.slice(home.indexOf('id="f-periods"'), home.indexOf('id="f-full"'));
+  assert.match(periods, /صباحًا/);
+  assert.ok(!timeRe.test(periods), 'أزرار الفترات بلا أوقات');
+  const r = await bookFree({ phone: '0564000001' });
+  const page = await (await fetch(`${base}${r.json.url}`)).text();
+  const main = page.slice(page.indexOf('<main'), page.indexOf('</main>'));
+  assert.match(main, /الفترة الصباحية/);
+  assert.ok(!timeRe.test(main), 'صفحة الحجز بلا أوقات');
+  const notify = H.mod('notify');
+  const b = B.byToken(tokenOf(r.json.url));
+  assert.ok(!timeRe.test(notify.messageFor('free_confirmed', b).body), 'رسالة العميل بلا أوقات');
+  const waitFor = async (fn) => { for (let i = 0; i < 50 && !fn(); i++) await new Promise((res) => setTimeout(res, 20)); };
+  await waitFor(() => notify.sentEmails.length > 0);
+  assert.match(notify.sentEmails[0].body, /الموعد: .* — الفترة الصباحية\n/);
+  // الحد الداخلي ما زال يغلق الحجز عند نهاية الفترة
+  time.setNowForTests(at(DAY, '12:55'));
+  assert.equal(A.freePeriodStatus(DAY, 'morning').reason, 'ended');
+  assert.equal(A.freePeriodStatus(DAY, 'evening').bookable, true);
 });

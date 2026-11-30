@@ -42,10 +42,11 @@ const DEFAULTS = {
   free_enabled: true,
   free_duration_min: 10,
   free_buffer_min: 0,
-  free_morning_start: '10:00',
-  free_morning_end: '11:00',
-  free_evening_start: '18:00',
-  free_evening_end: '19:00',
+  // حدود داخلية للفترتين (لقبول الحجز وترتيبه فقط) — لا تظهر للعميل؛ يرى «صباحًا» أو «مساءً» دون وقت محدد
+  free_morning_start: '08:00',
+  free_morning_end: '13:00',
+  free_evening_start: '16:00',
+  free_evening_end: '22:00',
   free_max_per_period: null, // حد أعلى اختياري لسعة الفترة (في الوضع المحسوب)
   free_capacity_mode: 'fixed', // fixed: عدد ثابت لكل فترة | computed: حسب المستشارين والمدة
   free_fixed_capacity: 10, // سعة كل فترة (صباحية ومسائية) في الوضع الثابت

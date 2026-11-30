@@ -121,13 +121,12 @@ function messageFor(template, b, s = S.getAll()) {
   const link = B.bookingLink(b, S.siteUrl());
   const linkLine = link ? `\nرابط حجزك الخاص: ${link}` : '';
   const period = b.free_period ? A.PERIOD_NAME[b.free_period] : '';
-  const win = b.free_date ? A.periodWindow(b.free_date, b.free_period, s).label : '';
   const when = b.start_at ? time.fmtDateTime(b.start_at) : '';
   switch (template) {
     case 'free_confirmed':
       return {
         subject: `تأكيد حجز الاستشارة المجانية ${b.ref}`,
-        body: `${sign(s)}: تم تأكيد حجزك (${b.ref}) في الفترة ${period} يوم ${time.fmtDate(b.free_date)} (${win}). سنتصل بك على الرقم المسجل خلال الفترة الموضحة.${linkLine}`,
+        body: `${sign(s)}: تم تأكيد حجزك (${b.ref}) في الفترة ${period} يوم ${time.fmtDate(b.free_date)}. سنتصل بك على الرقم المسجل خلال الفترة بحسب ترتيب الحجوزات.${linkLine}`,
       };
     case 'free_waitlist':
       return {
@@ -137,12 +136,12 @@ function messageFor(template, b, s = S.getAll()) {
     case 'free_promoted':
       return {
         subject: `تأكيد حجزك ${b.ref}`,
-        body: `${sign(s)}: توفر مقعد وتم تأكيد حجزك (${b.ref}) في الفترة ${period} يوم ${time.fmtDate(b.free_date)} (${win}). سنتصل بك خلال الفترة.${linkLine}`,
+        body: `${sign(s)}: توفر مقعد وتم تأكيد حجزك (${b.ref}) في الفترة ${period} يوم ${time.fmtDate(b.free_date)}. سنتصل بك خلال الفترة.${linkLine}`,
       };
     case 'free_reminder':
       return {
         subject: `تذكير بموعد الاتصال ${b.ref}`,
-        body: `${sign(s)}: تذكير — سنتصل بك اليوم خلال الفترة ${period} (${win}) بحسب ترتيب الحجوزات.${linkLine}`,
+        body: `${sign(s)}: تذكير — سنتصل بك اليوم خلال الفترة ${period} بحسب ترتيب الحجوزات.${linkLine}`,
       };
     case 'paid_confirmed':
       return {
@@ -256,8 +255,7 @@ const OFFICE_EVENTS = {
 
 function whenText(b, s) {
   if (b.kind === 'free') {
-    const w = A.periodWindow(b.free_date, b.free_period, s);
-    return `${time.fmtDate(b.free_date)} — الفترة ${A.PERIOD_NAME[b.free_period]} (${w.label})`;
+    return `${time.fmtDate(b.free_date)} — الفترة ${A.PERIOD_NAME[b.free_period]}`;
   }
   if (b.mode === 'instant' && b.status === 'confirmed') return `الآن (${time.fmtTime(b.start_at)})`;
   return b.start_at ? time.fmtDateTime(b.start_at) : '—';

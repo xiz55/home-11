@@ -190,10 +190,10 @@ ${siteHeader({ cta: false })}
         <div class="field">
           <span class="label" id="f-period-label">اختر الفترة</span>
           <div class="period-buttons" id="f-periods" role="group" aria-labelledby="f-period-label">
-            <button type="button" class="period-btn" data-period="morning" disabled><strong>صباحًا</strong><span data-window></span><em data-note></em></button>
-            <button type="button" class="period-btn" data-period="evening" disabled><strong>مساءً</strong><span data-window></span><em data-note></em></button>
+            <button type="button" class="period-btn" data-period="morning" disabled><strong>صباحًا</strong><span>الفترة الصباحية</span><em data-note></em></button>
+            <button type="button" class="period-btn" data-period="evening" disabled><strong>مساءً</strong><span>الفترة المسائية</span><em data-note></em></button>
           </div>
-          <p class="hint">لا تُحدَّد ساعة بعينها؛ يتصل المكتب بحسب ترتيب الحجوزات خلال الفترة. جميع الأوقات بتوقيت السعودية.</p>
+          <p class="hint">لا تُحدَّد ساعة بعينها؛ يتصل بك المكتب خلال الفترة التي تختارها بحسب ترتيب الحجوزات.</p>
         </div>
         <div id="f-full" hidden></div>
         <div class="summary" id="f-summary" hidden></div>

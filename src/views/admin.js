@@ -367,7 +367,8 @@ function freePage(ctx, { s, days }) {
   const perLineE = A.perLineSlots(time.hmToMin(s.free_evening_end) - time.hmToMin(s.free_evening_start), s);
   return layout(ctx, 'المجانية والسعة', html`<h1>الاستشارات المجانية والسعة</h1>
   <form class="cardx" method="post" action="/admin/free">${csrf(ctx)}
-    <h2>نافذتا الاتصال وقواعد السعة</h2>
+    <h2>الفترتان وقواعد السعة</h2>
+    <p class="muted small">حدود الفترتين داخلية لقبول الحجز وترتيب الاتصال فقط، ولا تظهر للعميل؛ يرى العميل «صباحًا» أو «مساءً» دون وقت محدد. يُغلق حجز الفترة عند نهايتها.</p>
     <div class="form-grid">
       <div class="field"><label>بداية الفترة الصباحية</label><input class="input input-sm" type="time" name="free_morning_start" value="${s.free_morning_start}" required></div>
       <div class="field"><label>نهاية الفترة الصباحية</label><input class="input input-sm" type="time" name="free_morning_end" value="${s.free_morning_end}" required></div>
