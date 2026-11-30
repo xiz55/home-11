@@ -376,9 +376,13 @@ export function createHubServer(d: HubDeps): http.Server {
     }
 
     // ———— موصّل Claude (claude.ai): أدوات قراءة فقط بالرمز نفسه ونطاقه، عبر الرابط الآمن ————
-    if (p === '/mcp') {
+    // اكتشاف تسجيل الدخول (OAuth): لا يوجد — يكفي الرمز. يُرد بـ 404 صريح بدل صفحة الرابط الآمن.
+    if (p.startsWith('/.well-known/')) throw new HttpError(404, 'غير موجود');
+    // العنوان إما ‎/mcp مع ترويسة Authorization، أو ‎/mcp/<الرمز> (لواجهة claude.ai دون ترويسات)
+    const mcpPath = /^\/mcp(?:\/(lom_[A-Za-z0-9_-]{20,200}))?\/?$/.exec(p);
+    if (mcpPath) {
       const auth = String(req.headers.authorization ?? '');
-      const tok = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+      const tok = mcpPath[1] ?? (auth.startsWith('Bearer ') ? auth.slice(7).trim() : '');
       try {
         resolveToken(db(), tok, now());
       } catch (e) {

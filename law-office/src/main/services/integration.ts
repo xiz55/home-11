@@ -113,7 +113,7 @@ export function createIntegrationToken(ctx: Ctx, input: { name: string; clientId
   } catch {
     publicUrl = null;
   }
-  return { id, token: raw, snippets: { ...configSnippets(ctx.paths.dataDir, raw), claudeWebUrl: publicUrl ? `${publicUrl.replace(/\/+$/, '')}/mcp` : null, claudeWebHeader: `Bearer ${raw}` } };
+  return { id, token: raw, snippets: { ...configSnippets(ctx.paths.dataDir, raw), claudeWebUrl: publicUrl ? `${publicUrl.replace(/\/+$/, '')}/mcp/${raw}` : null, claudeWebHeader: `Bearer ${raw}` } };
 }
 
 export function revokeIntegrationToken(ctx: Ctx, input: { id: string }) {

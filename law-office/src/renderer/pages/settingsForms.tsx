@@ -175,10 +175,8 @@ export function IntegrationTokenForm({ onClose }: { onClose: () => void }) {
               <pre className="snippet">{snippets.claudeWebUrl}</pre>
               <div className="row"><Button size="sm" icon={<Copy />} onClick={() => copy(snippets.claudeWebUrl!)}>نسخ العنوان</Button></div>
               <ol className="help" start={3} style={{ paddingInlineStart: 18, lineHeight: 2 }}>
-                <li>طريقة الدخول: No sign in (دون تسجيل دخول)، ثم في «Request headers» أضف الاسم Authorization والقيمة:</li>
+                <li>اترك بقية الخيارات كما هي (دون تسجيل دخول) ← Add. الرمز داخل العنوان نفسه، فعامله كرمز سري.</li>
               </ol>
-              <pre className="snippet">{snippets.claudeWebHeader}</pre>
-              <div className="row"><Button size="sm" icon={<Copy />} onClick={() => copy(snippets.claudeWebHeader)}>نسخ القيمة</Button></div>
               <div className="help">يعمل بعدها في المتصفح وتطبيق Claude على الماك وويندوز والآيفون. يمر ما يقرؤه Claude عبر خوادم Anthropic، والبيانات نفسها تبقى في جهاز المكتب. الإلغاء من هنا يوقفه فورًا.</div>
             </>
           ) : (

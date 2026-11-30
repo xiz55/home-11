@@ -253,6 +253,12 @@ describe('خادم المكتب المحلي: الماك يتزامن مع جه�
     const r = (await c.callTool({ name: 'find_clients', arguments: { query: 'المثال' } })) as { content: { text: string }[] };
     expect(r.content[0].text).toContain('المثال');
     await c.close();
+    // العنوان الذي يحوي الرمز (لواجهة claude.ai) يعمل دون ترويسة
+    const c2 = new Client({ name: 'claude-ai-url', version: '1' });
+    await c2.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp/${t.token}`)));
+    expect((await c2.listTools()).tools.length).toBeGreaterThan(0);
+    await c2.close();
+    expect((await fetch(`${base}/.well-known/oauth-protected-resource/mcp`)).status).toBe(404);
     await expect(connect(null)).rejects.toThrow();
     await expect(connect('lom_invalid-token-value-123456')).rejects.toThrow();
     // الإلغاء يسري فورًا
