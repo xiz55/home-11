@@ -211,16 +211,38 @@ function freeDutyOverlap(user, startMs, endMs, s = S.getAll()) {
   return false;
 }
 
+/** فترات الدوام الرسمي بالدقائق */
+function officeIntervals(s = S.getAll()) {
+  return (s.paid_office_hours || [])
+    .filter((h) => time.isValidHM(h.start) && time.isValidHM(h.end) && time.hmToMin(h.end) > time.hmToMin(h.start))
+    .map((h) => ({ start_min: time.hmToMin(h.start), end_min: time.hmToMin(h.end) }));
+}
+/**
+ * أوقات المستشار للاستشارة الموسعة في يوم: الدوام الرسمي، أو جدوله الخاص إن وُجد مقيّدًا بالدوام الرسمي.
+ */
+function userIntervals(user, date, s = S.getAll()) {
+  const office = officeIntervals(s);
+  const hasOwn = !!get('SELECT 1 FROM availability WHERE user_id = ? LIMIT 1', user.id);
+  if (!hasOwn) return office;
+  const own = all('SELECT start_min, end_min FROM availability WHERE user_id = ? AND dow = ? ORDER BY start_min', user.id, time.dow(date));
+  const out = [];
+  for (const a of own) {
+    for (const o of office) {
+      const st = Math.max(a.start_min, o.start_min);
+      const en = Math.min(a.end_min, o.end_min);
+      if (en > st) out.push({ start_min: st, end_min: en });
+    }
+  }
+  return out.sort((x, y) => x.start_min - y.start_min);
+}
+
 function worksAt(user, startMs, endMs, s = S.getAll()) {
   const date = time.dateStr(startMs);
   if (time.dateStr(endMs - 1) !== date) return false;
   if (!isWorkDay(date, s) || onLeave(user.id, date)) return false;
   const sm = time.minutesOfDay(startMs);
   const em = sm + Math.round((endMs - startMs) / 60000);
-  return !!get(
-    'SELECT 1 FROM availability WHERE user_id = ? AND dow = ? AND start_min <= ? AND end_min >= ?',
-    user.id, time.dow(date), sm, em,
-  );
+  return userIntervals(user, date, s).some((r) => r.start_min <= sm && r.end_min >= em);
 }
 
 function userCanTake(user, startMs, endMs, s = S.getAll(), { excludeId = null, nowMs = time.now(), checkSchedule = true } = {}) {
@@ -245,7 +267,7 @@ function paidSlotsForDate(date, s = S.getAll(), nowMs = time.now()) {
   const users = paidConsultants().filter((u) => !onLeave(u.id, date));
   const byStart = new Map();
   for (const u of users) {
-    const rules = all('SELECT start_min, end_min FROM availability WHERE user_id = ? AND dow = ? ORDER BY start_min', u.id, time.dow(date));
+    const rules = userIntervals(u, date, s);
     for (const r of rules) {
       for (let m = r.start_min; m + s.paid_duration_min <= r.end_min; m += s.paid_slot_step_min) {
         const startMs = time.localToMs(date, m);
@@ -329,6 +351,6 @@ module.exports = {
   PERIODS, PERIOD_LABEL, PERIOD_NAME, HOLD_GRACE_MS,
   isHoliday, isWorkDay, onLeave, periodWindow, freeConsultants, perLineSlots, periodCounts,
   freePeriodStatus, freeDays, nearestFree, queueInfo,
-  memberBusy, freeDutyOverlap, worksAt, userCanTake, paidConsultants, paidSlotsForDate, paidDays,
+  memberBusy, freeDutyOverlap, officeIntervals, userIntervals, worksAt, userCanTake, paidConsultants, paidSlotsForDate, paidDays,
   earliestPaidSlot, pickLead, instantStatus, addBusinessDays,
 };

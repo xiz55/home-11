@@ -486,7 +486,8 @@ function userPage(ctx, { u, availability, timeOff }) {
       <p class="muted small">ما لا تحدده يُخفى عن هذا العضو في اللوحة ويُمنع في الخادم. أقسام الإعدادات والفريق والتكاملات للمدير فقط.</p>`}
     <button class="btn btn-primary btn-sm">حفظ</button>
   </form>
-  <div class="cardx"><h2>التوافر الأسبوعي للاستشارة الموسعة</h2>
+  <div class="cardx"><h2>جدول خاص للاستشارة الموسعة <span class="opt">(اختياري)</span></h2>
+    <p class="muted small">دون جدول خاص يكون العضو متاحًا طوال الدوام الرسمي (${(S.getAll().paid_office_hours || []).map((h) => `${time.fmtHM(h.start)} – ${time.fmtHM(h.end)}`).join('، ') || 'غير محدد'}). الجدول الخاص يُطبَّق داخل الدوام فقط. احذف كل الفترات للعودة إلى الدوام الرسمي.</p>
     <form method="post" action="/admin/team/${u.id}/availability" id="avail-form">${csrf(ctx)}
       <div id="avail-rows">
       ${availability.map((a) => html`<div class="inline-form avail-row"><select class="select input-sm" name="dow">${DOW_OPTS.map(([i, n]) => html`<option value="${i}" ${a.dow === i ? 'selected' : ''}>${n}</option>`)}</select>
@@ -539,6 +540,8 @@ function settingsPage(ctx, { s }) {
       <div class="field"><label>السعر (ريال)</label><input class="input input-sm" name="price" inputmode="decimal" value="${s.paid_price_halalas ? sar(s.paid_price_halalas) : ''}" placeholder="مثال: 300"></div>
       <div class="field"><label>نسبة ضريبة القيمة المضافة %</label><input class="input input-sm" type="number" step="0.01" min="0" max="100" name="vat_rate" value="${s.vat_rate}"></div>
       <div class="field"><label>الرقم الضريبي <span class="opt">(اختياري)</span></label><input class="input input-sm ltr" name="vat_number" value="${s.vat_number}"></div>
+      <div class="field"><label>الدوام الرسمي — الفترة الأولى</label><span class="inline-form"><input class="input input-sm" type="time" name="oh1_start" value="${s.paid_office_hours?.[0]?.start || ''}"> إلى <input class="input input-sm" type="time" name="oh1_end" value="${s.paid_office_hours?.[0]?.end || ''}"></span></div>
+      <div class="field"><label>الدوام الرسمي — الفترة الثانية <span class="opt">(اختياري)</span></label><span class="inline-form"><input class="input input-sm" type="time" name="oh2_start" value="${s.paid_office_hours?.[1]?.start || ''}"> إلى <input class="input input-sm" type="time" name="oh2_end" value="${s.paid_office_hours?.[1]?.end || ''}"></span></div>
       <div class="field"><label>مدة الاستشارة (دقيقة)</label><input class="input input-sm" type="number" min="15" max="240" name="paid_duration_min" value="${s.paid_duration_min}"></div>
       <div class="field"><label>الفاصل بين الحجوزات (دقيقة)</label><input class="input input-sm" type="number" min="0" max="120" name="paid_buffer_min" value="${s.paid_buffer_min}"></div>
       <div class="field"><label>خطوة المواعيد (دقيقة)</label><input class="input input-sm" type="number" min="5" max="120" name="paid_slot_step_min" value="${s.paid_slot_step_min}"></div>
@@ -549,6 +552,7 @@ function settingsPage(ctx, { s }) {
       <div class="field"><label>مدة السؤال التوضيحي (ساعة)</label><input class="input input-sm" type="number" min="1" max="336" name="followup_hours" value="${s.followup_hours}"></div>
       <div class="field"><label>التذكير قبل الموعد (ساعات، مفصولة بفاصلة)</label><input class="input input-sm ltr" name="reminder_hours" value="${(s.reminder_hours || []).join(',')}"></div>
     </div>
+    <p class="muted small">مواعيد الاستشارة الموسعة تُعرض داخل الدوام الرسمي فقط وفي أيام العمل. كل مستشار متاح طوال الدوام، إلا من حُدِّد له جدول خاص في صفحة الفريق فيُطبَّق جدوله داخل الدوام.</p>
     <label class="check"><input type="checkbox" name="vat_registered" value="1" ${s.vat_registered ? 'checked' : ''}> المكتب مسجّل في ضريبة القيمة المضافة (تُعرض الضريبة قبل الدفع)</label>
     <label class="check"><input type="checkbox" name="price_includes_vat" value="1" ${s.price_includes_vat ? 'checked' : ''}> السعر المدخل شامل للضريبة</label>
     <label class="check"><input type="checkbox" name="instant_enabled" value="1" ${s.instant_enabled ? 'checked' : ''}> إتاحة «استشر الآن» عند وجود مختص متاح فعليًا</label>

@@ -716,6 +716,16 @@ router.post('/settings', adminOnly, act((req) => {
     if (v === null) throw files.userError(`حساب ${p.name} غير صحيح: اكتب اسم المستخدم (حروف وأرقام) أو رابط الحساب على ${p.hosts[0]}`);
     socialValues[p.setting] = v;
   }
+  const officeHours = [];
+  for (const k of ['oh1', 'oh2']) {
+    const st = String(b[`${k}_start`] || '');
+    const en = String(b[`${k}_end`] || '');
+    if (!st && !en) continue;
+    if (!time.isValidHM(st) || !time.isValidHM(en) || time.hmToMin(en) <= time.hmToMin(st)) throw files.userError('أوقات الدوام الرسمي غير صحيحة');
+    officeHours.push({ start: st, end: en });
+  }
+  if (b.oh1_start !== undefined && !officeHours.length) throw files.userError('حدد الدوام الرسمي (فترة واحدة على الأقل)');
+  if (officeHours.length === 2 && time.hmToMin(officeHours[1].start) < time.hmToMin(officeHours[0].end)) throw files.userError('الفترة الثانية من الدوام يجب أن تبدأ بعد انتهاء الأولى');
   const reminders = String(b.reminder_hours || '').split(',').map((x) => Number(x.trim())).filter((x) => Number.isFinite(x) && x > 0 && x <= 168);
   const texts = {};
   let textsChanged = false;
@@ -732,6 +742,7 @@ router.post('/settings', adminOnly, act((req) => {
     vat_rate: vatRate,
     price_includes_vat: bool(b.price_includes_vat),
     vat_number: String(b.vat_number || '').trim().slice(0, 30),
+    ...(officeHours.length ? { paid_office_hours: officeHours } : {}),
     paid_duration_min: int(b.paid_duration_min, 15, 240, 'المدة'),
     paid_buffer_min: int(b.paid_buffer_min, 0, 120, 'الفاصل'),
     paid_slot_step_min: int(b.paid_slot_step_min, 5, 120, 'خطوة المواعيد'),

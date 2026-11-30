@@ -1084,7 +1084,7 @@ test('الفترة المجانية تظهر للعميل «صباحًا/مسا�
     free_evening_start: S.DEFAULTS.free_evening_start, free_evening_end: S.DEFAULTS.free_evening_end,
     smtp_host: 'smtp.test', smtp_from: 'site@x.sa', office_notify_emails: 'office@x.sa',
   });
-  assert.deepEqual([S.DEFAULTS.free_morning_start, S.DEFAULTS.free_morning_end, S.DEFAULTS.free_evening_start, S.DEFAULTS.free_evening_end], ['08:00', '13:00', '16:00', '22:00']);
+  assert.deepEqual([S.DEFAULTS.free_morning_start, S.DEFAULTS.free_morning_end, S.DEFAULTS.free_evening_start, S.DEFAULTS.free_evening_end], ['08:00', '14:00', '16:00', '22:00']);
   H.addUser({ name: 'م', email: 'a@x.sa', freeMorning: 1, freeEvening: 1 });
   const timeRe = /\d{1,2}:\d{2}\s*[صم]/;
   const home = await (await fetch(`${base}/`)).text();
@@ -1103,13 +1103,13 @@ test('الفترة المجانية تظهر للعميل «صباحًا/مسا�
   await waitFor(() => notify.sentEmails.length > 0);
   assert.match(notify.sentEmails[0].body, /الموعد: .* — الفترة الصباحية\n/);
   // الحد الداخلي ما زال يغلق الحجز عند نهاية الفترة
-  time.setNowForTests(at(DAY, '12:55'));
+  time.setNowForTests(at(DAY, '13:55'));
   assert.equal(A.freePeriodStatus(DAY, 'morning').reason, 'ended');
   assert.equal(A.freePeriodStatus(DAY, 'evening').bookable, true);
 });
 
 test('الصلاحيات: التقويم للجميع دون بيانات العملاء، وإخفاء المزايا لكل عضو، ومسؤول الحجوزات تصله التنبيهات', async () => {
-  const admin = H.addUser({ name: 'المدير', email: 'admin@x.sa', role: 'admin' });
+  const admin = H.addUser({ name: 'المدير', email: 'admin@x.sa', role: 'admin', acceptsPaid: 0 });
   const lead = H.addUser({ name: 'خالد', email: 'khaled@x.sa' });
   const other = H.addUser({ name: 'سعد', email: 'saad@x.sa' });
   H.addAvailability(lead, 0, '16:00', '21:00');
@@ -1184,4 +1184,29 @@ test('الصلاحيات: التقويم للجميع دون بيانات الع
   await saveUser(other, { name: 'سعد', email: 'saad@x.sa', perms: ['calendar_all'], manager: true });
   assert.equal(db.get('SELECT COUNT(*) c FROM users WHERE is_booking_manager = 1').c, 1);
   assert.equal(perms.bookingManager().id, other);
+});
+
+test('مواعيد الموسعة داخل الدوام الرسمي فقط: 8 ص – 2 م و4 م – 10 م، والجدول الخاص يُقيَّد بالدوام', async () => {
+  assert.deepEqual(S.DEFAULTS.paid_office_hours, [{ start: '08:00', end: '14:00' }, { start: '16:00', end: '22:00' }]);
+  H.enablePaid(base, { paid_min_notice_min: 0 });
+  time.setNowForTests(at(DAY, '06:00'));
+  const a = H.addUser({ name: 'أحمد', email: 'a@x.sa' }); // بلا جدول خاص ← الدوام الرسمي كاملًا
+  let slots = A.paidSlotsForDate(DAY).map((x) => time.fmtTime(x.startMs));
+  assert.equal(slots[0], '8:00 ص');
+  assert.ok(slots.includes('1:00 م') && !slots.includes('1:30 م'), 'آخر موعد صباحي 1:00 (ينتهي 2:00)');
+  assert.ok(!slots.some((t) => ['2:00 م', '2:30 م', '3:00 م', '3:30 م'].includes(t)), 'لا مواعيد بين 2 و4');
+  assert.ok(slots.includes('4:00 م') && slots.includes('9:00 م') && !slots.includes('9:30 م'), 'آخر موعد مسائي 9:00');
+  assert.equal(slots.length, 11 + 11);
+  // جدول خاص خارج الدوام يُقيَّد به
+  H.addAvailability(a, 0, '06:00', '10:00');
+  slots = A.paidSlotsForDate(DAY).map((x) => time.fmtTime(x.startMs));
+  assert.deepEqual(slots, ['8:00 ص', '8:30 ص', '9:00 ص']);
+  // الجمعة ليست يوم عمل
+  assert.equal(A.paidSlotsForDate('2026-12-11').length, 0);
+  // تعديل الدوام من اللوحة
+  H.addUser({ name: 'المدير', email: 'admin@x.sa', role: 'admin', acceptsPaid: 0 });
+  const { cookie } = await login('admin@x.sa');
+  const page = await adminGet(cookie, '/admin/settings');
+  assert.match(page.text, /name="oh1_start" value="08:00"/);
+  assert.match(page.text, /name="oh2_end" value="22:00"/);
 });

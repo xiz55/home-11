@@ -44,7 +44,7 @@ const DEFAULTS = {
   free_buffer_min: 0,
   // حدود داخلية للفترتين (لقبول الحجز وترتيبه فقط) — لا تظهر للعميل؛ يرى «صباحًا» أو «مساءً» دون وقت محدد
   free_morning_start: '08:00',
-  free_morning_end: '13:00',
+  free_morning_end: '14:00',
   free_evening_start: '16:00',
   free_evening_end: '22:00',
   free_max_per_period: null, // حد أعلى اختياري لسعة الفترة (في الوضع المحسوب)
@@ -63,6 +63,8 @@ const DEFAULTS = {
   price_includes_vat: false,
   vat_number: '',
   paid_duration_min: 60,
+  // الدوام الرسمي للاستشارة الموسعة: كل المواعيد داخله فقط، في أيام العمل
+  paid_office_hours: [{ start: '08:00', end: '14:00' }, { start: '16:00', end: '22:00' }],
   paid_buffer_min: 15,
   paid_slot_step_min: 30,
   paid_min_notice_min: 180,
@@ -200,10 +202,10 @@ function paymentMode(s = load()) {
 }
 function readiness() {
   const s = load();
-  const consultants = get(
-    `SELECT COUNT(*) c FROM users u WHERE u.active = 1 AND u.is_consultant = 1 AND u.accepts_paid = 1
-     AND EXISTS (SELECT 1 FROM availability a WHERE a.user_id = u.id)`,
-  ).c;
+  // المستشار متاح طوال الدوام الرسمي ما لم يُحدَّد له جدول خاص
+  const consultants = (s.paid_office_hours || []).length
+    ? get('SELECT COUNT(*) c FROM users u WHERE u.active = 1 AND u.is_consultant = 1 AND u.accepts_paid = 1').c
+    : 0;
   const freeConsultants = get(
     'SELECT COUNT(*) c FROM users WHERE active = 1 AND is_consultant = 1 AND (free_morning = 1 OR free_evening = 1)',
   ).c;
@@ -213,7 +215,7 @@ function readiness() {
     { key: 'payment', label: 'مفاتيح بوابة الدفع (ميسّر)', ok: !!(s.moyasar_secret_key && s.moyasar_webhook_secret), required: true, hint: 'أدخل المفتاح السري وسرّ الإشعارات (Webhook) من لوحة ميسّر.' },
     { key: 'site_url', label: 'رابط الموقع العام (HTTPS)', ok: siteUrlOk, required: true, hint: 'مطلوب لاستقبال إشعارات الدفع وإرسال روابط الحجز.' },
     { key: 'meeting', label: 'وسيلة الاجتماعات المرئية', ok: s.meeting_provider === 'manual' || (s.meeting_provider === 'daily' && !!s.daily_api_key), required: true, hint: 'اختر Daily (روابط تلقائية خاصة) أو الإدخال اليدوي للرابط.' },
-    { key: 'consultants', label: 'مستشار واحد على الأقل بجدول توافر للمدفوعة', ok: consultants > 0, required: true, hint: 'أضف جدول التوافر من صفحة الفريق.' },
+    { key: 'consultants', label: 'مستشار يقدّم الاستشارة الموسعة، ودوام رسمي محدد', ok: consultants > 0, required: true, hint: 'فعّل «يقدّم الاستشارة الموسعة» لعضو في صفحة الفريق، وحدد الدوام الرسمي في «الأسعار والنصوص».' },
     { key: 'policies', label: 'مراجعة السياسات والنصوص واعتمادها', ok: !!s.policies_reviewed, required: true, hint: 'راجع نطاق الخدمة وسياسة الإلغاء والخصوصية والشروط ثم اعتمدها.' },
     { key: 'free_consultants', label: 'مستشار مناوب للاستشارات المجانية', ok: freeConsultants > 0, required: false, hint: 'بدونه تُعرض الفترات المجانية مغلقة.' },
     { key: 'office_alerts', label: 'تنبيه المكتب بالحجوزات الجديدة (بريد/واتساب)', ok: officeAlertsConfigured(s), required: false, hint: 'حدّد مسؤول الحجوزات من صفحة الفريق مع إعداد SMTP للبريد، أو WhatsApp Cloud API للواتساب.' },
