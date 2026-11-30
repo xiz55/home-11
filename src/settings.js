@@ -49,7 +49,7 @@ const DEFAULTS = {
   free_max_per_period: null, // حد أعلى اختياري لسعة الفترة (في الوضع المحسوب)
   free_capacity_mode: 'fixed', // fixed: عدد ثابت لكل فترة | computed: حسب المستشارين والمدة
   free_fixed_capacity: 10, // سعة كل فترة (صباحية ومسائية) في الوضع الثابت
-  free_days_ahead: 7,
+  free_days_ahead: 1, // 1 = الحجز المجاني لنفس اليوم فقط
   free_waitlist_enabled: true,
   free_max_attempts: 2,
 

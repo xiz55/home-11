@@ -229,6 +229,7 @@ p { margin: 0 0 1em; }
 .chip[aria-pressed="true"] span { color: var(--gold-200); }
 .chip:disabled { opacity: .45; cursor: not-allowed; }
 
+.same-day { background: var(--olive-50); border: 1px solid var(--olive-100); border-radius: 12px; padding: 12px 14px; margin: 0; color: var(--olive-900); }
 .period-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .period-btn {
   min-height: 96px; border: 2px solid var(--line-2); border-radius: 16px; background: var(--white); cursor: pointer; font: inherit; color: var(--ink);

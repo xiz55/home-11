@@ -201,6 +201,22 @@
       if (d.error) { fDays.textContent = d.error; return; }
       free.days = d.days;
       fDays.textContent = '';
+      var dayText = $('#f-day-text');
+      if (cfg.freeSameDay && dayText) {
+        // الحجز لنفس اليوم فقط: لا اختيار للتاريخ، فقط الفترة
+        dayText.textContent = '';
+        if (!d.days.length) {
+          dayText.appendChild(el('strong', { text: 'لا توجد فترات متاحة للحجز اليوم.' }));
+          dayText.appendChild(el('span', { text: ' انتهت فترات اليوم أو أنه ليس يوم عمل. يُفتح الحجز المجاني من جديد في يوم العمل التالي.' }));
+          $$('.period-btn', freeForm).forEach(function (b) { b.disabled = true; $('[data-note]', b).textContent = ''; });
+          fSubmit.disabled = true;
+          return;
+        }
+        dayText.appendChild(el('strong', { text: 'اليوم — ' + d.days[0].periods[0].dateLabel }));
+        free.date = null;
+        selectDay(d.days[0].date, free.period);
+        return;
+      }
       if (!d.days.length) {
         fDays.appendChild(el('p', { class: 'muted', text: 'لا توجد فترات متاحة خلال الأيام القادمة حاليًا.' }));
         return;

@@ -27,7 +27,7 @@ after(() => H.teardown());
 beforeEach(() => {
   H.resetDb();
   // الاختبارات العامة تفترض السعة المحسوبة؛ للسعة الثابتة (الافتراضية للمكتب) اختبار مستقل
-  S.setMany({ free_capacity_mode: 'computed' });
+  S.setMany({ free_capacity_mode: 'computed', free_days_ahead: 7 });
   time.setNowForTests(NOW);
 });
 
@@ -1053,4 +1053,24 @@ test('السعة الثابتة للمكتب: 10 حجوزات صباحًا و10 
   assert.equal((await bookFree({ phone: '0561000097' })).json.status, 'confirmed');
   time.setNowForTests(at(DAY, '10:51'));
   assert.equal(A.freePeriodStatus(DAY, 'morning').reason, 'ended');
+});
+
+test('الحجز المجاني لنفس اليوم فقط (الإعداد الافتراضي): لا تُعرض ولا تُقبل أيام أخرى', async () => {
+  S.setMany({ free_days_ahead: S.DEFAULTS.free_days_ahead });
+  assert.equal(S.DEFAULTS.free_days_ahead, 1);
+  H.addUser({ name: 'م', email: 'a@x.sa', freeMorning: 1, freeEvening: 1 });
+  const days = await (await fetch(`${base}/api/free/days`)).json();
+  assert.deepEqual(days.days.map((d) => d.date), [DAY]);
+  const tomorrow = await bookFree({ phone: '0563000001', date: '2026-12-07' });
+  assert.equal(tomorrow.status, 400);
+  assert.equal(tomorrow.json.code, 'period_unavailable');
+  assert.equal((await bookFree({ phone: '0563000002', period: 'evening' })).json.status, 'confirmed');
+  const home = await (await fetch(`${base}/`)).text();
+  assert.match(home, /الاستشارة المجانية تُحجز لنفس اليوم فقط/);
+  assert.match(home, /الحجز لنفس اليوم: صباحًا أو مساءً/);
+  // بعد انتهاء فترات اليوم لا يوجد ما يُحجز حتى يوم العمل التالي
+  time.setNowForTests(at(DAY, '18:55'));
+  assert.equal((await (await fetch(`${base}/api/free/days`)).json()).days.length, 0);
+  time.setNowForTests(at('2026-12-07', '08:00'));
+  assert.deepEqual((await (await fetch(`${base}/api/free/days`)).json()).days.map((d) => d.date), ['2026-12-07']);
 });

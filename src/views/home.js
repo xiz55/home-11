@@ -131,7 +131,7 @@ ${siteHeader({ cta: false })}
             <li>المدة ${ar.minutes(fd)}</li>
             <li>موضوع واحد وسؤال أساسي</li>
             <li>اطلاع أولي على المستندات بقدر وقت المكالمة</li>
-            <li>تختار الفترة: صباحًا أو مساءً</li>
+            <li>${s.free_days_ahead === 1 ? 'الحجز لنفس اليوم: صباحًا أو مساءً' : 'تختار الفترة: صباحًا أو مساءً'}</li>
             <li>نتصل بك بحسب ترتيب الحجوزات</li>
             <li class="no">لا تشمل رأيًا مكتوبًا أو صياغة مستندات</li>
           </ul>
@@ -182,8 +182,10 @@ ${siteHeader({ cta: false })}
         </div>
         ${clientFields('f', s)}
         <div class="field">
-          <span class="label" id="f-day-label">اختر اليوم</span>
-          <div class="chips" id="f-days" role="group" aria-labelledby="f-day-label"><span class="muted small"><span class="spinner"></span> جارٍ تحميل الأيام المتاحة…</span></div>
+          <span class="label" id="f-day-label">${s.free_days_ahead === 1 ? 'موعد الاستشارة' : 'اختر اليوم'}</span>
+          <div class="chips" id="f-days" role="group" aria-labelledby="f-day-label" ${s.free_days_ahead === 1 ? 'hidden' : ''}><span class="muted small"><span class="spinner"></span> جارٍ تحميل الأيام المتاحة…</span></div>
+          ${s.free_days_ahead === 1 ? html`<p class="same-day" id="f-day-text"><span class="spinner"></span> جارٍ التحقق من فترات اليوم…</p>
+          <p class="hint">الاستشارة المجانية تُحجز لنفس اليوم فقط.</p>` : ''}
         </div>
         <div class="field">
           <span class="label" id="f-period-label">اختر الفترة</span>
@@ -279,6 +281,7 @@ ${siteHeader({ cta: false })}
   </div>
 </footer>
 ${jsonScript('app-config', {
+  freeSameDay: s.free_days_ahead === 1,
   paidDurationLabel: ar.minutes(pd),
   holdLabel: ar.minutes(s.hold_minutes),
   opinionDaysLabel: ar.workDays(s.opinion_business_days),
