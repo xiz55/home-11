@@ -132,7 +132,7 @@ function messageFor(template, b, s = S.getAll()) {
     case 'free_waitlist':
       return {
         subject: `طلب انتظار ${b.ref}`,
-        body: `${sign(s)}: تم تسجيل طلبك (${b.ref}) في قائمة انتظار الفترة ${period} يوم ${time.fmtDate(b.free_date)}. الانضمام لا يعني تأكيد الاتصال، وسيظهر أي تحديث في صفحة حجزك.${linkLine}`,
+        body: `${sign(s)}: اكتملت حجوزات الفترة ${period} يوم ${time.fmtDate(b.free_date)}، وسُجّل طلبك (${b.ref}) في قائمة الانتظار. إذا لم يتم التواصل معك فنعتذر منك لكثرة حجوزات الاستشارات في هذا اليوم.${linkLine}`,
       };
     case 'free_promoted':
       return {

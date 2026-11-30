@@ -375,13 +375,20 @@ function freePage(ctx, { s, days }) {
       <div class="field"><label>نهاية الفترة المسائية</label><input class="input input-sm" type="time" name="free_evening_end" value="${s.free_evening_end}" required></div>
       <div class="field"><label>مدة الاستشارة (دقيقة)</label><input class="input input-sm" type="number" min="5" max="60" name="free_duration_min" value="${s.free_duration_min}" required></div>
       <div class="field"><label>الفاصل بين الاستشارات (دقيقة)</label><input class="input input-sm" type="number" min="0" max="30" name="free_buffer_min" value="${s.free_buffer_min}" required></div>
-      <div class="field"><label>حد أعلى لكل فترة <span class="opt">(اختياري)</span></label><input class="input input-sm" type="number" min="0" name="free_max_per_period" value="${s.free_max_per_period ?? ''}"></div>
+      <div class="field"><label>طريقة تحديد السعة</label><select class="select input-sm" name="free_capacity_mode">
+        <option value="fixed" ${s.free_capacity_mode === 'fixed' ? 'selected' : ''}>عدد ثابت لكل فترة</option>
+        <option value="computed" ${s.free_capacity_mode !== 'fixed' ? 'selected' : ''}>حسب عدد المستشارين والمدة</option></select></div>
+      <div class="field"><label>عدد الحجوزات لكل فترة <span class="opt">(في الوضع الثابت)</span></label><input class="input input-sm" type="number" min="0" max="500" name="free_fixed_capacity" value="${s.free_fixed_capacity}"></div>
+      <div class="field"><label>حد أعلى لكل فترة <span class="opt">(في الوضع المحسوب، اختياري)</span></label><input class="input input-sm" type="number" min="0" name="free_max_per_period" value="${s.free_max_per_period ?? ''}"></div>
       <div class="field"><label>عدد الأيام المتاحة للحجز مقدمًا</label><input class="input input-sm" type="number" min="1" max="30" name="free_days_ahead" value="${s.free_days_ahead}" required></div>
       <div class="field"><label>محاولات الاتصال قبل «تعذر الاتصال»</label><input class="input input-sm" type="number" min="1" max="5" name="free_max_attempts" value="${s.free_max_attempts}" required></div>
     </div>
     <label class="check"><input type="checkbox" name="free_enabled" value="1" ${s.free_enabled ? 'checked' : ''}> استقبال حجوزات الاستشارة المجانية</label>
     <label class="check"><input type="checkbox" name="free_waitlist_enabled" value="1" ${s.free_waitlist_enabled ? 'checked' : ''}> إتاحة قائمة انتظار عند امتلاء الفترة</label>
-    <div class="alert alert-info">السعة = عدد المستشارين المناوبين × عدد الاستشارات لكل مستشار. حاليًا: ${perLine} استشارة لكل مستشار في الصباحية، و${perLineE} في المسائية (مدة ${s.free_duration_min} دقيقة + فاصل ${s.free_buffer_min}). المستشارون المناوبون يُحدَّدون من صفحة «الفريق والتوافر».</div>
+    <div class="alert alert-info">${s.free_capacity_mode === 'fixed'
+      ? `السعة الحالية: ${s.free_fixed_capacity} حجوزات لكل فترة (صباحية ومسائية). بعد اكتمالها يُسجَّل العميل في قائمة الانتظار مع رسالة اعتذار.`
+      : `السعة = عدد المستشارين المناوبين × عدد الاستشارات لكل مستشار. حاليًا: ${perLine} استشارة لكل مستشار في الصباحية، و${perLineE} في المسائية (مدة ${s.free_duration_min} دقيقة + فاصل ${s.free_buffer_min}).`}
+      يلزم وجود مستشار مناوب للفترة في صفحة «الفريق والتوافر»، وإلا تظهر الفترة مغلقة.</div>
     <button class="btn btn-primary btn-sm">حفظ</button>
   </form>
   <div class="cardx"><h2>السعة الفعلية للأيام القادمة</h2>

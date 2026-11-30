@@ -26,6 +26,8 @@ before(async () => {
 after(() => H.teardown());
 beforeEach(() => {
   H.resetDb();
+  // الاختبارات العامة تفترض السعة المحسوبة؛ للسعة الثابتة (الافتراضية للمكتب) اختبار مستقل
+  S.setMany({ free_capacity_mode: 'computed' });
   time.setNowForTests(NOW);
 });
 
@@ -99,7 +101,7 @@ test('لا تُقبل حجوزات مؤكدة تتجاوز السعة، وتُع
   assert.equal(st.booked, 6);
   assert.equal(st.waitlist, 1);
   const page = await (await fetch(`${base}${wl.json.url}`)).text();
-  assert.match(page, /الانضمام إلى قائمة الانتظار لا يعني تأكيد الاتصال/);
+  assert.match(page, /إذا لم يتم التواصل معك، فنعتذر منك لكثرة حجوزات الاستشارات في هذا اليوم/);
 });
 
 test('الطلبات المتزامنة لا تتجاوز السعة', async () => {
@@ -1015,4 +1017,40 @@ test('تنبيه المكتب بالبريد والواتساب عند كل حج
   assert.equal(fl.type, 'success', fl.msg);
   assert.match(fl.msg, /office@x\.sa/);
   assert.match(fl.msg, /966551112222/);
+});
+
+test('السعة الثابتة للمكتب: 10 حجوزات صباحًا و10 مساءً، ثم قائمة الانتظار مع رسالة الاعتذار', async () => {
+  S.setMany({ free_capacity_mode: 'fixed', free_fixed_capacity: 10 });
+  assert.equal(S.DEFAULTS.free_capacity_mode, 'fixed');
+  assert.equal(S.DEFAULTS.free_fixed_capacity, 10);
+  H.addUser({ name: 'م', email: 'a@x.sa', freeMorning: 1, freeEvening: 1 });
+  assert.equal(A.freePeriodStatus(DAY, 'morning').capacity, 10);
+  assert.equal(A.freePeriodStatus(DAY, 'evening').capacity, 10);
+  for (let i = 0; i < 10; i++) {
+    const r = await bookFree({ phone: `05610000${String(i).padStart(2, '0')}` });
+    assert.equal(r.json.status, 'confirmed', r.text);
+  }
+  const full = await bookFree({ phone: '0561000099' });
+  assert.equal(full.json.code, 'period_unavailable');
+  assert.equal(full.json.waitlistAllowed, true);
+  const days = await (await fetch(`${base}/api/free/days`)).json();
+  const m = days.days.find((d) => d.date === DAY).periods.find((p) => p.period === 'morning');
+  assert.equal(m.reason, 'full');
+  assert.equal(m.waitlistAllowed, true);
+  // المسائية مستقلة: 10 أخرى
+  assert.equal(A.freePeriodStatus(DAY, 'evening').remaining, 10);
+  // الحادي عشر يُسجَّل في قائمة الانتظار ويرى رسالة الاعتذار
+  const wl = await bookFree({ phone: '0561000099', waitlist: '1' });
+  assert.equal(wl.json.status, 'waitlist');
+  const page = await (await fetch(`${base}${wl.json.url}`)).text();
+  assert.match(page, /أنت في قائمة الانتظار/);
+  assert.match(page, /إذا لم يتم التواصل معك، فنعتذر منك لكثرة حجوزات الاستشارات في هذا اليوم/);
+  assert.equal(A.freePeriodStatus(DAY, 'morning').booked, 10);
+  // في الوضع الثابت تبقى الفترة مفتوحة حتى آخر موعد ممكن فيها
+  S.setMany({ free_fixed_capacity: 12 });
+  time.setNowForTests(at(DAY, '10:45'));
+  assert.equal((await bookFree({ phone: '0561000098' })).json.status, 'confirmed');
+  assert.equal((await bookFree({ phone: '0561000097' })).json.status, 'confirmed');
+  time.setNowForTests(at(DAY, '10:51'));
+  assert.equal(A.freePeriodStatus(DAY, 'morning').reason, 'ended');
 });

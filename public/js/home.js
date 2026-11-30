@@ -264,11 +264,14 @@
       show(fSummary, true);
       return;
     }
-    // الفترة ممتلئة: أقرب فترة متاحة + قائمة انتظار اختيارية
+    // الفترة ممتلئة: التسجيل في قائمة الانتظار مباشرة، مع اقتراح أقرب فترة متاحة
     var box = el('div', { class: 'alert alert-warn' });
-    box.appendChild(el('p', { text: 'الفترة ' + p.periodName + ' يوم ' + p.dateLabel + ' مكتملة، ولا نقبل حجوزات مؤكدة تتجاوز قدرة المكتب.' }));
+    box.appendChild(el('p', {}, [el('strong', { text: 'اكتملت حجوزات الفترة ' + p.periodName + ' يوم ' + p.dateLabel + '.' })]));
+    if (p.waitlistAllowed) {
+      box.appendChild(el('p', { text: 'يمكنك التسجيل في قائمة الانتظار لهذه الفترة. إذا لم يتم التواصل معك، فنعتذر منك لكثرة حجوزات الاستشارات في هذا اليوم.' }));
+    }
     if (p.nearest) {
-      var nb = el('button', { type: 'button', class: 'btn btn-primary btn-sm' }, ['احجز أقرب فترة متاحة: ' + p.nearest.dayLabel + ' ' + p.nearest.periodLabel + ' (' + p.nearest.window + ')']);
+      var nb = el('button', { type: 'button', class: 'btn btn-quiet btn-sm' }, ['أو احجز أقرب فترة متاحة: ' + p.nearest.dayLabel + ' ' + p.nearest.periodLabel + ' (' + p.nearest.window + ')']);
       nb.addEventListener('click', function () {
         selectDay(p.nearest.date, p.nearest.period);
         fSummary.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -277,21 +280,11 @@
     } else {
       box.appendChild(el('p', { text: 'لا توجد فترة أخرى متاحة خلال الأيام القادمة حاليًا.' }));
     }
-    if (p.waitlistAllowed) {
-      var lbl = el('label', { class: 'consent' });
-      var cb = el('input', { type: 'checkbox' });
-      cb.addEventListener('change', function () {
-        free.waitlist = cb.checked;
-        fSubmit.disabled = !cb.checked;
-        fSubmit.textContent = cb.checked ? 'الانضمام لقائمة الانتظار' : 'تأكيد الحجز المجاني';
-      });
-      lbl.appendChild(cb);
-      lbl.appendChild(el('span', { text: 'أرغب في الانضمام إلى قائمة انتظار هذه الفترة. أعلم أن الانضمام لا يعني تأكيد الاتصال في الفترة الممتلئة، وأنه يُنقل إلى الحجوزات المؤكدة تلقائيًا فقط إذا توفّر مقعد فعلي.' }));
-      box.appendChild(lbl);
-    }
     fFull.appendChild(box);
     show(fFull, true);
-    fSubmit.disabled = true;
+    free.waitlist = !!p.waitlistAllowed;
+    fSubmit.disabled = !p.waitlistAllowed;
+    fSubmit.textContent = p.waitlistAllowed ? 'التسجيل في قائمة الانتظار' : 'الفترة مكتملة';
   }
 
   if (freeForm) freeForm.addEventListener('submit', function (e) {

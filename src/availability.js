@@ -89,9 +89,11 @@ function freePeriodStatus(date, period, s = S.getAll(), nowMs = time.now()) {
   if (lines === 0) return { ...res, reason: 'no_consultant' };
 
   res.perLine = perLineSlots(w.endMin - w.startMin, s);
+  const fixed = s.free_capacity_mode === 'fixed';
   let cap = lines * res.perLine;
   res.computedCapacity = cap;
-  if (Number.isInteger(s.free_max_per_period) && s.free_max_per_period >= 0) cap = Math.min(cap, s.free_max_per_period);
+  if (fixed) cap = Math.max(0, Number(s.free_fixed_capacity) || 0); // العدد الذي يحدده المكتب لكل فترة
+  else if (Number.isInteger(s.free_max_per_period) && s.free_max_per_period >= 0) cap = Math.min(cap, s.free_max_per_period);
   if (ov && Number.isInteger(ov.capacity)) cap = ov.capacity;
   res.capacity = cap;
   res.open = true;
@@ -101,7 +103,7 @@ function freePeriodStatus(date, period, s = S.getAll(), nowMs = time.now()) {
   if (date > time.addDays(today, s.free_days_ahead - 1)) return { ...res, reason: 'too_far' };
 
   let remaining = cap - res.booked;
-  if (nowMs > w.startMs) {
+  if (nowMs > w.startMs && !fixed) {
     // الفترة بدأت: لا نقبل أكثر مما يمكن الاتصال به في الوقت المتبقي فعليًا
     const slotMs = (s.free_duration_min + s.free_buffer_min) * 60000;
     const left = lines * Math.max(0, Math.floor((w.endMs - nowMs + s.free_buffer_min * 60000) / slotMs));

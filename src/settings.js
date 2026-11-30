@@ -46,7 +46,9 @@ const DEFAULTS = {
   free_morning_end: '11:00',
   free_evening_start: '18:00',
   free_evening_end: '19:00',
-  free_max_per_period: null, // حد أعلى اختياري لسعة الفترة
+  free_max_per_period: null, // حد أعلى اختياري لسعة الفترة (في الوضع المحسوب)
+  free_capacity_mode: 'fixed', // fixed: عدد ثابت لكل فترة | computed: حسب المستشارين والمدة
+  free_fixed_capacity: 10, // سعة كل فترة (صباحية ومسائية) في الوضع الثابت
   free_days_ahead: 7,
   free_waitlist_enabled: true,
   free_max_attempts: 2,

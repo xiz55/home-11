@@ -74,8 +74,9 @@ function freeView(b, ctx) {
       <p class="confirm-msg">تم تأكيد حجزك في الفترة ${periodName} يوم ${time.fmtDate(b.free_date)}. سنتصل بك على الرقم المسجل خلال الفترة الموضحة.</p>`;
   } else if (b.status === 'waitlist') {
     hero = html`<div class="status-hero"><div class="icon wait">…</div><h1>أنت في قائمة الانتظار</h1></div>
-      <div class="alert alert-warn"><p>سُجّل طلبك في قائمة انتظار الفترة ${periodName} يوم ${time.fmtDate(b.free_date)}. <strong>الانضمام إلى قائمة الانتظار لا يعني تأكيد الاتصال في هذه الفترة.</strong></p>
-      <p>إذا توفّر مقعد فعلي نتيجة إلغاء، يُنقل طلبك تلقائيًا إلى الحجوزات المؤكدة ويظهر ذلك هنا.</p></div>`;
+      <div class="alert alert-warn"><p>اكتملت حجوزات الفترة ${periodName} يوم ${time.fmtDate(b.free_date)}، وسُجّل طلبك في قائمة الانتظار.</p>
+      <p><strong>إذا لم يتم التواصل معك، فنعتذر منك لكثرة حجوزات الاستشارات في هذا اليوم.</strong></p>
+      <p>وإذا توفّر مقعد نتيجة إلغاء، يُنقل طلبك تلقائيًا إلى الحجوزات المؤكدة ويظهر ذلك هنا.</p></div>`;
   } else if (b.status === 'completed') {
     hero = html`<div class="status-hero"><div class="icon ok">✓</div><h1>تمت الاستشارة</h1><p class="muted">شكرًا لتواصلك مع المكتب.</p></div>`;
   } else if (b.status === 'unreachable') {
