@@ -51,7 +51,7 @@ describe('البريد الداخلي', () => {
     const m = modal(win);
     await m.getByRole('button', { name: STAFF.name }).click();
     await m.getByLabel('الموضوع').fill('تجهيز ملف الجلسة');
-    await m.getByLabel('الرسالة').fill('أرجو تجهيز ملف جلسة الأحد ورفع المذكرة.');
+    await m.getByRole('textbox', { name: /^الرسالة/ }).fill('أرجو تجهيز ملف جلسة الأحد ورفع المذكرة.');
     await shot(win, 'messages-compose');
     await m.getByRole('button', { name: 'إرسال' }).click();
     await win.getByText('أُرسلت الرسالة').last().waitFor();
@@ -80,7 +80,7 @@ describe('البريد الداخلي', () => {
     const { win } = A;
     await win.getByRole('button', { name: 'رد', exact: true }).click();
     const m = modal(win);
-    await m.getByLabel('الرسالة').fill('تم، الملف جاهز.');
+    await m.getByRole('textbox', { name: /^الرسالة/ }).fill('تم، الملف جاهز.');
     await m.getByRole('button', { name: 'إرسال' }).click();
     await win.getByText('أُرسلت الرسالة').last().waitFor();
     await logout(win);
@@ -102,12 +102,12 @@ describe('البريد الداخلي', () => {
     await m.getByRole('button', { name: STAFF.name }).click();
     await m.getByRole('radio', { name: 'مهمة' }).click();
     await m.getByLabel('الموضوع').fill('إعداد مذكرة الاعتراض');
-    await m.getByLabel('الرسالة').fill('أعد مذكرة الاعتراض على الحكم قبل نهاية الأسبوع.');
+    await m.getByRole('textbox', { name: /^الرسالة/ }).fill('أعد مذكرة الاعتراض على الحكم قبل نهاية الأسبوع.');
     // دون آخر مهلة لا تُرسل
     await m.getByRole('button', { name: 'إرسال المهمة' }).click();
     await m.getByText('حدد تاريخ آخر مهلة').waitFor();
-    await m.getByLabel('آخر مهلة — التاريخ').fill(riyadhDate(3));
-    await m.getByLabel('آخر مهلة — الوقت').fill('14:00');
+    await m.getByLabel('آخر مهلة — التاريخ').fill(riyadhDate(0));
+    await m.getByLabel('آخر مهلة — الوقت').fill('23:59');
     await shot(win, 'task-compose');
     await m.getByRole('button', { name: 'إرسال المهمة' }).click();
     await win.getByText('أُرسلت المهمة').last().waitFor();
@@ -118,7 +118,7 @@ describe('البريد الداخلي', () => {
     await win.getByText('إعداد مذكرة الاعتراض').first().click();
     const card = win.getByTestId('my-task');
     await card.getByText('آخر مهلة:').waitFor();
-    await card.getByText(/متبقٍ \d+ (يوم|ساعة)/).waitFor();
+    await card.getByText(/متبقٍ \d+ (يوم|ساعة|دقيقة)/).waitFor();
     await card.getByRole('radio', { name: 'تحت الإجراء' }).click();
     await card.getByRole('radio', { name: 'تحت الإجراء', checked: true }).waitFor();
     await card.getByRole('radio', { name: 'تم الانتهاء' }).click();
@@ -150,7 +150,7 @@ describe('البريد الداخلي', () => {
     await m.getByRole('radio', { name: 'تنبيه' }).click();
     await m.getByRole('button', { name: 'الجميع' }).click();
     await m.getByLabel('الموضوع').fill('لا يوجد دوام غدًا');
-    await m.getByLabel('الرسالة').fill('نظرًا للإجازة الرسمية لا يوجد دوام غدًا.');
+    await m.getByRole('textbox', { name: /^الرسالة/ }).fill('نظرًا للإجازة الرسمية لا يوجد دوام غدًا.');
     await m.getByRole('button', { name: 'إرسال تنبيه' }).click();
     await win.getByText('أُرسل تنبيه').last().waitFor();
     await logout(win);

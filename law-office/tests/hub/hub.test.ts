@@ -191,7 +191,8 @@ describe('خادم المكتب المحلي: الماك يتزامن مع جه�
     const tok = secrets.m.get('hub.token')!;
     const r = await (await fetch(`${base}/api/blobs`, { method: 'POST', headers: { authorization: `Bearer ${tok}`, 'content-type': 'application/json' }, body: JSON.stringify({ action: 'download-url', version_id: vid }) })).json();
     expect((await fetch(base + r.url)).status).toBe(200);
-    expect((await fetch(base + r.url.replace(/sig=./, 'sig=x'))).status).toBe(403);
+    // تعديل أول حرف من التوقيع إلى حرف مختلف عنه دائمًا
+    expect((await fetch(base + r.url.replace(/sig=(.)/, (_m: string, c: string) => `sig=${c === 'x' ? 'y' : 'x'}`))).status).toBe(403);
     clock.advance(10 * 60_000);
     expect((await fetch(base + r.url)).status).toBe(403);
     expect((await fetch(`${base}/api/blobs`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status).toBe(401);

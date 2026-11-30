@@ -126,7 +126,7 @@ function MonthlyColumns({ trend, current, onPick }: { trend: { month: string; to
               <span className="col-stack" style={{ height: (m.total / max) * H }}>
                 {[...SEGS].reverse().map((s) => (m[s.key] ? <span key={s.key} style={{ flexGrow: m[s.key], background: s.color }} /> : null))}
               </span>
-              <span className="col-x">{monthName(Number(m.month.slice(5, 7))).slice(0, 5)}</span>
+              <span className="col-x"><Ltr>{`${Number(m.month.slice(5, 7))}/${m.month.slice(2, 4)}`}</Ltr></span>
             </button>
           ))}
         </div>
