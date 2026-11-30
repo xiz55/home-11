@@ -1218,6 +1218,8 @@ test('رقم الترخيص وموقع المكتب على الخريطة في �
   assert.match(home, /موقع مكتبنا على الخريطة/);
   assert.equal(S.DEFAULTS.office_license, '481664');
   assert.match(home, /ترخيص المحاماة رقم: <span class="ltr">481664<\/span>/);
+  const header = home.slice(home.indexOf('<header'), home.indexOf('</header>'));
+  assert.match(header, /brand-license">ترخيص المحاماة رقم: <span class="ltr">481664/, 'الترخيص في الترويسة تحت الاسم');
   // الحفظ من لوحة الإدارة
   H.addUser({ name: 'المدير', email: 'admin@x.sa', role: 'admin' });
   const { cookie } = await login('admin@x.sa');

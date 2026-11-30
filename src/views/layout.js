@@ -28,11 +28,12 @@ ${scripts.map((src) => html`<script src="${src}" defer></script>`)}
 }
 
 function siteHeader({ cta = true } = {}) {
+  const license = S.getSetting('office_license');
   return html`<header class="site-header">
   <div class="wrap header-inner">
     <a class="brand" href="/" aria-label="الصفحة الرئيسية">
       <img src="/img/emblem.png" alt="" width="58" height="50">
-      <span class="brand-text"><strong>مكتب المحامي محمد إبراهيم الشهراني</strong><small>للمحاماة والتوثيق والاستشارات القانونية</small></span>
+      <span class="brand-text"><strong>مكتب المحامي محمد إبراهيم الشهراني</strong><small>للمحاماة والتوثيق والاستشارات القانونية</small>${license ? html`<small class="brand-license">ترخيص المحاماة رقم: <span class="ltr">${license}</span></small>` : ''}</span>
     </a>
     ${cta ? html`<a class="btn btn-primary btn-sm header-cta" href="/#choose">احجز استشارة</a>` : ''}
   </div>

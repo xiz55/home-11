@@ -70,6 +70,7 @@ p { margin: 0 0 1em; }
 .brand-text { display: flex; flex-direction: column; line-height: 1.4; min-width: 0; }
 .brand-text strong { font-size: 16.5px; font-weight: 700; }
 .brand-text small { font-size: 13px; color: var(--gold-600); font-weight: 500; }
+.brand-text small.brand-license { color: var(--muted); font-size: 12px; font-weight: 500; }
 .header-cta { flex: none; }
 
 /* ---------- الأزرار ---------- */
