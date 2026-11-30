@@ -253,8 +253,50 @@ ensureColumns('bookings', {
   client_id_enc: 'TEXT', // رقم الهوية مشفّرًا
   client_id_hash: 'TEXT', // بصمة للبحث ومراجعة التعارض دون كشف الرقم
   client_id_last4: 'TEXT',
+  sync_seq: 'INTEGER', // تسلسل التغييرات لبرنامج إدارة المكتب
 });
 db.exec('CREATE INDEX IF NOT EXISTS idx_bookings_idhash ON bookings (client_id_hash)');
+
+// ---------- تسلسل التغييرات (لربط برنامج إدارة المكتب) ----------
+// كل تعديل على الحجز أو مستنداته أو دفعه أو رأيه المكتوب يرفع رقم تسلسل الحجز، فيسحب البرنامج ما تغيّر فقط.
+db.exec(`
+CREATE TABLE IF NOT EXISTS sync_counter (id INTEGER PRIMARY KEY CHECK (id = 1), seq INTEGER NOT NULL);
+INSERT OR IGNORE INTO sync_counter (id, seq) VALUES (1, 0);
+CREATE INDEX IF NOT EXISTS idx_bookings_syncseq ON bookings (sync_seq);
+
+CREATE TABLE IF NOT EXISTS integration_tokens (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  token_hash TEXT NOT NULL UNIQUE,
+  hint TEXT NOT NULL,
+  created_by INTEGER REFERENCES users(id),
+  created_at INTEGER NOT NULL,
+  last_used_at INTEGER,
+  last_ip TEXT,
+  revoked_at INTEGER
+);
+`);
+const BUMP = (expr) => `UPDATE sync_counter SET seq = seq + 1 WHERE id = 1;
+  UPDATE bookings SET sync_seq = (SELECT seq FROM sync_counter WHERE id = 1) WHERE id = ${expr};`;
+const TRIGGERS = {
+  trg_sync_bk_ins: `AFTER INSERT ON bookings BEGIN ${BUMP('NEW.id')} END`,
+  trg_sync_bk_upd: `AFTER UPDATE ON bookings WHEN NEW.sync_seq IS OLD.sync_seq BEGIN ${BUMP('NEW.id')} END`,
+  trg_sync_doc_ins: `AFTER INSERT ON documents BEGIN ${BUMP('NEW.booking_id')} END`,
+  trg_sync_pay_ins: `AFTER INSERT ON payments BEGIN ${BUMP('NEW.booking_id')} END`,
+  trg_sync_pay_upd: `AFTER UPDATE ON payments BEGIN ${BUMP('NEW.booking_id')} END`,
+  trg_sync_op_ins: `AFTER INSERT ON opinions BEGIN ${BUMP('NEW.booking_id')} END`,
+  trg_sync_op_upd: `AFTER UPDATE ON opinions BEGIN ${BUMP('NEW.booking_id')} END`,
+  trg_sync_fu_ins: `AFTER INSERT ON followups BEGIN ${BUMP('NEW.booking_id')} END`,
+  trg_sync_fu_upd: `AFTER UPDATE ON followups BEGIN ${BUMP('NEW.booking_id')} END`,
+  trg_sync_mem_ins: `AFTER INSERT ON booking_members BEGIN ${BUMP('NEW.booking_id')} END`,
+  trg_sync_mem_del: `AFTER DELETE ON booking_members BEGIN ${BUMP('OLD.booking_id')} END`,
+};
+for (const [name, body] of Object.entries(TRIGGERS)) db.exec(`CREATE TRIGGER IF NOT EXISTS ${name} ${body};`);
+// حجوزات قائمة قبل إضافة التسلسل
+if (db.prepare('SELECT 1 FROM bookings WHERE sync_seq IS NULL LIMIT 1').get()) {
+  db.exec(`UPDATE bookings SET sync_seq = id + (SELECT seq FROM sync_counter WHERE id = 1) WHERE sync_seq IS NULL;
+    UPDATE sync_counter SET seq = (SELECT COALESCE(MAX(sync_seq), 0) FROM bookings) WHERE id = 1;`);
+}
 
 let depth = 0;
 /** تنفيذ دالة داخل معاملة كتابة حصرية (BEGIN IMMEDIATE) لمنع السباق على المواعيد والسعة */

@@ -560,7 +560,7 @@ function settingsPage(ctx, { s }) {
   </form>`);
 }
 
-function integrationsPage(ctx, { s, rd, base }) {
+function integrationsPage(ctx, { s, rd, base, tokens = [], newToken = null }) {
   const secret = (name, label) => html`<div class="field"><label>${label}</label>
     <input class="input input-sm ltr" name="${name}" type="password" autocomplete="off" placeholder="${s[name] ? `محفوظ: ${S.mask(s[name])} — اتركه فارغًا للإبقاء` : 'غير مُعدّ'}">
     ${s[name] ? html`<label class="check small"><input type="checkbox" name="clear_${name}" value="1"> حذف القيمة المحفوظة</label>` : ''}</div>`;
@@ -615,7 +615,23 @@ function integrationsPage(ctx, { s, rd, base }) {
       <button class="btn btn-quiet btn-sm" name="kind" value="sms">رسالة SMS تجريبية</button>
       <button class="btn btn-quiet btn-sm" name="kind" value="email">بريد تجريبي</button>
       <button class="btn btn-quiet btn-sm" name="kind" value="daily" formnovalidate>اختبار مفتاح Daily</button>
-    </form></div>`);
+    </form></div>
+  <div class="cardx" id="office-app"><h2>ربط برنامج إدارة المكتب</h2>
+    <p>يسحب برنامج إدارة المكتب الحجوزات من الموقع تلقائيًا: كل حجز يُضاف إلى «الاستشارات»، وتُضاف بيانات العميل إلى «العملاء» (أو تُحدَّث إن كان موجودًا)، مع مستنداته. الربط للقراءة فقط ولا يغيّر شيئًا في الموقع.</p>
+    ${newToken ? html`<div class="alert alert-success"><p><strong>مفتاح الربط الجديد — انسخه الآن، فلن يظهر مرة أخرى:</strong></p>
+      <p><code class="url" id="new-token">${newToken}</code></p>
+      <p class="small">في البرنامج: الإعدادات ← «حجوزات الموقع» ← الصق رابط الموقع <code class="url">${base}</code> وهذا المفتاح.</p></div>` : ''}
+    <form method="post" action="/admin/integrations/tokens" class="inline-form">${csrf(ctx)}
+      <input class="input input-sm" name="name" placeholder="اسم الجهاز (مثلًا: جهاز المكتب)" maxlength="80">
+      <button class="btn btn-primary btn-sm">إنشاء مفتاح ربط</button></form>
+    ${tokens.length ? html`<div class="table-wrap"><table class="t"><tr><th>الاسم</th><th>المفتاح</th><th>أُنشئ</th><th>آخر استخدام</th><th>الحالة</th><th></th></tr>
+      ${tokens.map((t) => html`<tr><td>${t.name}</td><td class="ltr small">${t.hint}</td><td class="nowrap">${time.fmtDateTime(t.created_at)}</td>
+        <td class="nowrap">${t.last_used_at ? time.fmtDateTime(t.last_used_at) : 'لم يُستخدم بعد'}</td>
+        <td>${t.revoked_at ? html`<span class="tag s-cancelled">ملغى</span>` : html`<span class="tag s-completed">فعّال</span>`}</td>
+        <td>${t.revoked_at ? '' : html`<form method="post" action="/admin/integrations/tokens/${t.id}/revoke" class="inline-form">${csrf(ctx)}<label class="check small"><input type="checkbox" required> تأكيد</label><button class="btn btn-danger btn-sm">إلغاء المفتاح</button></form>`}</td></tr>`)}
+    </table></div>` : html`<p class="muted small">لا توجد مفاتيح بعد.</p>`}
+    <p class="muted small">يتضمن الربط بيانات العميل كاملة (ومنها رقم الهوية) والمستندات، عبر اتصال مشفّر. أنشئ مفتاحًا مستقلًا لكل جهاز، وألغِ أي مفتاح لم يعد مستخدمًا.</p>
+  </div>`);
 }
 
 function accountPage(ctx) {

@@ -5,6 +5,7 @@ const config = require('./src/config');
 const sec = require('./src/security');
 const publicRoutes = require('./src/routes/public');
 const adminRoutes = require('./src/routes/admin');
+const integrationRoutes = require('./src/routes/integration');
 const jobs = require('./src/jobs');
 const { renderMessage } = require('./src/views/booking');
 
@@ -43,6 +44,7 @@ app.use(
 );
 
 app.get('/healthz', (_req, res) => res.json({ ok: true }));
+app.use('/api/integration/v1', integrationRoutes);
 app.use('/admin', adminRoutes);
 app.use('/', publicRoutes);
 

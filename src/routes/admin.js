@@ -16,6 +16,7 @@ const daily = require('../meetings/daily');
 const views = require('../views/admin');
 const sec = require('../security');
 const social = require('../views/social');
+const integration = require('../integration');
 
 const router = express.Router();
 const form = express.urlencoded({ extended: false, limit: '300kb' });
@@ -729,8 +730,19 @@ router.post('/settings', adminOnly, act((req) => {
 }, '/admin/settings'));
 
 router.get('/integrations', adminOnly, (req, res) => {
-  send(res, views.integrationsPage(ctxOf(req, res), { s: S.getAll(), rd: S.readiness(), base: S.siteUrl(req) }));
+  send(res, views.integrationsPage(ctxOf(req, res), { s: S.getAll(), rd: S.readiness(), base: S.siteUrl(req), tokens: integration.listTokens() }));
 });
+// مفاتيح ربط برنامج إدارة المكتب: المفتاح يُعرض في الصفحة نفسها مرة واحدة ولا يُخزَّن إلا مجزّأً
+router.post('/integrations/tokens', adminOnly, (req, res) => {
+  const t = integration.createToken(req.body.name, req.user.id);
+  send(res, views.integrationsPage(ctxOf(req, res), {
+    s: S.getAll(), rd: S.readiness(), base: S.siteUrl(req), tokens: integration.listTokens(), newToken: t.token,
+  }));
+});
+router.post('/integrations/tokens/:id/revoke', adminOnly, act((req) => {
+  integration.revokeToken(Number(req.params.id), req.user.id);
+  return 'تم إلغاء مفتاح الربط، ولن يستطيع أي جهاز استخدامه بعد الآن';
+}, '/admin/integrations#office-app'));
 router.post('/integrations', adminOnly, act((req) => {
   const b = req.body;
   const out = {};

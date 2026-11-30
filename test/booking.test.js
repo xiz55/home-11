@@ -848,3 +848,89 @@ test('الملفات والمدينة والهوية إلزامية لإكمال
   const d2 = await adminGet(cookie, `/admin/bookings/${B.byToken(tokenOf(again.json.url)).id}`);
   assert.match(d2.text, new RegExp(`حجوزات أخرى بالاسم أو رقم الهوية نفسه[\\s\\S]*${b.ref}`));
 });
+
+test('ربط برنامج المكتب: مفتاح يُنشأ من اللوحة، وتغذية الحجوزات وبيانات العملاء والمستندات (قراءة فقط)', async () => {
+  const u = H.addUser({ name: 'المدير', email: 'admin@x.sa', role: 'admin', freeMorning: 1 });
+  H.addAvailability(u, 0, '16:00', '21:00');
+  H.enablePaid(base, { paid_price_halalas: 30000, vat_registered: false });
+  const api = (path, token) => fetch(`${base}/api/integration/v1${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+
+  assert.equal((await api('/ping')).status, 401);
+  assert.equal((await api('/ping', 'lo_wrong')).status, 401);
+
+  // إنشاء المفتاح من لوحة الإدارة: يظهر مرة واحدة ويُخزَّن مجزّأً
+  const { cookie } = await login('admin@x.sa');
+  const csrf = csrfOf((await adminGet(cookie, '/admin/integrations')).text);
+  const created = await fetch(`${base}/admin/integrations/tokens`, {
+    method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ _csrf: csrf, name: 'جهاز المكتب' }),
+  });
+  const token = (await created.text()).match(/id="new-token">(lo_[A-Za-z0-9_-]+)</)[1];
+  assert.ok(!db.get('SELECT token_hash FROM integration_tokens').token_hash.includes(token));
+  assert.ok(!(await adminGet(cookie, '/admin/integrations')).text.includes(token), 'لا يظهر المفتاح مرة أخرى');
+  const ping = await (await api('/ping', token)).json();
+  assert.equal(ping.ok, true);
+  assert.equal(ping.apiVersion, 1);
+
+  // حجز مجاني مؤكد + حجز مدفوع لم يكتمل دفعه
+  const fr = await bookFree({ phone: '0551231234', name: 'سالم العتيبي', city: 'أبها', id_type: 'national', id_number: '1000000008', other_party: 'شركة س' });
+  await bookPaid({ start: at(DAY, '16:00'), phone: '0559876543', name: 'نورة القحطاني', id_type: 'iqama', id_number: '2000000006' });
+  let feed = await (await api('/changes?since=0', token)).json();
+  assert.equal(feed.bookings.length, 1, 'الحجز المؤقت غير المدفوع لا يظهر');
+  const f = feed.bookings[0];
+  assert.equal(f.kind, 'free');
+  assert.equal(f.method, 'phone');
+  assert.equal(f.appStatus, 'confirmed');
+  assert.deepEqual(
+    { name: f.client.name, phone: f.client.phone, local: f.client.phoneLocal, city: f.client.city, idType: f.client.idType, idNumber: f.client.idNumber },
+    { name: 'سالم العتيبي', phone: '+966551231234', local: '0551231234', city: 'أبها', idType: 'national', idNumber: '1000000008' },
+  );
+  assert.equal(f.otherParty, 'شركة س');
+  assert.deepEqual({ date: f.schedule.date, time: f.schedule.time, dur: f.schedule.durationMin, period: f.schedule.period }, { date: DAY, time: '10:00', dur: 60, period: 'morning' });
+  assert.equal(f.fee.mode, 'free');
+  assert.equal(f.documents.length, 1);
+  assert.match(f.adminUrl, /\/admin\/bookings\/\d+$/);
+
+  // تحميل المستند بالمفتاح فقط
+  const docRes = await api(f.documents[0].url.replace(`${base}/api/integration/v1`, ''), token);
+  assert.equal(docRes.status, 200);
+  assert.equal(docRes.headers.get('x-content-sha256'), f.documents[0].sha256);
+  assert.equal((await api(`/documents/${f.documents[0].id}`)).status, 401);
+  const pendingDoc = db.get("SELECT d.id FROM documents d JOIN bookings b ON b.id = d.booking_id WHERE b.kind = 'paid'").id;
+  assert.equal((await api(`/documents/${pendingDoc}`, token)).status, 404, 'مستندات الحجز غير المؤكد لا تُتاح');
+
+  // لا جديد بعد آخر رقم
+  const cursor = feed.cursor;
+  feed = await (await api(`/changes?since=${cursor}`, token)).json();
+  assert.equal(feed.bookings.length, 0);
+
+  // اكتمال الدفع → يظهر الحجز المدفوع بعد آخر رقم
+  const p = db.get('SELECT * FROM payments');
+  await webhook(paidEvent('evt_int', H.simulatePay(p.provider_invoice_id, { method: 'mada' })));
+  feed = await (await api(`/changes?since=${cursor}`, token)).json();
+  assert.equal(feed.bookings.length, 1);
+  const pb = feed.bookings[0];
+  assert.equal(pb.kind, 'paid');
+  assert.equal(pb.method, 'video');
+  assert.equal(pb.appStatus, 'confirmed');
+  assert.deepEqual({ amt: pb.fee.amountHalalas, paid: pb.fee.paid, method: pb.fee.method }, { amt: 30000, paid: true, method: 'مدى' });
+  assert.equal(pb.client.idTypeLabel, 'إقامة');
+  assert.equal(pb.client.idNumber, '2000000006');
+  assert.deepEqual({ time: pb.schedule.time, dur: pb.schedule.durationMin }, { time: '16:00', dur: 60 });
+  assert.equal(pb.team.length, 1);
+
+  // إلغاء الحجز المجاني يظهر كتحديث بحالة «ملغى»
+  B.cancelByClient(B.byToken(tokenOf(fr.json.url)));
+  feed = await (await api(`/changes?since=${feed.cursor}`, token)).json();
+  assert.equal(feed.bookings.length, 1);
+  assert.equal(feed.bookings[0].ref, f.ref);
+  assert.equal(feed.bookings[0].appStatus, 'cancelled');
+
+  // إلغاء المفتاح يوقف الوصول فورًا
+  const tid = db.get('SELECT id FROM integration_tokens').id;
+  await fetch(`${base}/admin/integrations/tokens/${tid}/revoke`, {
+    method: 'POST', redirect: 'manual', headers: { Cookie: cookie, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ _csrf: csrf }),
+  });
+  assert.equal((await api('/ping', token)).status, 401);
+});
