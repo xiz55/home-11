@@ -295,10 +295,18 @@ function officeMessage(event, b, s = S.getAll()) {
   };
 }
 
+/** مستلمو التنبيه: مسؤول الحجوزات (بريده وجواله) + العناوين الإضافية، دون تكرار */
+function officeEmails(s) {
+  const mgr = require('./perms').bookingManager();
+  const list = [...(mgr?.email ? [mgr.email] : []), ...S.listOf(s.office_notify_emails)];
+  return [...new Set(list.map((e) => e.toLowerCase()))];
+}
 function officeWhatsappNumbers(s) {
-  return S.listOf(s.office_notify_whatsapp)
+  const mgr = require('./perms').bookingManager();
+  const list = [...(mgr?.phone ? [mgr.phone] : []), ...S.listOf(s.office_notify_whatsapp)]
     .map((n) => V.normalizeSaudiMobile(n) || V.toLatinDigits(n).replace(/\D/g, ''))
     .filter((n) => /^\d{8,15}$/.test(n));
+  return [...new Set(list)];
 }
 
 /** يرسل تنبيه المكتب على البريد و/أو واتساب (مرة واحدة لكل حدث) */
@@ -310,7 +318,7 @@ async function office(event, bookingId) {
   const m = officeMessage(event, b, s);
   const out = [];
   if (s.smtp_host) {
-    for (const to of S.listOf(s.office_notify_emails)) {
+    for (const to of officeEmails(s)) {
       out.push(await deliver({ bookingId: b.id, dedupeKey: `office:${event}:${b.id}:email:${to}`, channel: 'email', recipient: to, template: `office_${event}`, subject: m.subject, body: m.body }));
     }
   }
@@ -330,7 +338,7 @@ async function officeTest() {
   const subject = 'تجربة تنبيه الحجوزات — مكتب المحامي محمد إبراهيم الشهراني';
   const body = `هذه رسالة تجريبية: ستصلك رسائل مثلها عند كل حجز جديد في الموقع.\n\nلوحة الإدارة: ${S.siteUrl()}/admin`;
   if (s.smtp_host) {
-    for (const to of S.listOf(s.office_notify_emails)) {
+    for (const to of officeEmails(s)) {
       try {
         await sendEmail(to, subject, body, s);
         out.push({ to, ok: true });

@@ -256,6 +256,10 @@ ensureColumns('bookings', {
   sync_seq: 'INTEGER', // تسلسل التغييرات لبرنامج إدارة المكتب
 });
 db.exec('CREATE INDEX IF NOT EXISTS idx_bookings_idhash ON bookings (client_id_hash)');
+ensureColumns('users', {
+  permissions: 'TEXT', // JSON: صلاحيات المستشار (فارغ = الافتراضي)
+  is_booking_manager: 'INTEGER NOT NULL DEFAULT 0',
+});
 
 // ---------- تسلسل التغييرات (لربط برنامج إدارة المكتب) ----------
 // كل تعديل على الحجز أو مستنداته أو دفعه أو رأيه المكتوب يرفع رقم تسلسل الحجز، فيسحب البرنامج ما تغيّر فقط.

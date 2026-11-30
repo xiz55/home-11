@@ -367,7 +367,7 @@ router.get('/files/:id', tokenLimiter, (req, res) => {
     const sess = loadSession(req);
     if (!sess || sess.user.id !== Number(aud.slice(1))) return res.status(403).send('forbidden');
     const b = B.byId(doc.booking_id);
-    if (!B.canAccess(sess.user, b)) return res.status(403).send('forbidden');
+    if (!B.canAccess(sess.user, b) || !require('../perms').can(sess.user, 'documents')) return res.status(403).send('forbidden');
     if (doc.kind === 'client' && b.conflict_status !== 'clear') return res.status(403).type('text/plain; charset=utf-8').send('أكمل مراجعة تعارض المصالح قبل الاطلاع على المستندات.');
   } else {
     return res.status(403).send('forbidden');

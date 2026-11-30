@@ -216,7 +216,7 @@ function readiness() {
     { key: 'consultants', label: 'مستشار واحد على الأقل بجدول توافر للمدفوعة', ok: consultants > 0, required: true, hint: 'أضف جدول التوافر من صفحة الفريق.' },
     { key: 'policies', label: 'مراجعة السياسات والنصوص واعتمادها', ok: !!s.policies_reviewed, required: true, hint: 'راجع نطاق الخدمة وسياسة الإلغاء والخصوصية والشروط ثم اعتمدها.' },
     { key: 'free_consultants', label: 'مستشار مناوب للاستشارات المجانية', ok: freeConsultants > 0, required: false, hint: 'بدونه تُعرض الفترات المجانية مغلقة.' },
-    { key: 'office_alerts', label: 'تنبيه المكتب بالحجوزات الجديدة (بريد/واتساب)', ok: officeAlertsConfigured(s), required: false, hint: 'أضف بريد المكتب مع إعداد SMTP، أو رقم واتساب مع إعداد WhatsApp Cloud API.' },
+    { key: 'office_alerts', label: 'تنبيه المكتب بالحجوزات الجديدة (بريد/واتساب)', ok: officeAlertsConfigured(s), required: false, hint: 'حدّد مسؤول الحجوزات من صفحة الفريق مع إعداد SMTP للبريد، أو WhatsApp Cloud API للواتساب.' },
     { key: 'notifications', label: 'وسيلة إرسال التأكيدات والتذكيرات (SMS/بريد)', ok: !!(smsConfigured(s) || s.smtp_host), required: false, hint: 'اختياري: بدونها لا تُرسل رسائل، ويبقى رابط الحجز ظاهرًا للعميل.' },
   ];
   const paidReady = checks.filter((c) => c.required).every((c) => c.ok);
@@ -234,7 +234,10 @@ function listOf(v) {
   return String(v || '').split(/[,،\n]/).map((x) => x.trim()).filter(Boolean);
 }
 function officeAlertsConfigured(s = load()) {
-  return (listOf(s.office_notify_emails).length > 0 && !!s.smtp_host) || (listOf(s.office_notify_whatsapp).length > 0 && whatsappConfigured(s));
+  const mgr = require('./perms').bookingManager();
+  const hasEmail = listOf(s.office_notify_emails).length > 0 || !!mgr?.email;
+  const hasWa = listOf(s.office_notify_whatsapp).length > 0 || !!mgr?.phone;
+  return (hasEmail && !!s.smtp_host) || (hasWa && whatsappConfigured(s));
 }
 function instantPossible(s = load()) {
   return !!s.instant_enabled && s.meeting_provider === 'daily' && !!s.daily_api_key;

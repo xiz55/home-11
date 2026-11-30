@@ -17,6 +17,7 @@ const views = require('../views/admin');
 const sec = require('../security');
 const social = require('../views/social');
 const integration = require('../integration');
+const perms = require('../perms');
 
 const router = express.Router();
 const form = express.urlencoded({ extended: false, limit: '300kb' });
@@ -41,7 +42,7 @@ function ctxOf(req, res) {
       f = null;
     }
   }
-  return { user: req.user, csrf: req.csrf, path: req.baseUrl + req.path === '/admin/' ? '/admin' : (req.baseUrl + req.path).replace(/\/$/, ''), flash: f };
+  return { user: req.user, can: (p) => perms.can(req.user, p), csrf: req.csrf, path: req.baseUrl + req.path === '/admin/' ? '/admin' : (req.baseUrl + req.path).replace(/\/$/, ''), flash: f };
 }
 function send(res, htmlStr) {
   res.type('html').send(htmlStr);
@@ -119,6 +120,12 @@ function adminOnly(req, res, next) {
   if (req.user.role !== 'admin') return res.status(403).type('text/plain; charset=utf-8').send('هذه الصفحة للمدير فقط');
   next();
 }
+function need(perm) {
+  return (req, res, next) => (perms.can(req.user, perm) ? next() : res.status(403).type('text/plain; charset=utf-8').send('لا تملك صلاحية هذا الإجراء'));
+}
+function requirePerm(user, perm, msg = 'لا تملك صلاحية هذا الإجراء') {
+  if (!perms.can(user, perm)) throw files.userError(msg, 'forbidden');
+}
 function loadBooking(req, res) {
   const b = B.byId(Number(req.params.id));
   if (!b || !B.canAccess(req.user, b)) {
@@ -138,8 +145,9 @@ router.get('/', (req, res) => {
   const s = S.getAll();
   const today = time.today();
   const u = req.user;
-  const isAdmin = u.role === 'admin';
-  const periods = A.PERIODS.filter((p) => isAdmin || u[`free_${p}`]).map((p) => ({
+  const seeAll = perms.can(u, 'bookings_all');
+  const seeCal = seeAll || perms.can(u, 'calendar_all');
+  const periods = A.PERIODS.filter((p) => seeAll || u[`free_${p}`]).map((p) => ({
     period: p,
     st: A.freePeriodStatus(today, p, s),
     queue: all(
@@ -148,17 +156,19 @@ router.get('/', (req, res) => {
     ),
   }));
   const dayStart = time.localToMs(today, 0);
-  const memberClause = isAdmin ? '' : 'AND EXISTS (SELECT 1 FROM booking_members m WHERE m.booking_id = b.id AND m.user_id = ?)';
-  const args = isAdmin ? [] : [u.id];
+  const memberClause = seeAll ? '' : 'AND EXISTS (SELECT 1 FROM booking_members m WHERE m.booking_id = b.id AND m.user_id = ?)';
+  const args = seeAll ? [] : [u.id];
+  // من يملك «رؤية التقويم» يرى مواعيد الجميع اليوم دون بيانات العميل لغير حجوزاته
   const paidToday = all(
-    `SELECT b.* FROM bookings b WHERE b.kind = 'paid' AND b.status IN ('confirmed','in_progress','completed') AND b.start_at >= ? AND b.start_at < ? ${memberClause} ORDER BY b.start_at`,
-    dayStart, dayStart + time.DAY_MS, ...args,
+    `SELECT b.* FROM bookings b WHERE b.kind = 'paid' AND b.status IN ('confirmed','in_progress','completed') AND b.start_at >= ? AND b.start_at < ? ${seeCal ? '' : memberClause} ORDER BY b.start_at`,
+    dayStart, dayStart + time.DAY_MS, ...(seeCal ? [] : args),
   ).map((b) => {
     const m = B.members(b.id);
-    return { ...b, team: m.map((x) => x.name).join('، '), isMember: m.some((x) => x.id === u.id) && meetings.canJoinNow(b) && meetings.meetingReady(b) };
+    const mine = m.some((x) => x.id === u.id);
+    return { ...b, team: m.map((x) => x.name).join('، '), masked: !seeAll && !mine, isMember: mine && meetings.canJoinNow(b) && meetings.meetingReady(b) };
   });
   const attention = all(
-    `SELECT b.* FROM bookings b WHERE b.needs_attention IS NOT NULL ${isAdmin ? '' : memberClause} ORDER BY b.updated_at DESC LIMIT 50`,
+    `SELECT b.* FROM bookings b WHERE b.needs_attention IS NOT NULL ${memberClause} ORDER BY b.updated_at DESC LIMIT 50`,
     ...args,
   );
   const opinionsDue = all(
@@ -177,6 +187,7 @@ router.get('/', (req, res) => {
 
 router.post('/instant', act((req) => {
   const u = req.user;
+  requirePerm(u, 'instant');
   if (!u.is_consultant || !u.accepts_paid) throw files.userError('حسابك لا يستقبل الاستشارات الموسعة');
   if (req.body.action === 'off') {
     run('UPDATE users SET instant_until = NULL WHERE id = ?', u.id);
@@ -215,7 +226,7 @@ router.get('/bookings', (req, res) => {
     where.push('(b.client_name LIKE ? OR b.ref LIKE ? OR b.other_party LIKE ? OR b.client_phone = ? OR b.client_id_hash IN (?, ?, ?))');
     args.push(`%${f.q}%`, `%${f.q}%`, `%${f.q}%`, phone || f.q, ...hashes);
   }
-  if (req.user.role !== 'admin') {
+  if (!perms.can(req.user, 'bookings_all')) {
     where.push(`((b.kind = 'paid' AND EXISTS (SELECT 1 FROM booking_members m WHERE m.booking_id = b.id AND m.user_id = ?))
       OR (b.kind = 'free' AND ((b.free_period = 'morning' AND ?) OR (b.free_period = 'evening' AND ?))))`);
     args.push(req.user.id, req.user.free_morning ? 1 : 0, req.user.free_evening ? 1 : 0);
@@ -236,7 +247,7 @@ router.get('/bookings/:id', (req, res) => {
   const op = B.opinion(b.id);
   const docs = all('SELECT * FROM documents WHERE booking_id = ? ORDER BY id', b.id).map((d) => ({
     ...d,
-    url: d.kind === 'client' && b.conflict_status !== 'clear' ? null : sec.signFileLink(d.id, aud, 300),
+    url: !perms.can(u, 'documents') || (d.kind === 'client' && b.conflict_status !== 'clear') ? null : sec.signFileLink(d.id, aud, 300),
   }));
   const names = [b.client_name, b.other_party].filter(Boolean);
   const similar = all(
@@ -276,7 +287,9 @@ const bookingAction = (fn) =>
 
 router.post('/bookings/:id/status', bookingAction(async (req, b) => {
   const status = String(req.body.status || '');
-  if (status === 'cancelled' && b.kind === 'paid' && req.user.role !== 'admin') throw files.userError('إلغاء الاستشارات المدفوعة للمدير فقط');
+  if (status === 'cancelled' && !(perms.can(req.user, 'bookings_manage') || (b.kind === 'free' && perms.can(req.user, 'free_calls')))) {
+    throw files.userError('لا تملك صلاحية إلغاء هذا الحجز');
+  }
   const r = B.setStatus(b.id, status, req.user.id, { reason: req.body.reason });
   if (b.kind === 'free' && status === 'confirmed' && r.before.status === 'waitlist') effects.safe(() => notify.client('free_promoted', b.id));
   if (b.kind === 'free' && status === 'cancelled' && r.before.status === 'confirmed') {
@@ -287,6 +300,7 @@ router.post('/bookings/:id/status', bookingAction(async (req, b) => {
 }));
 
 router.post('/bookings/:id/attempt', bookingAction((req, b) => {
+  if (!perms.can(req.user, 'free_calls') && !perms.can(req.user, 'bookings_manage')) throw files.userError('لا تملك صلاحية تسجيل الاتصالات');
   const st = B.recordCallAttempt(b.id, req.user.id, String(req.body.outcome || ''), req.body.note);
   return `تم تسجيل المحاولة — الحالة: ${B.STATUS_LABEL[st]}`;
 }));
@@ -296,16 +310,16 @@ router.post('/bookings/:id/conflict', bookingAction((req, b) => {
   return 'تم حفظ نتيجة مراجعة تعارض المصالح';
 }));
 
-router.post('/bookings/:id/members/add', adminOnly, bookingAction((req, b) => {
+router.post('/bookings/:id/members/add', need('bookings_manage'), bookingAction((req, b) => {
   B.addMember(b.id, Number(req.body.user_id), req.user.id);
   return 'تمت إضافة العضو';
 }));
-router.post('/bookings/:id/members/remove', adminOnly, bookingAction((req, b) => {
+router.post('/bookings/:id/members/remove', need('bookings_manage'), bookingAction((req, b) => {
   B.removeMember(b.id, Number(req.body.user_id), req.user.id);
   return 'تمت إزالة العضو';
 }));
 
-router.post('/bookings/:id/reschedule', adminOnly, bookingAction(async (req, b) => {
+router.post('/bookings/:id/reschedule', need('bookings_manage'), bookingAction(async (req, b) => {
   if (!time.isValidDate(req.body.date) || !time.isValidHM(req.body.time)) throw files.userError('أدخل التاريخ والوقت');
   const startMs = time.localToMs(req.body.date, time.hmToMin(req.body.time));
   const nb = B.reschedule(b.id, startMs, req.user.id);
@@ -313,7 +327,7 @@ router.post('/bookings/:id/reschedule', adminOnly, bookingAction(async (req, b) 
   return `تم تحديد الموعد: ${time.fmtDateTime(startMs)}`;
 }));
 
-router.post('/bookings/:id/meeting', adminOnly, bookingAction(async (req, b) => {
+router.post('/bookings/:id/meeting', need('bookings_manage'), bookingAction(async (req, b) => {
   if (b.kind !== 'paid') throw files.userError('غير متاح');
   if (req.body.action === 'manual') {
     const url = String(req.body.url || '').trim();
@@ -366,7 +380,7 @@ function adminUpload(req, res, next) {
   });
 }
 
-router.post('/bookings/:id/opinion', adminUpload, bookingAction(async (req, b) => {
+router.post('/bookings/:id/opinion', need('opinions'), adminUpload, bookingAction(async (req, b) => {
   if (b.kind !== 'paid') throw files.userError('الاستشارة المجانية لا تتضمن رأيًا مكتوبًا');
   try {
     const validated = files.validateFiles(req.files);
@@ -386,7 +400,7 @@ router.post('/bookings/:id/opinion', adminUpload, bookingAction(async (req, b) =
   }
 }));
 
-router.post('/bookings/:id/followup', bookingAction((req, b) => {
+router.post('/bookings/:id/followup', need('opinions'), bookingAction((req, b) => {
   B.answerFollowup(b.id, req.body.answer, req.user.id);
   effects.safe(() => notify.client('followup_answered', b.id));
   return 'تم إرسال الرد';
@@ -397,7 +411,7 @@ router.post('/bookings/:id/notes', bookingAction((req, b) => {
   return 'تم حفظ الملاحظات';
 }));
 
-router.post('/bookings/:id/docs', adminUpload, bookingAction((req, b) => {
+router.post('/bookings/:id/docs', need('documents'), adminUpload, bookingAction((req, b) => {
   try {
     const validated = files.validateFiles(req.files);
     if (!validated.length) throw files.userError('اختر ملفًا');
@@ -411,7 +425,7 @@ router.post('/bookings/:id/docs', adminUpload, bookingAction((req, b) => {
 }));
 
 // ---------- المدفوعات ----------
-router.get('/payments', adminOnly, (req, res) => {
+router.get('/payments', need('payments'), (req, res) => {
   const status = B.PAYMENT_STATUS_LABEL[req.query.status] ? req.query.status : '';
   const rows = all(
     `SELECT p.*, b.ref, b.client_name, b.needs_attention FROM payments p JOIN bookings b ON b.id = p.booking_id ${status ? 'WHERE p.status = ?' : ''} ORDER BY p.id DESC LIMIT 300`,
@@ -430,7 +444,7 @@ function paymentBack(req) {
   const p = get('SELECT booking_id FROM payments WHERE id = ?', Number(req.params.id));
   return p ? `/admin/bookings/${p.booking_id}` : '/admin/payments';
 }
-router.post('/payments/:id/verify', adminOnly, act(async (req) => {
+router.post('/payments/:id/verify', need('payments'), act(async (req) => {
   const p = get('SELECT * FROM payments WHERE id = ?', Number(req.params.id));
   if (!p) throw files.userError('غير موجود');
   const r = await payments.verifyPayment(p, null);
@@ -452,7 +466,8 @@ router.get('/calendar', (req, res) => {
   const s = S.getAll();
   let start = time.isValidDate(req.query.start) ? req.query.start : time.today();
   start = time.addDays(start, -time.dow(start)); // يبدأ الأسبوع يوم الأحد
-  const isAdmin = req.user.role === 'admin';
+  const seeAll = perms.can(req.user, 'bookings_all');
+  const seeCal = seeAll || perms.can(req.user, 'calendar_all');
   const days = [];
   for (let i = 0; i < 7; i++) {
     const date = time.addDays(start, i);
@@ -460,9 +475,12 @@ router.get('/calendar', (req, res) => {
     const holiday = get('SELECT note FROM holidays WHERE date = ?', date);
     const paid = all(
       `SELECT b.* FROM bookings b WHERE b.kind = 'paid' AND b.status IN ('pending_payment','confirmed','in_progress','completed') AND b.start_at >= ? AND b.start_at < ?
-       ${isAdmin ? '' : 'AND EXISTS (SELECT 1 FROM booking_members m WHERE m.booking_id = b.id AND m.user_id = ?)'} ORDER BY b.start_at`,
-      dayStart, dayStart + time.DAY_MS, ...(isAdmin ? [] : [req.user.id]),
-    ).map((b) => ({ ...b, team: B.members(b.id).map((m) => m.name).join('، ') }));
+       ${seeCal ? '' : 'AND EXISTS (SELECT 1 FROM booking_members m WHERE m.booking_id = b.id AND m.user_id = ?)'} ORDER BY b.start_at`,
+      dayStart, dayStart + time.DAY_MS, ...(seeCal ? [] : [req.user.id]),
+    ).map((b) => {
+      const m = B.members(b.id);
+      return { ...b, team: m.map((x) => x.name).join('، '), masked: !seeAll && !m.some((x) => x.id === req.user.id) };
+    });
     days.push({
       date,
       holiday: holiday ? holiday.note || 'إجازة' : null,
@@ -632,6 +650,13 @@ router.post('/team/:id', adminOnly, act((req) => {
     run('DELETE FROM sessions WHERE user_id = ?', id);
   }
   if (!active) run('DELETE FROM sessions WHERE user_id = ?', id);
+  const chosen = [].concat(req.body.perm || []).filter((k) => perms.PERMS[k]);
+  const manager = bool(req.body.is_booking_manager);
+  tx(() => {
+    run('UPDATE users SET permissions = ? WHERE id = ?', JSON.stringify([...new Set(chosen)]), id);
+    if (manager) run('UPDATE users SET is_booking_manager = 0 WHERE id != ?', id); // مسؤول واحد فقط
+    run('UPDATE users SET is_booking_manager = ? WHERE id = ?', manager ? 1 : 0, id);
+  });
   audit(null, req.user.id, 'user_updated', { id });
   return 'تم حفظ بيانات العضو';
 }, (req) => `/admin/team/${req.params.id}`));
@@ -733,13 +758,13 @@ router.post('/settings', adminOnly, act((req) => {
 }, '/admin/settings'));
 
 router.get('/integrations', adminOnly, (req, res) => {
-  send(res, views.integrationsPage(ctxOf(req, res), { s: S.getAll(), rd: S.readiness(), base: S.siteUrl(req), tokens: integration.listTokens() }));
+  send(res, views.integrationsPage(ctxOf(req, res), { s: S.getAll(), rd: S.readiness(), base: S.siteUrl(req), tokens: integration.listTokens(), manager: perms.bookingManager() }));
 });
 // مفاتيح ربط برنامج إدارة المكتب: المفتاح يُعرض في الصفحة نفسها مرة واحدة ولا يُخزَّن إلا مجزّأً
 router.post('/integrations/tokens', adminOnly, (req, res) => {
   const t = integration.createToken(req.body.name, req.user.id);
   send(res, views.integrationsPage(ctxOf(req, res), {
-    s: S.getAll(), rd: S.readiness(), base: S.siteUrl(req), tokens: integration.listTokens(), newToken: t.token,
+    s: S.getAll(), rd: S.readiness(), base: S.siteUrl(req), tokens: integration.listTokens(), newToken: t.token, manager: perms.bookingManager(),
   }));
 });
 router.post('/integrations/tokens/:id/revoke', adminOnly, act((req) => {

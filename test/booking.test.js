@@ -1107,3 +1107,81 @@ test('الفترة المجانية تظهر للعميل «صباحًا/مسا�
   assert.equal(A.freePeriodStatus(DAY, 'morning').reason, 'ended');
   assert.equal(A.freePeriodStatus(DAY, 'evening').bookable, true);
 });
+
+test('الصلاحيات: التقويم للجميع دون بيانات العملاء، وإخفاء المزايا لكل عضو، ومسؤول الحجوزات تصله التنبيهات', async () => {
+  const admin = H.addUser({ name: 'المدير', email: 'admin@x.sa', role: 'admin' });
+  const lead = H.addUser({ name: 'خالد', email: 'khaled@x.sa' });
+  const other = H.addUser({ name: 'سعد', email: 'saad@x.sa' });
+  H.addAvailability(lead, 0, '16:00', '21:00');
+  H.enablePaid(base, { paid_price_halalas: 30000, vat_registered: false, smtp_host: 'smtp.test', smtp_from: 'site@x.sa', office_notify_emails: '' });
+  const perms = H.mod('perms');
+  const notify = H.mod('notify');
+  assert.deepEqual([...perms.permsOf(db.get('SELECT * FROM users WHERE id = ?', other))].sort(), [...perms.DEFAULT_CONSULTANT].sort());
+
+  // حجز مدفوع مؤكد مسند إلى خالد
+  await bookPaid({ start: at(DAY, '16:00'), name: 'نورة القحطاني' });
+  const p = db.get('SELECT * FROM payments');
+  await webhook(paidEvent('evt_perm', H.simulatePay(p.provider_invoice_id)));
+  const bid = p.booking_id;
+  assert.equal(B.members(bid)[0].id, lead);
+
+  // سعد (الافتراضي): يرى الموعد في التقويم دون اسم العميل ولا يفتح الحجز
+  const s1 = await login('saad@x.sa');
+  const cal = await adminGet(s1.cookie, `/admin/calendar?start=${DAY}`);
+  assert.match(cal.text, /محجوز/);
+  assert.match(cal.text, /خالد/);
+  assert.ok(!cal.text.includes('نورة القحطاني'), 'لا تظهر بيانات العميل');
+  assert.ok(!cal.text.includes(`/admin/bookings/${bid}"`));
+  assert.equal((await adminGet(s1.cookie, `/admin/bookings/${bid}`)).status, 404);
+  assert.ok(!(await adminGet(s1.cookie, '/admin')).text.includes('href="/admin/payments"'), 'المدفوعات مخفية');
+  assert.equal((await adminGet(s1.cookie, '/admin/payments')).status, 403);
+
+  // المدير يمنح سعد «جميع الحجوزات» ويحجب عنه «المستندات»، ويجعل خالد مسؤول الحجوزات
+  const a = await login('admin@x.sa');
+  const csrf = csrfOf((await adminGet(a.cookie, '/admin')).text);
+  const saveUser = (id, extra) => fetch(`${base}/admin/team/${id}`, {
+    method: 'POST', redirect: 'manual', headers: { Cookie: a.cookie, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams([['_csrf', csrf], ['name', extra.name], ['email', extra.email], ['role', 'consultant'], ['active', '1'], ['is_consultant', '1'], ['accepts_paid', '1'],
+      ...extra.perms.map((k) => ['perm', k]), ...(extra.manager ? [['is_booking_manager', '1']] : [])]),
+  });
+  await saveUser(other, { name: 'سعد', email: 'saad@x.sa', perms: ['calendar_all', 'bookings_all', 'opinions'] });
+  await saveUser(lead, { name: 'خالد', email: 'khaled@x.sa', perms: ['calendar_all', 'documents', 'opinions', 'instant'], manager: true });
+  const saad = db.get('SELECT * FROM users WHERE id = ?', other);
+  assert.deepEqual(JSON.parse(saad.permissions), ['calendar_all', 'bookings_all', 'opinions']);
+  assert.equal(perms.bookingManager().id, lead);
+
+  // سعد الآن يفتح الحجز ويرى العميل، لكن دون روابط مستندات أو تفاصيل دفع أو إلغاء
+  const d = await adminGet(s1.cookie, `/admin/bookings/${bid}`);
+  assert.equal(d.status, 200);
+  assert.match(d.text, /نورة القحطاني/);
+  assert.match(d.text, /تفاصيل الدفع مخفية لحسابك/);
+  assert.ok(!d.text.includes('href="/files/'));
+  assert.ok(!d.text.includes('إلغاء الحجز</summary>'));
+  const doc = db.get('SELECT id FROM documents WHERE booking_id = ?', bid);
+  B.setConflict(bid, 'clear', null, admin);
+  const sec = H.mod('security');
+  assert.equal((await fetch(`${base}${sec.signFileLink(doc.id, `u${other}`)}`, { headers: { Cookie: s1.cookie } })).status, 403);
+  const csrfS = csrfOf(d.text);
+  const resch = await fetch(`${base}/admin/bookings/${bid}/reschedule`, {
+    method: 'POST', redirect: 'manual', headers: { Cookie: s1.cookie, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ _csrf: csrfS, date: '2026-12-13', time: '16:00' }),
+  });
+  assert.equal(resch.status, 403, 'لا يعدّل المواعيد دون صلاحية الإدارة');
+
+  // خالد مسؤول الحجوزات: يدير الحجوزات، وتصله تنبيهات الحجز الجديد على بريده
+  const k = await login('khaled@x.sa');
+  const kd = await adminGet(k.cookie, `/admin/bookings/${bid}`);
+  assert.match(kd.text, /إلغاء الحجز<\/summary>/);
+  assert.match((await adminGet(k.cookie, '/admin')).text, /مسؤول الحجوزات/);
+  H.addUser({ name: 'مناوب', email: 'duty@x.sa', freeMorning: 1 });
+  await bookFree({ phone: '0565000001', name: 'سالم' });
+  const waitFor = async (fn) => { for (let i = 0; i < 50 && !fn(); i++) await new Promise((r) => setTimeout(r, 20)); };
+  await waitFor(() => notify.sentEmails.some((m) => m.to === 'khaled@x.sa' && /حجز استشارة مجانية جديد/.test(m.subject)));
+  assert.ok(notify.sentEmails.some((m) => m.to === 'khaled@x.sa' && /حجز استشارة مجانية جديد/.test(m.subject)), 'وصل التنبيه لمسؤول الحجوزات');
+  const integ = await adminGet(a.cookie, '/admin/integrations');
+  assert.match(integ.text, /مسؤول الحجوزات: <strong>خالد<\/strong>/);
+  // مسؤول واحد فقط
+  await saveUser(other, { name: 'سعد', email: 'saad@x.sa', perms: ['calendar_all'], manager: true });
+  assert.equal(db.get('SELECT COUNT(*) c FROM users WHERE is_booking_manager = 1').c, 1);
+  assert.equal(perms.bookingManager().id, other);
+});

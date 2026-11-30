@@ -617,7 +617,7 @@ function answerFollowup(bookingId, answer, userId) {
 /** صلاحية عضو المكتب على الحجز */
 function canAccess(user, b) {
   if (!user || !b) return false;
-  if (user.role === 'admin') return true;
+  if (user.role === 'admin' || require('./perms').can(user, 'bookings_all')) return true;
   if (b.kind === 'paid') return !!get('SELECT 1 FROM booking_members WHERE booking_id = ? AND user_id = ?', b.id, user.id);
   return !!(b.free_period === 'morning' ? user.free_morning : user.free_evening);
 }

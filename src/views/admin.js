@@ -9,18 +9,20 @@ const time = require('../time');
 const V = require('../validate');
 const files = require('../files');
 
+// العنصر الثالث: null للجميع، 'admin' للمدير فقط، أو اسم صلاحية
 const NAV = [
-  ['/admin', 'لوحة اليوم', false],
-  ['/admin/bookings', 'الحجوزات', false],
-  ['/admin/calendar', 'التقويم', false],
-  ['/admin/free', 'المجانية والسعة', true],
-  ['/admin/schedule', 'أيام العمل والإجازات', true],
-  ['/admin/team', 'الفريق والتوافر', true],
-  ['/admin/payments', 'المدفوعات', true],
-  ['/admin/settings', 'الأسعار والنصوص', true],
-  ['/admin/integrations', 'التكاملات', true],
-  ['/admin/account', 'حسابي', false],
+  ['/admin', 'لوحة اليوم', null],
+  ['/admin/bookings', 'الحجوزات', null],
+  ['/admin/calendar', 'التقويم', null],
+  ['/admin/free', 'المجانية والسعة', 'admin'],
+  ['/admin/schedule', 'أيام العمل والإجازات', 'admin'],
+  ['/admin/team', 'الفريق والتوافر', 'admin'],
+  ['/admin/payments', 'المدفوعات', 'payments'],
+  ['/admin/settings', 'الأسعار والنصوص', 'admin'],
+  ['/admin/integrations', 'التكاملات', 'admin'],
+  ['/admin/account', 'حسابي', null],
 ];
+const PERM_LABELS = require('../perms').PERMS;
 const ROLE = { admin: 'مدير', consultant: 'مستشار' };
 const DOW_OPTS = time.DAY_NAMES.map((n, i) => [i, n]);
 
@@ -40,11 +42,11 @@ function layout(ctx, title, body, { refresh = false } = {}) {
   const content = html`
 <header class="admin-top"><div class="wrap">
   <a class="brand" href="/admin"><img src="/img/emblem.png" alt=""><strong>لوحة إدارة المكتب</strong></a>
-  <div class="who"><span>${ctx.user.name} — ${ROLE[ctx.user.role]}</span>
+  <div class="who"><span>${ctx.user.name} — ${ROLE[ctx.user.role]}${ctx.user.is_booking_manager ? ' (مسؤول الحجوزات)' : ''}</span>
     <form method="post" action="/admin/logout">${csrf(ctx)}<button type="submit">خروج</button></form></div>
 </div></header>
 <nav class="admin-nav"><div class="wrap">
-  ${NAV.filter((n) => isAdmin || !n[2]).map(([href, label]) => html`<a href="${href}" class="${(href === '/admin' ? ctx.path === '/admin' : ctx.path.startsWith(href)) ? 'active' : ''}">${label}</a>`)}
+  ${NAV.filter((n) => isAdmin || !n[2] || (n[2] !== 'admin' && ctx.can(n[2]))).map(([href, label]) => html`<a href="${href}" class="${(href === '/admin' ? ctx.path === '/admin' : ctx.path.startsWith(href)) ? 'active' : ''}">${label}</a>`)}
 </div></nav>
 <main class="admin-main"><div class="wrap">
   ${ctx.flash ? html`<div class="alert ${ctx.flash.type === 'error' ? 'alert-error' : 'alert-success'}" role="status">${ctx.flash.msg}</div>` : ''}
@@ -84,6 +86,7 @@ function readinessBox(rd) {
 }
 
 function attemptForms(ctx, b) {
+  if (!ctx.can('free_calls')) return '';
   return html`<div class="actions">
     <form method="post" action="/admin/bookings/${b.id}/attempt" class="inline-form">${csrf(ctx)}<input type="hidden" name="back" value="${ctx.path}">
       <button class="btn btn-quiet btn-sm" name="outcome" value="no_answer">لم يرد</button>
@@ -93,7 +96,7 @@ function attemptForms(ctx, b) {
 }
 
 function instantBox(ctx, me, inst) {
-  if (!me.is_consultant || !me.accepts_paid) return '';
+  if (!me.is_consultant || !me.accepts_paid || !ctx.can('instant')) return '';
   const on = me.instant_until && me.instant_until > time.now();
   const s = S.getAll();
   return html`<div class="cardx"><h2>الاستشارة الفورية «استشر الآن»</h2>
@@ -145,8 +148,8 @@ function dashboard(ctx, d) {
     <div class="cardx"><h2>الاستشارات الموسعة اليوم</h2>
       ${d.paidToday.length ? html`<div class="table-wrap"><table class="t">
         <tr><th>الوقت</th><th>الحجز</th><th>العميل</th><th>الفريق</th><th>الحالة</th><th></th></tr>
-        ${d.paidToday.map((b) => html`<tr><td class="nowrap">${time.fmtTime(b.start_at)}</td><td><a href="/admin/bookings/${b.id}">${b.ref}</a>${b.mode === 'instant' ? html` <span class="tag gold">فورية</span>` : ''}</td>
-          <td>${b.client_name}</td><td>${b.team}</td><td>${statusTag(b.status)}</td>
+        ${d.paidToday.map((b) => html`<tr><td class="nowrap">${time.fmtTime(b.start_at)} – ${time.fmtTime(b.end_at)}</td><td>${b.masked ? html`<span class="muted">محجوز</span>` : html`<a href="/admin/bookings/${b.id}">${b.ref}</a>`}${b.mode === 'instant' ? html` <span class="tag gold">فورية</span>` : ''}</td>
+          <td>${b.masked ? '—' : b.client_name}</td><td>${b.team}</td><td>${statusTag(b.status)}</td>
           <td>${b.isMember ? html`<a class="btn btn-gold btn-sm" href="/admin/bookings/${b.id}/join">دخول الاجتماع</a>` : ''}</td></tr>`)}
       </table></div>` : html`<p class="muted">لا توجد استشارات موسعة اليوم.</p>`}
     </div>
@@ -236,7 +239,7 @@ function bookingDetail(ctx, d) {
     ${transitions.length ? html`<form method="post" action="/admin/bookings/${b.id}/status" class="inline-form">${csrf(ctx)}
       ${transitions.filter((t) => t !== 'cancelled').map((t) => html`<button class="btn btn-quiet btn-sm" name="status" value="${t}">نقل إلى: ${B.STATUS_LABEL[t]}</button>`)}
     </form>
-    ${transitions.includes('cancelled') ? html`<details class="policy"><summary>إلغاء الحجز</summary><div class="policy-body">
+    ${transitions.includes('cancelled') && (ctx.can('bookings_manage') || (b.kind === 'free' && ctx.can('free_calls'))) ? html`<details class="policy"><summary>إلغاء الحجز</summary><div class="policy-body">
       <form method="post" action="/admin/bookings/${b.id}/status" class="inline-form">${csrf(ctx)}<input type="hidden" name="status" value="cancelled">
         <select class="select input-sm" name="reason">
           ${['office_cancelled', 'conflict_of_interest', 'service_unavailable', 'client_request'].map((r) => html`<option value="${r}">${B.CANCEL_REASONS[r]}</option>`)}
@@ -247,7 +250,7 @@ function bookingDetail(ctx, d) {
   </div>
 
   ${b.kind === 'free' ? html`<div class="cardx"><h2>محاولات الاتصال</h2>
-    ${['confirmed', 'in_progress', 'unreachable'].includes(b.status) ? html`<form method="post" action="/admin/bookings/${b.id}/attempt" class="inline-form">${csrf(ctx)}
+    ${['confirmed', 'in_progress', 'unreachable'].includes(b.status) && (ctx.can('free_calls') || ctx.can('bookings_manage')) ? html`<form method="post" action="/admin/bookings/${b.id}/attempt" class="inline-form">${csrf(ctx)}
       <input class="input input-sm" name="note" placeholder="ملاحظة (اختياري)" maxlength="500">
       ${Object.entries(B.ATTEMPT_OUTCOMES).map(([k, v]) => html`<button class="btn ${k === 'completed' ? 'btn-primary' : 'btn-quiet'} btn-sm" name="outcome" value="${k}">${v}</button>`)}
     </form>
@@ -258,8 +261,8 @@ function bookingDetail(ctx, d) {
   ${b.kind === 'paid' ? html`<div class="cols">
     <div class="cardx"><h2>فريق الاستشارة</h2>
       <ul class="checklist">${d.members.map((m) => html`<li><span>${m.name}${m.is_lead ? ' (المسؤول)' : ''}</span>
-        ${isAdmin && d.members.length > 1 ? html`<form method="post" action="/admin/bookings/${b.id}/members/remove" class="inline-form">${csrf(ctx)}<input type="hidden" name="user_id" value="${m.id}"><button class="btn btn-quiet btn-sm">إزالة</button></form>` : ''}</li>`)}</ul>
-      ${isAdmin && d.candidates.length ? html`<form method="post" action="/admin/bookings/${b.id}/members/add" class="inline-form">${csrf(ctx)}
+        ${ctx.can('bookings_manage') && d.members.length > 1 ? html`<form method="post" action="/admin/bookings/${b.id}/members/remove" class="inline-form">${csrf(ctx)}<input type="hidden" name="user_id" value="${m.id}"><button class="btn btn-quiet btn-sm">إزالة</button></form>` : ''}</li>`)}</ul>
+      ${ctx.can('bookings_manage') && d.candidates.length ? html`<form method="post" action="/admin/bookings/${b.id}/members/add" class="inline-form">${csrf(ctx)}
         <select class="select input-sm" name="user_id">${d.candidates.map((u) => html`<option value="${u.id}">${u.name}</option>`)}</select>
         <button class="btn btn-primary btn-sm">إضافة عضو</button></form>
         <p class="muted small">يُمنع إضافة عضو لديه حجز أو مناوبة تتعارض مع الموعد. الأعضاء المعيّنون فقط يمكنهم دخول الاجتماع.</p>` : ''}
@@ -270,7 +273,7 @@ function bookingDetail(ctx, d) {
       ${b.meeting_provider === 'daily' && b.meeting_room ? html`<p class="small">الغرفة جاهزة (خاصة — الدخول برمز شخصي فقط).</p>` : ''}
       ${['confirmed', 'in_progress'].includes(b.status) ? html`
         ${d.isMember ? html`<p><a class="btn btn-gold btn-sm" href="/admin/bookings/${b.id}/join">دخول الاجتماع</a></p>` : html`<p class="muted small">دخول الاجتماع متاح للأعضاء المعيّنين فقط.</p>`}
-        ${isAdmin ? html`<div class="actions">
+        ${ctx.can('bookings_manage') ? html`<div class="actions">
           ${S.getAll().daily_api_key ? html`<form method="post" action="/admin/bookings/${b.id}/meeting" class="inline-form">${csrf(ctx)}<button class="btn btn-quiet btn-sm" name="action" value="daily">${b.meeting_room ? 'تحديث وقت الغرفة' : 'إنشاء غرفة Daily'}</button></form>` : ''}
           <form method="post" action="/admin/bookings/${b.id}/meeting" class="inline-form">${csrf(ctx)}<input type="hidden" name="action" value="manual">
             <input class="input input-sm ltr" name="url" type="url" placeholder="https://..." value="${b.meeting_provider === 'manual' ? b.meeting_url || '' : ''}">
@@ -278,7 +281,7 @@ function bookingDetail(ctx, d) {
         </div><p class="muted small">في الوضع اليدوي تأكد أن إعدادات المنصة تسمح بالدخول للمعيّنين فقط (غرفة انتظار/كلمة مرور).</p>` : ''}` : ''}
     </div>
   </div>
-  ${isAdmin && ['confirmed'].includes(b.status) || (isAdmin && b.status === 'cancelled' && p?.status === 'paid') ? html`<div class="cardx"><h2>${b.status === 'cancelled' ? 'إعادة التفعيل بموعد بديل' : 'تعديل الموعد'}</h2>
+  ${ctx.can('bookings_manage') && (b.status === 'confirmed' || (b.status === 'cancelled' && p?.status === 'paid')) ? html`<div class="cardx"><h2>${b.status === 'cancelled' ? 'إعادة التفعيل بموعد بديل' : 'تعديل الموعد'}</h2>
     <form method="post" action="/admin/bookings/${b.id}/reschedule" class="inline-form">${csrf(ctx)}
       <input class="input input-sm" type="date" name="date" required value="${b.start_at ? time.dateStr(b.start_at) : ''}">
       <input class="input input-sm" type="time" name="time" required step="300" value="${b.start_at ? time.minToHM(time.minutesOfDay(b.start_at)) : ''}">
@@ -286,7 +289,7 @@ function bookingDetail(ctx, d) {
     </form><p class="muted small">بتوقيت السعودية. يُرفض الموعد إذا تعارض مع حجوزات أو مناوبات أعضاء الفريق.</p></div>` : ''}` : ''}
 
   <div class="cardx"><h2>الدفع</h2>
-    ${p ? html`<dl class="kv">
+    ${p && !ctx.can('payments') ? html`<p class="muted">تفاصيل الدفع مخفية لحسابك.</p>` : p ? html`<dl class="kv">
       <dt>الحالة</dt><dd>${payTag(p)} ${p.live ? '' : html`<span class="tag gold">اختبار</span>`}</dd>
       <dt>المبلغ</dt><dd>${S.fmtSAR(p.amount_halalas)} ${p.vat_halalas ? `(منها ضريبة ${S.fmtSAR(p.vat_halalas)})` : ''}</dd>
       ${p.refunded_halalas ? html`<dt>المسترد</dt><dd>${S.fmtSAR(p.refunded_halalas)}</dd>` : ''}
@@ -295,9 +298,9 @@ function bookingDetail(ctx, d) {
       <dt>مرجع الدفع</dt><dd class="ltr small">${p.provider_payment_id || '—'}</dd>
       ${p.failure_reason ? html`<dt>ملاحظة</dt><dd>${p.failure_reason}</dd>` : ''}
     </dl>
-    ${isAdmin ? html`<div class="actions">
+    ${ctx.can('payments') ? html`<div class="actions">
       ${p.status === 'initiated' ? html`<form method="post" action="/admin/payments/${p.id}/verify" class="inline-form">${csrf(ctx)}<button class="btn btn-quiet btn-sm">التحقق الآن من بوابة الدفع</button></form>` : ''}
-      ${['paid', 'partially_refunded'].includes(p.status) ? html`<details class="policy"><summary>استرداد</summary><div class="policy-body">
+      ${isAdmin && ['paid', 'partially_refunded'].includes(p.status) ? html`<details class="policy"><summary>استرداد</summary><div class="policy-body">
         <form method="post" action="/admin/payments/${p.id}/refund" class="inline-form">${csrf(ctx)}
           <input class="input input-sm" name="amount" inputmode="decimal" placeholder="المبلغ (ريال) — فارغ = كامل المتبقي">
           <label class="check"><input type="checkbox" required> تأكيد الاسترداد</label>
@@ -309,7 +312,7 @@ function bookingDetail(ctx, d) {
 
   <div class="cardx"><h2>الرأي القانوني المكتوب</h2>
     ${d.opinion?.delivered_at ? html`<div class="alert alert-success">سُلّم للعميل في ${time.fmtDateTime(d.opinion.delivered_at)}.</div>` : ''}
-    ${['confirmed', 'in_progress', 'completed'].includes(b.status) ? html`<form method="post" action="/admin/bookings/${b.id}/opinion?_csrf=${ctx.csrf}" enctype="multipart/form-data">
+    ${['confirmed', 'in_progress', 'completed'].includes(b.status) && ctx.can('opinions') ? html`<form method="post" action="/admin/bookings/${b.id}/opinion?_csrf=${ctx.csrf}" enctype="multipart/form-data">
       <div class="field"><label>ملخص الاستشارة (يظهر للعميل): ملخص الوقائع، الرأي، الخيارات، الخطوات المقترحة</label>
         <textarea class="textarea" name="summary" maxlength="8000">${d.opinion?.summary || ''}</textarea></div>
       <div class="field"><label>ملف الرأي المكتوب <span class="opt">(PDF أو DOCX)</span></label>
@@ -319,7 +322,7 @@ function bookingDetail(ctx, d) {
         ${d.opinion?.delivered_at ? '' : html`<button class="btn btn-primary btn-sm" name="deliver" value="1">حفظ وتسليم للعميل</button>`}</div>
     </form>` : html`<p class="muted">${b.kind === 'free' ? 'الاستشارة المجانية لا تتضمن رأيًا مكتوبًا.' : 'يتاح بعد تأكيد الحجز.'}</p>`}
     ${d.followup ? html`<h3>السؤال التوضيحي من العميل</h3>${paragraphs(d.followup.question)}<p class="muted small">${time.fmtDateTime(d.followup.asked_at)}</p>
-      ${d.followup.answer ? html`<h3>الرد</h3>${paragraphs(d.followup.answer)}` : html`<form method="post" action="/admin/bookings/${b.id}/followup">${csrf(ctx)}
+      ${d.followup.answer ? html`<h3>الرد</h3>${paragraphs(d.followup.answer)}` : !ctx.can('opinions') ? '' : html`<form method="post" action="/admin/bookings/${b.id}/followup">${csrf(ctx)}
         <div class="field"><textarea class="textarea" name="answer" required></textarea></div><button class="btn btn-primary btn-sm">إرسال الرد</button></form>`}` : ''}
   </div>
 
@@ -327,9 +330,9 @@ function bookingDetail(ctx, d) {
     ${docsLocked ? html`<div class="alert alert-warn">مستندات العميل مقفلة حتى إتمام مراجعة تعارض المصالح («لا يوجد تعارض»).</div>` : ''}
     ${d.docs.length ? html`<ul class="doc-list">${d.docs.map((x) => html`<li><span>${x.url ? html`<a href="${x.url}" target="_blank" rel="noopener">${x.original_name}</a>` : x.original_name}
       <span class="muted small">— ${{ client: 'من العميل', office: 'من المكتب', opinion: 'رأي مكتوب' }[x.kind]}</span></span><span class="muted small">${Math.ceil(x.size / 1024)} ك.ب</span></li>`)}</ul>` : html`<p class="muted">لا توجد مستندات.</p>`}
-    <form method="post" action="/admin/bookings/${b.id}/docs?_csrf=${ctx.csrf}" enctype="multipart/form-data" class="inline-form">
+    ${ctx.can('documents') ? html`<form method="post" action="/admin/bookings/${b.id}/docs?_csrf=${ctx.csrf}" enctype="multipart/form-data" class="inline-form">
       <input class="file-input" type="file" name="files" multiple accept="${files.ACCEPT_ATTR}" required>
-      <button class="btn btn-quiet btn-sm">رفع مستند من المكتب</button></form>
+      <button class="btn btn-quiet btn-sm">رفع مستند من المكتب</button></form>` : html`<p class="muted small">فتح المستندات غير متاح لحسابك.</p>`}
     <p class="muted small">روابط المستندات مؤقتة (5 دقائق) ولا تعمل إلا بعد تسجيل الدخول بحسابك.</p>
   </div>
 
@@ -349,6 +352,7 @@ function bookingDetail(ctx, d) {
 
 function calendar(ctx, { days, weekStart }) {
   return layout(ctx, 'التقويم', html`<h1>تقويم المواعيد</h1>
+  ${!ctx.can('bookings_all') && ctx.can('calendar_all') ? html`<p class="muted small">تظهر مواعيد الفريق كاملة لمعرفة أوقات الانشغال؛ بيانات العملاء تظهر لحجوزاتك فقط.</p>` : ''}
   <div class="actions"><a class="btn btn-quiet btn-sm" href="/admin/calendar?start=${time.addDays(weekStart, -7)}">الأسبوع السابق</a>
     <a class="btn btn-quiet btn-sm" href="/admin/calendar">هذا الأسبوع</a>
     <a class="btn btn-quiet btn-sm" href="/admin/calendar?start=${time.addDays(weekStart, 7)}">الأسبوع التالي</a></div>
@@ -357,8 +361,8 @@ function calendar(ctx, { days, weekStart }) {
     <h3><span>${time.fmtDate(d.date)}</span><span class="muted small">${d.holiday ? `إجازة: ${d.holiday}` : d.open ? '' : 'ليس يوم عمل'}</span></h3>
     ${d.open ? html`<p class="small">${d.periods.map((p) => html`المجانية ${A.PERIOD_LABEL[p.period]} (${p.label}): ${p.open ? `${p.booked}/${p.capacity}` : 'مغلقة'}${p.waitlist ? ` + انتظار ${p.waitlist}` : ''} &nbsp; `)}</p>` : ''}
     ${d.paid.length ? html`<div class="table-wrap"><table class="t">${d.paid.map((b) => html`<tr>
-      <td class="nowrap">${time.fmtTime(b.start_at)} – ${time.fmtTime(b.end_at)}</td><td><a href="/admin/bookings/${b.id}">${b.ref}</a></td>
-      <td>${b.client_name}</td><td>${b.team}</td><td>${statusTag(b.status)}</td></tr>`)}</table></div>` : d.open ? html`<p class="muted small">لا توجد استشارات موسعة.</p>` : ''}
+      <td class="nowrap">${time.fmtTime(b.start_at)} – ${time.fmtTime(b.end_at)}</td><td>${b.masked ? html`<span class="muted">محجوز</span>` : html`<a href="/admin/bookings/${b.id}">${b.ref}</a>`}</td>
+      <td>${b.masked ? '—' : b.client_name}</td><td>${b.team}</td><td>${statusTag(b.status)}</td></tr>`)}</table></div>` : d.open ? html`<p class="muted small">لا توجد استشارات موسعة.</p>` : ''}
   </div>`)}`);
 }
 
@@ -436,7 +440,7 @@ function teamPage(ctx, { users }) {
   return layout(ctx, 'الفريق والتوافر', html`<h1>الفريق والتوافر</h1>
   <div class="cardx table-wrap"><table class="t">
     <tr><th>الاسم</th><th>الدور</th><th>يستقبل استشارات</th><th>مناوبة المجانية</th><th>الموسعة</th><th>فورية الآن</th><th>الحالة</th><th></th></tr>
-    ${users.map((u) => html`<tr><td>${u.name}<div class="muted small">${u.title || ''}</div></td><td>${ROLE[u.role]}</td>
+    ${users.map((u) => html`<tr><td>${u.name}${u.is_booking_manager ? html` <span class="tag gold">مسؤول الحجوزات</span>` : ''}<div class="muted small">${u.title || ''}</div></td><td>${ROLE[u.role]}</td>
       <td>${u.is_consultant ? 'نعم' : 'لا'}</td><td>${[u.free_morning ? 'صباحًا' : '', u.free_evening ? 'مساءً' : ''].filter(Boolean).join('، ') || '—'}</td>
       <td>${u.accepts_paid ? `${u.slots} فترة أسبوعيًا` : 'لا'}</td>
       <td>${u.instant_until > time.now() ? `حتى ${time.fmtTime(u.instant_until)}` : '—'}</td>
@@ -474,6 +478,12 @@ function userPage(ctx, { u, availability, timeOff }) {
     <label class="check"><input type="checkbox" name="free_morning" value="1" ${u.free_morning ? 'checked' : ''}> مناوب في الفترة الصباحية المجانية</label>
     <label class="check"><input type="checkbox" name="free_evening" value="1" ${u.free_evening ? 'checked' : ''}> مناوب في الفترة المسائية المجانية</label>
     <p class="muted small">${S.getAll().free_duty_blocks_paid ? 'وقت المناوبة المجانية يُستبعد من مواعيد الاستشارة الموسعة لنفس العضو.' : 'المناوبة المجانية لا تحجب مواعيد الاستشارة الموسعة؛ تُجرى المكالمات المجانية بين المواعيد.'}</p>
+    <h3>مسؤول الحجوزات</h3>
+    <label class="check"><input type="checkbox" name="is_booking_manager" value="1" ${u.is_booking_manager ? 'checked' : ''}> مسؤول الحجوزات: تصله تنبيهات كل حجز جديد على بريده${S.whatsappConfigured() ? ' وواتسابه' : ''}، ويدير الحجوزات</label>
+    <p class="muted small">مسؤول واحد فقط؛ اختياره هنا يلغي اختيار غيره. يُمنح تلقائيًا: رؤية جميع الحجوزات وإدارتها ولوحة الاتصال.</p>
+    <h3>الصلاحيات</h3>
+    ${u.role === 'admin' ? html`<p class="muted small">المدير يملك جميع الصلاحيات.</p>` : html`<div class="perm-list">${Object.entries(PERM_LABELS).map(([k, label]) => html`<label class="check"><input type="checkbox" name="perm" value="${k}" ${require('../perms').storedPerms(u).includes(k) ? 'checked' : ''}> ${label}</label>`)}</div>
+      <p class="muted small">ما لا تحدده يُخفى عن هذا العضو في اللوحة ويُمنع في الخادم. أقسام الإعدادات والفريق والتكاملات للمدير فقط.</p>`}
     <button class="btn btn-primary btn-sm">حفظ</button>
   </form>
   <div class="cardx"><h2>التوافر الأسبوعي للاستشارة الموسعة</h2>
@@ -570,7 +580,7 @@ function settingsPage(ctx, { s }) {
   </form>`);
 }
 
-function integrationsPage(ctx, { s, rd, base, tokens = [], newToken = null }) {
+function integrationsPage(ctx, { s, rd, base, tokens = [], newToken = null, manager = null }) {
   const secret = (name, label) => html`<div class="field"><label>${label}</label>
     <input class="input input-sm ltr" name="${name}" type="password" autocomplete="off" placeholder="${s[name] ? `محفوظ: ${S.mask(s[name])} — اتركه فارغًا للإبقاء` : 'غير مُعدّ'}">
     ${s[name] ? html`<label class="check small"><input type="checkbox" name="clear_${name}" value="1"> حذف القيمة المحفوظة</label>` : ''}</div>`;
@@ -619,9 +629,12 @@ function integrationsPage(ctx, { s, rd, base, tokens = [], newToken = null }) {
   </div>
   <div class="cardx" id="office-alerts"><h2>تنبيه المكتب بالحجوزات الجديدة</h2>
     <p>تصلك رسالة عند كل حجز جديد (مجاني أو مدفوع أو فوري)، وعند إلغاء العميل أو طلبه الإلغاء، وعند وصول سؤال توضيحي. لا تتضمن الرسالة رقم الهوية.</p>
+    <div class="alert ${manager ? 'alert-info' : 'alert-warn'}">${manager
+      ? html`مسؤول الحجوزات: <strong>${manager.name}</strong> — تُرسل له التنبيهات تلقائيًا على <span class="ltr">${manager.email}</span>${manager.phone && S.whatsappConfigured(s) ? html` وواتساب <span class="ltr">${V.displayPhone(manager.phone)}</span>` : ''}. للتغيير: «الفريق والتوافر» ← صفحة العضو.`
+      : html`لم يُحدَّد مسؤول للحجوزات بعد. حدده من «الفريق والتوافر» ← صفحة العضو ← «مسؤول الحجوزات» لتصله التنبيهات على بريده.`}</div>
     <div class="form-grid">
-      <div class="field"><label>بريد المكتب <span class="opt">(أكثر من بريد بفاصلة)</span></label><input class="input input-sm ltr" name="office_notify_emails" value="${s.office_notify_emails}" placeholder="office@example.com"></div>
-      <div class="field"><label>أرقام واتساب للتنبيه <span class="opt">(بفاصلة)</span></label><input class="input input-sm ltr" name="office_notify_whatsapp" value="${s.office_notify_whatsapp}" placeholder="05XXXXXXXX"></div>
+      <div class="field"><label>بريد إضافي للتنبيه <span class="opt">(اختياري، بفاصلة)</span></label><input class="input input-sm ltr" name="office_notify_emails" value="${s.office_notify_emails}" placeholder="office@example.com"></div>
+      <div class="field"><label>أرقام واتساب إضافية <span class="opt">(اختياري، بفاصلة)</span></label><input class="input input-sm ltr" name="office_notify_whatsapp" value="${s.office_notify_whatsapp}" placeholder="05XXXXXXXX"></div>
     </div>
     <p class="small">${s.smtp_host ? 'البريد: يُرسل عبر خادم SMTP المضبوط أعلاه.' : html`<strong>البريد:</strong> يلزم ضبط SMTP أعلاه. مع Gmail: الخادم <code class="url">smtp.gmail.com</code> المنفذ 465 (اتصال آمن)، المستخدم بريدك، وكلمة المرور «كلمة مرور تطبيق» من إعدادات أمان حساب Google.`}</p>
     <h3>واتساب (WhatsApp Cloud API الرسمي من Meta)</h3>
