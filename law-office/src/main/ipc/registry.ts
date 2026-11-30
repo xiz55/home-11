@@ -4,7 +4,7 @@ import type { Ctx } from '../context';
 import type { AppCore } from '../core';
 import { AppError } from '../errors';
 import * as S from '../../shared/schemas';
-import { LOOKUP_LIST_KEYS } from '../../shared/constants';
+import { LOOKUP_LIST_KEYS, PRIORITY_KEYS } from '../../shared/constants';
 import * as auth from '../services/auth';
 import * as settings from '../services/settings';
 import * as clients from '../services/clients';
@@ -27,6 +27,7 @@ import * as integration from '../services/integration';
 import * as appts from '../services/appointments';
 import * as officeReport from '../services/officeReport';
 import * as messages from '../services/messages';
+import * as perf from '../services/performance';
 import { riyadhToUtcIso } from '../../shared/dates';
 import { syncEnabled } from '../../sync/engine';
 import { getState as syncState } from '../../sync/local';
@@ -378,11 +379,16 @@ export const REGISTRY = {
       body: z.string().trim().min(1, 'اكتب نص الرسالة').max(50000),
       caseId: S.optId,
       replyTo: S.optId,
+      task: z
+        .object({ dueDate: S.optDate, dueTime: S.optTime, priority: z.enum(PRIORITY_KEYS).default('normal') })
+        .nullish(),
     }),
     (ctx, i) => messages.sendMessage(ctx, i),
   ),
+  'messages.setTaskStatus': def('user', z.object({ messageId: S.id, status: z.enum(['pending', 'in_progress', 'done', 'waiting_other']) }), (ctx, i) => messages.setMailTaskStatus(ctx, i)),
   'messages.archive': def('user', z.object({ id: S.id, archived: z.boolean() }), (ctx, i) => messages.archiveMessage(ctx, i)),
   'messages.markUnread': def('user', byId, (ctx, i) => messages.markUnread(ctx, i)),
+  'performance.summary': def('user', z.object({ period: z.enum(['week', 'month', 'quarter', 'year', 'all']).default('month'), userId: S.optId }), (ctx, i) => perf.performanceSummary(ctx, i), { passive: true }),
   'messages.unreadCount': def('user', empty, (ctx) => messages.unreadCount(ctx), { passive: true }),
   'notes.list': def('user', z.object({ clientId: S.id, caseId: S.optId }), (ctx, i) => notes.listNotes(ctx, i)),
   'notes.save': def('user', S.noteInput, (ctx, i) => notes.saveNote(ctx, i)),

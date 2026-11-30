@@ -809,6 +809,17 @@ CREATE TABLE message_recipients (
 CREATE INDEX idx_msgrcpt_user ON message_recipients(user_id, read_at);
 `,
   },
+  {
+    version: 6,
+    name: 'task mail',
+    // رسالة «مهمة»: لكل مستلم مهمته في جدول المهام؛ وإشعار «تم الإنجاز» يعود للمرسل في السلسلة نفسها
+    sql: `
+ALTER TABLE messages ADD COLUMN kind TEXT NOT NULL DEFAULT 'normal';
+ALTER TABLE message_recipients ADD COLUMN task_id TEXT REFERENCES tasks(id);
+CREATE INDEX idx_msgrcpt_task ON message_recipients(task_id);
+CREATE INDEX idx_tasks_assignee ON tasks(assignee_user_id, status);
+`,
+  },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

@@ -4,6 +4,12 @@ import type { Ctx } from '../context';
 import { uuid } from '../context';
 import { AppError, notFound } from '../errors';
 import { canAccessCase, requireCase, requireUser } from './access';
+import { createTask, setTaskStatus } from './tasks';
+import type { Priority, TaskStatus } from '../../shared/constants';
+
+/** حالات مهمة البريد كما يراها الموظف */
+export const MAIL_TASK_STATUS: Record<string, string> = { done: 'تم الانتهاء', in_progress: 'تحت الإجراء', pending: 'لم تُنجز بعد', waiting_other: 'بانتظار طرف آخر' };
+const STATUS_ICON: Record<string, string> = { done: '✅', in_progress: '⏳', pending: '↩️', waiting_other: '⏸️' };
 
 type Box = 'inbox' | 'sent' | 'archive';
 
@@ -15,6 +21,7 @@ interface Row {
   subject: string;
   body: string;
   to_all: number;
+  kind: string;
   case_id: string | null;
   created_at: string;
   read_at?: string | null;
@@ -76,8 +83,17 @@ export function listMessages(ctx: Ctx, input: { box: Box; query?: string | null 
     toAll: !!r.to_all,
     recipients: (rc.get(r.id) ?? []).map((x) => ({ id: x.id, name: x.name, read: !!x.readAt })),
     unread: input.box !== 'sent' && !r.read_at,
+    kind: r.kind,
     createdAt: r.created_at,
   }));
+}
+
+function taskOf(ctx: Ctx, messageId: string, userId: string) {
+  const t = ctx.db.get<{ id: string; title: string; status: string; due_date: string | null; due_time: string | null; priority: string; completed_at: string | null }>(
+    `SELECT t.id, t.title, t.status, t.due_date, t.due_time, t.priority, t.completed_at FROM message_recipients r JOIN tasks t ON t.id = r.task_id WHERE r.message_id = ? AND r.user_id = ?`,
+    [messageId, userId],
+  );
+  return t ? { id: t.id, title: t.title, status: t.status, dueDate: t.due_date, dueTime: t.due_time, priority: t.priority, completedAt: t.completed_at } : null;
 }
 
 /** يفتح رسالة ويعرض سلسلتها (ما يخص المستخدم منها فقط)، ويعلّمها مقروءة. */
@@ -115,14 +131,20 @@ export function openMessage(ctx: Ctx, input: { id: string }) {
       mine: r.sender_id === me,
       body: r.body,
       toAll: !!r.to_all,
-      recipients: (rc.get(r.id) ?? []).map((x) => ({ id: x.id, name: x.name, readAt: x.readAt })),
+      recipients: (rc.get(r.id) ?? []).map((x) => ({ id: x.id, name: x.name, readAt: x.readAt, task: r.kind === 'task' && r.sender_id === me ? taskOf(ctx, r.id, x.id) : null })),
+      kind: r.kind,
+      // مهمتي في هذه الرسالة (للمستلم)
+      task: r.kind === 'task' && r.sender_id !== me ? taskOf(ctx, r.id, me) : null,
       case: caseLabel(ctx, r.case_id),
       createdAt: r.created_at,
     })),
   };
 }
 
-export function sendMessage(ctx: Ctx, input: { recipientIds: string[]; toAll: boolean; subject: string; body: string; caseId?: string | null; replyTo?: string | null }) {
+export function sendMessage(
+  ctx: Ctx,
+  input: { recipientIds: string[]; toAll: boolean; subject: string; body: string; caseId?: string | null; replyTo?: string | null; task?: { dueDate: string | null; dueTime: string | null; priority: Priority } | null },
+) {
   const me = requireUser(ctx).id;
   const active = ctx.db.all<{ id: string }>('SELECT id FROM users WHERE active = 1 AND id <> ?', [me]).map((r) => r.id);
   let to: string[];
@@ -150,10 +172,28 @@ export function sendMessage(ctx: Ctx, input: { recipientIds: string[]; toAll: bo
   const now = ctx.now().toISOString();
   ctx.db.tx(() => {
     ctx.db.run(
-      'INSERT INTO messages (id, thread_id, reply_to, sender_id, subject, body, to_all, case_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [id, thread ?? id, input.replyTo ?? null, me, subject, input.body, input.toAll ? 1 : 0, input.caseId ?? null, now],
+      'INSERT INTO messages (id, thread_id, reply_to, sender_id, subject, body, to_all, kind, case_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [id, thread ?? id, input.replyTo ?? null, me, subject, input.body, input.toAll ? 1 : 0, input.task ? 'task' : 'normal', input.caseId ?? null, now],
     );
-    for (const u of to) ctx.db.run('INSERT INTO message_recipients (message_id, user_id) VALUES (?, ?)', [id, u]);
+    for (const u of to) {
+      // رسالة «مهمة»: مهمة مستقلة لكل مستلم في جدول المهام (تظهر في «المهام» و«الأداء الوظيفي» والتذكيرات)
+      const taskId = input.task
+        ? createTask(ctx, {
+            title: subject.replace(/^رد:\s*/, '').slice(0, 250),
+            description: input.body,
+            clientId: null,
+            caseId: input.caseId ?? null,
+            stageId: null,
+            hearingId: null,
+            assigneeUserId: u,
+            dueDate: input.task.dueDate,
+            dueTime: input.task.dueTime,
+            priority: input.task.priority,
+            status: 'pending',
+          }).id
+        : null;
+      ctx.db.run('INSERT INTO message_recipients (message_id, user_id, task_id) VALUES (?, ?, ?)', [id, u, taskId]);
+    }
     // عند الرد: السلسلة تعود إلى صندوق الوارد لدى من أرشفها
     if (thread) ctx.db.run(`UPDATE message_recipients SET archived_at = NULL WHERE message_id IN (SELECT id FROM messages WHERE thread_id = ?) AND user_id IN (${to.map(() => '?').join(',')})`, [thread, ...to]);
   });
@@ -182,4 +222,35 @@ export function markUnread(ctx: Ctx, input: { id: string }) {
 export function unreadCount(ctx: Ctx) {
   const me = requireUser(ctx).id;
   return { unread: ctx.db.get<{ n: number }>('SELECT count(*) AS n FROM message_recipients WHERE user_id = ? AND read_at IS NULL AND archived_at IS NULL', [me])!.n };
+}
+
+/** الموظف يحدّث حالة مهمته من الرسالة: تم الانتهاء / تحت الإجراء / لم تُنجز بعد. */
+export function setMailTaskStatus(ctx: Ctx, input: { messageId: string; status: TaskStatus }) {
+  const me = requireUser(ctx).id;
+  const r = ctx.db.get<{ task_id: string | null }>('SELECT task_id FROM message_recipients WHERE message_id = ? AND user_id = ?', [input.messageId, me]);
+  if (!r?.task_id) throw notFound('المهمة');
+  setTaskStatus(ctx, { id: r.task_id, status: input.status });
+  return { ok: true };
+}
+
+/** عند تغيّر حالة مهمة مصدرها البريد (من أي مكان: الرسالة، صفحة المهام، وكيل واتساب) يصل للمرسل إشعار في السلسلة نفسها. */
+export function notifyMailTaskStatus(ctx: Ctx, taskId: string, status: string) {
+  const actor = ctx.user?.id;
+  if (!actor) return;
+  const link = ctx.db.get<{ message_id: string; user_id: string; thread_id: string; sender_id: string; subject: string; title: string }>(
+    `SELECT r.message_id, r.user_id, m.thread_id, m.sender_id, m.subject, t.title FROM message_recipients r JOIN messages m ON m.id = r.message_id JOIN tasks t ON t.id = r.task_id WHERE r.task_id = ?`,
+    [taskId],
+  );
+  // لا إشعار لصاحب الرسالة عن تغيير أجراه بنفسه
+  if (!link || link.sender_id === actor) return;
+  const active = ctx.db.get<{ active: number }>('SELECT active FROM users WHERE id = ?', [link.sender_id]);
+  if (!active?.active) return;
+  const id = uuid();
+  const label = MAIL_TASK_STATUS[status] ?? status;
+  ctx.db.run(
+    "INSERT INTO messages (id, thread_id, reply_to, sender_id, subject, body, to_all, kind, case_id, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, 'task_status', NULL, ?)",
+    [id, link.thread_id, link.message_id, actor, /^رد:/.test(link.subject) ? link.subject : `رد: ${link.subject}`, `${STATUS_ICON[status] ?? ''} ${label}: ${link.title}`.trim(), ctx.now().toISOString()],
+  );
+  ctx.db.run('INSERT INTO message_recipients (message_id, user_id) VALUES (?, ?)', [id, link.sender_id]);
+  ctx.db.run('UPDATE message_recipients SET archived_at = NULL WHERE user_id = ? AND message_id IN (SELECT id FROM messages WHERE thread_id = ?)', [link.sender_id, link.thread_id]);
 }

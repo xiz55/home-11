@@ -78,3 +78,55 @@ describe('البريد الداخلي', () => {
     expect((await callErr(core, s, 'messages.send', { recipientIds: [c1], subject: '', body: 'ن' })).code).toBe('VALIDATION');
   });
 });
+
+describe('رسائل المهام والأداء الوظيفي', () => {
+  const { core, clock } = makeCore();
+  let s = '';
+  const S2 = 'S-p1';
+  let c1 = '';
+
+  beforeAll(async () => {
+    s = (await setupOwner(core)).session;
+    c1 = (await call(core, s, 'users.create', { ...CONSULTANT, permissions: [] })).id;
+    await call(core, S2, 'auth.login', { username: CONSULTANT.username, password: CONSULTANT.password });
+  });
+
+  it('1) رسالة «مهمة»: تُنشأ مهمة للمستلم، ويحدد حالتها فيصل للمرسل إشعار في السلسلة نفسها', async () => {
+    const today = new Date(clock.now().getTime() + 3 * 3600_000).toISOString().slice(0, 10);
+    const r = await call(core, s, 'messages.send', { recipientIds: [c1], subject: 'إعداد لائحة اعتراضية', body: 'أعد اللائحة وأرفقها.', task: { dueDate: today, dueTime: null, priority: 'high' } });
+    const t = await call(core, S2, 'messages.open', { id: r.id });
+    expect(t.messages[0].task).toMatchObject({ status: 'pending', dueDate: today, priority: 'high' });
+    const tasks = await call(core, S2, 'tasks.list', { assigneeUserId: c1 });
+    expect((tasks.items ?? tasks).some((x: { title: string }) => x.title === 'إعداد لائحة اعتراضية')).toBe(true);
+    expect((await call(core, s, 'messages.unreadCount')).unread).toBe(0);
+    await call(core, S2, 'messages.setTaskStatus', { messageId: r.id, status: 'in_progress' });
+    expect((await call(core, s, 'messages.unreadCount')).unread).toBe(1);
+    await call(core, S2, 'messages.setTaskStatus', { messageId: r.id, status: 'done' });
+    const ot = await call(core, s, 'messages.open', { id: r.id });
+    expect(ot.messages.map((m: { body: string }) => m.body)).toEqual(['أعد اللائحة وأرفقها.', '⏳ تحت الإجراء: إعداد لائحة اعتراضية', '✅ تم الانتهاء: إعداد لائحة اعتراضية']);
+    expect(ot.messages[0].recipients[0].task.status).toBe('done');
+    // غير المستلم لا يغيّر حالتها
+    expect((await callErr(core, s, 'messages.setTaskStatus', { messageId: r.id, status: 'pending' })).code).toBe('NOT_FOUND');
+  });
+
+  it('2) إكمال المهمة من صفحة «المهام» يرسل الإشعار أيضًا', async () => {
+    const r = await call(core, s, 'messages.send', { recipientIds: [c1], subject: 'مراجعة العقد', body: 'راجع العقد.', task: { dueDate: '2020-01-01', dueTime: null, priority: 'normal' } });
+    const taskId = (await call(core, S2, 'messages.open', { id: r.id })).messages[0].task.id;
+    await call(core, S2, 'tasks.setStatus', { id: taskId, status: 'done' });
+    const ot = await call(core, s, 'messages.open', { id: r.id });
+    expect(ot.messages.at(-1).body).toBe('✅ تم الانتهاء: مراجعة العقد');
+  });
+
+  it('3) الأداء الوظيفي: صاحب المكتب يرى الجميع، والموظف يرى نفسه فقط؛ المنجز في موعده والمتأخر', async () => {
+    await call(core, s, 'messages.send', { recipientIds: [c1], subject: 'مهمة متأخرة', body: 'ن', task: { dueDate: '2020-01-01', dueTime: null, priority: 'normal' } });
+    const o = await call(core, s, 'performance.summary', { period: 'all' });
+    const p = o.people.find((x: { userId: string }) => x.userId === c1);
+    expect(p).toMatchObject({ total: 3, done: 2, onTime: 1, late: 1, overdue: 1, open: 0, completionRate: 67, onTimeRate: 50 });
+    expect(o.trend.at(-1).done).toBe(2);
+    const mine = await call(core, S2, 'performance.summary', { period: 'month' });
+    expect(mine.people).toHaveLength(1);
+    expect(mine.detail.remaining.map((x: { title: string }) => x.title)).toEqual(['مهمة متأخرة']);
+    expect(mine.detail.completed).toHaveLength(2);
+    expect((await callErr(core, S2, 'performance.summary', { period: 'month', userId: (await call(core, s, 'auth.me')).id })).code).toBe('FORBIDDEN');
+  });
+});

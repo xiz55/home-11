@@ -1,13 +1,22 @@
 // البريد الداخلي: رسائل بين مستخدمي البرنامج — الوارد والمرسل والأرشيف، والردود، واختيار المستلمين أو «الجميع».
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Archive, ArchiveRestore, Inbox, MailPlus, Reply, ReplyAll, Search, Send, Users, Briefcase, MailOpen } from 'lucide-react';
-import { Badge, Button, Empty, ErrorBox, Loading, Select, Tabs, TextArea, TextInput, Ltr, toast } from '../components/ui';
+import { Archive, ArchiveRestore, Inbox, MailPlus, Reply, ReplyAll, Search, Send, Users, Briefcase, MailOpen, ListChecks, CheckCircle2, Clock3, CircleDashed } from 'lucide-react';
+import { Badge, Button, Checkbox, DateInput, Empty, ErrorBox, Loading, Select, Tabs, TextArea, TextInput, TimeInput, Ltr, toast } from '../components/ui';
 import { FormModal, save } from '../forms/common';
 import { api, invalidate } from '../lib/api';
 import { useApi, useForm } from '../lib/hooks';
 import { useSession } from '../lib/session';
-import { fmtDateTime } from '../../shared/dates';
+import { fmtDate, fmtDateTime, fmtTime12 } from '../../shared/dates';
+import { PRIORITIES } from '../../shared/constants';
+
+/** حالات مهمة البريد كما يحددها الموظف */
+export const MAIL_TASK_STATES = [
+  { key: 'done', label: 'تم الانتهاء', icon: CheckCircle2, tone: 'success' },
+  { key: 'in_progress', label: 'تحت الإجراء', icon: Clock3, tone: 'info' },
+  { key: 'pending', label: 'لم تُنجز بعد', icon: CircleDashed, tone: 'neutral' },
+] as const;
+const stateOf = (s: string) => MAIL_TASK_STATES.find((x) => x.key === s) ?? { key: s, label: 'بانتظار طرف آخر', icon: Clock3, tone: 'warning' as const };
 
 type Box = 'inbox' | 'sent' | 'archive';
 
@@ -39,23 +48,23 @@ function ComposeModal({ onClose, reply }: { onClose: () => void; reply?: { reply
   const me = state?.user?.id;
   const users = useApi(() => api('users.assignable', {}), []);
   const cases = useApi(() => api('cases.options', {}), []);
-  const f = useForm({ to: reply?.to ?? ([] as string[]), toAll: false, subject: '', body: '', caseId: '' });
+  const f = useForm({ to: reply?.to ?? ([] as string[]), toAll: false, subject: '', body: '', caseId: '', isTask: false, dueDate: '', dueTime: '', priority: 'normal' });
   const others = (users.data ?? []).filter((u) => u.id !== me);
   const toggle = (id: string) => f.set('to', f.values.to.includes(id) ? f.values.to.filter((x) => x !== id) : [...f.values.to, id]);
   return (
     <FormModal
-      title={reply ? `رد: ${reply.subject.replace(/^رد:\s*/, '')}` : 'رسالة جديدة'}
+      title={reply ? `رد: ${reply.subject.replace(/^رد:\s*/, '')}` : f.values.isTask ? 'مهمة جديدة' : 'رسالة جديدة'}
       size="wide"
       onClose={onClose}
       dirty={f.dirty}
-      submitLabel="إرسال"
+      submitLabel={f.values.isTask ? 'إرسال المهمة' : 'إرسال'}
       onSubmit={async () => {
         if (!f.values.toAll && !f.values.to.length) return void f.setErrors({ recipientIds: 'اختر مستلمًا واحدًا على الأقل أو «الجميع»' });
         if (!reply && !f.values.subject.trim()) return void f.setErrors({ subject: 'اكتب موضوع الرسالة' });
         const r = await save(
           f,
-          () => api('messages.send', { recipientIds: f.values.toAll ? [] : f.values.to, toAll: f.values.toAll, subject: f.values.subject, body: f.values.body, caseId: f.values.caseId || null, replyTo: reply?.replyTo ?? null }),
-          'أُرسلت الرسالة',
+          () => api('messages.send', { recipientIds: f.values.toAll ? [] : f.values.to, toAll: f.values.toAll, subject: f.values.subject, body: f.values.body, caseId: f.values.caseId || null, replyTo: reply?.replyTo ?? null, task: f.values.isTask ? { dueDate: f.values.dueDate || null, dueTime: f.values.dueTime || null, priority: f.values.priority as never } : null }),
+          f.values.isTask ? 'أُرسلت المهمة' : 'أُرسلت الرسالة',
         );
         if (r) {
           invalidate();
@@ -82,6 +91,18 @@ function ComposeModal({ onClose, reply }: { onClose: () => void; reply?: { reply
         {!reply && <TextInput label="الموضوع" required {...f.bind('subject')} onChange={(v) => f.set('subject', v)} maxLength={300} />}
         <TextArea label="الرسالة" required rows={8} {...f.bind('body')} onChange={(v) => f.set('body', v)} maxLength={50000} />
         {!reply && (
+          <div className="task-box">
+            <Checkbox label={<span className="row" style={{ gap: 6 }}><ListChecks size={18} /> مهمة مطلوب إنجازها</span>} checked={f.values.isTask} onChange={(v) => f.set('isTask', v)} hint="تُضاف مهمة لكل مستلم في «المهام»، ويحدد حالتها: تم الانتهاء أو تحت الإجراء أو لم تُنجز بعد، ويصلك إشعار بكل تغيير." />
+            {f.values.isTask && (
+              <div className="grid c3">
+                <DateInput label="موعد الإنجاز" {...f.bind('dueDate')} onChange={(v) => f.set('dueDate', v)} />
+                <TimeInput label="الوقت (اختياري)" {...f.bind('dueTime')} onChange={(v) => f.set('dueTime', v)} />
+                <Select label="الأولوية" value={f.values.priority} onChange={(v) => f.set('priority', v)} options={Object.entries(PRIORITIES).map(([k, v]) => ({ value: k, label: v.label }))} />
+              </div>
+            )}
+          </div>
+        )}
+        {!reply && (
           <Select
             label="ربط بقضية (اختياري)"
             value={f.values.caseId}
@@ -92,6 +113,47 @@ function ComposeModal({ onClose, reply }: { onClose: () => void; reply?: { reply
         )}
       </div>
     </FormModal>
+  );
+}
+
+function MyTask({ messageId, task, onChanged }: { messageId: string; task: { status: string; dueDate: string | null; dueTime: string | null; priority: string }; onChanged: () => void }) {
+  const [busy, setBusy] = useState('');
+  return (
+    <div className="my-task" data-testid="my-task">
+      <div className="row between wrap">
+        <b className="row" style={{ gap: 6 }}><ListChecks size={18} /> مهمة مطلوبة منك</b>
+        <span className="help">
+          {task.dueDate ? <>الموعد: {fmtDate(task.dueDate)}{task.dueTime ? ` — ${fmtTime12(task.dueTime)}` : ''}</> : 'دون موعد محدد'} · الأولوية: {PRIORITIES[task.priority as keyof typeof PRIORITIES]?.label ?? task.priority}
+        </span>
+      </div>
+      <div className="seg-status" role="radiogroup" aria-label="حالة المهمة">
+        {MAIL_TASK_STATES.map((s) => (
+          <button
+            key={s.key}
+            role="radio"
+            aria-checked={task.status === s.key}
+            className={`st ${s.key} ${task.status === s.key ? 'on' : ''}`}
+            disabled={!!busy}
+            onClick={async () => {
+              if (task.status === s.key) return;
+              setBusy(s.key);
+              try {
+                await api('messages.setTaskStatus', { messageId, status: s.key });
+                toast.success(`حُدّثت الحالة: ${s.label} — وصل الإشعار للمرسل`);
+                invalidate();
+                onChanged();
+              } catch (e) {
+                toast.error(e);
+              } finally {
+                setBusy('');
+              }
+            }}
+          >
+            <s.icon size={18} /> {s.label}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -165,7 +227,21 @@ function Thread({ id, box, onDone }: { id: string; box: Box; onDone: () => void 
               <span> — قرأها {m.recipients.filter((r) => r.readAt).length} من {m.recipients.length}</span>
             )}
           </div>
-          <div className="body">{m.body}</div>
+          <div className={`body ${m.kind === 'task_status' ? 'status-note' : ''}`}>{m.body}</div>
+          {m.task && <MyTask messageId={m.id} task={m.task} onChanged={q.reload} />}
+          {m.mine && m.kind === 'task' && (
+            <div className="task-progress">
+              <b>حالة المهمة:</b>
+              {m.recipients.map((r) => {
+                const st = r.task ? stateOf(r.task.status) : null;
+                return (
+                  <span key={r.id} className="row" style={{ gap: 6 }}>
+                    {r.name}: {st ? <Badge tone={st.tone} dot>{st.label}</Badge> : '—'}
+                  </span>
+                );
+              })}
+            </div>
+          )}
           {m.case && (
             <button className="case-link" onClick={() => navigate(`/cases/${m.case!.id}`)}>
               <Briefcase size={16} /> <Ltr>{m.case.fileNo}</Ltr> — {m.case.title}
@@ -232,7 +308,7 @@ export function MessagesPage() {
                       {box === 'sent' ? `إلى: ${m.toAll ? 'الجميع' : m.recipients.map((r) => r.name).join('، ')}` : m.senderName}
                     </span>
                     <span className="when">{shortTime(m.createdAt)}</span>
-                    <span className="subj">{m.subject}</span>
+                    <span className="subj">{m.kind === 'task' && <ListChecks size={15} className="kind-ic" aria-label="مهمة" />} {m.subject}</span>
                     <span className="prev">{m.preview}</span>
                     {box === 'sent' && m.recipients.length > 0 && (
                       <Badge tone={m.recipients.every((r) => r.read) ? 'success' : 'neutral'}>

@@ -584,3 +584,43 @@ pre.snippet { direction: ltr; text-align: left; background: #F4F5F6; border: 1px
   .mailbox:not(.has-open) .mail-read { display: none; }
   .mail-back { display: inline-flex; margin-bottom: 8px; }
 }
+.task-box { border: 1px dashed var(--border); border-radius: var(--r-control); padding: 12px 14px; background: var(--bg); }
+.task-box .grid { margin-top: 10px; }
+.my-task { margin-top: 12px; padding: 12px 14px; border-radius: var(--r-control); background: var(--selected-bg); display: flex; flex-direction: column; gap: 10px; }
+.seg-status { display: flex; flex-wrap: wrap; gap: 8px; }
+.seg-status .st { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; border-radius: 20px; border: 1px solid var(--border); background: var(--surface); font: inherit; cursor: pointer; color: var(--text); }
+.seg-status .st.on.done { background: var(--success-bg); border-color: var(--success-text); color: var(--success-text); font-weight: 600; }
+.seg-status .st.on.in_progress { background: var(--info-bg); border-color: var(--info-text); color: var(--info-text); font-weight: 600; }
+.seg-status .st.on.pending { background: var(--neutral-bg); border-color: var(--neutral-text); color: var(--neutral-text); font-weight: 600; }
+.task-progress { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.msg .status-note { font-weight: 600; }
+.kind-ic { vertical-align: -2px; color: var(--primary); }
+
+/* الأداء الوظيفي — رسوم */
+.viz { position: relative; }
+.viz-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 12px; font-size: var(--fs-help); color: var(--text-2); }
+.viz-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-inline-end: 4px; }
+.viz-tip { position: absolute; z-index: 5; transform: translate(-50%, calc(-100% - 12px)); background: var(--text); color: #fff; padding: 6px 10px; border-radius: 8px; font-size: 13px; white-space: nowrap; pointer-events: none; box-shadow: var(--shadow-pop); }
+.hbars { display: flex; flex-direction: column; gap: 6px; }
+.hbar-row { display: grid; grid-template-columns: minmax(90px, 160px) 1fr 48px; align-items: center; gap: 10px; padding: 6px 8px; border: 0; border-radius: 8px; background: none; font: inherit; color: inherit; text-align: right; cursor: pointer; }
+.hbar-row:hover, .hbar-row.sel { background: var(--row-hover); }
+.hbar-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.hbar-track { display: block; height: 20px; }
+.hbar-fill { display: flex; gap: 2px; height: 20px; min-width: 4px; }
+.hbar-fill .seg { display: block; height: 100%; min-width: 3px; }
+.hbar-fill .seg:first-child { border-radius: 0 0 0 0; }
+.hbar-fill .seg:last-child { border-radius: 4px 0 0 4px; }
+.hbar-val { font-weight: 600; text-align: left; }
+.cols { position: relative; padding-inline-start: 28px; }
+.cols-grid { position: absolute; inset-inline: 0; top: 0; }
+.cols-grid .gl { position: absolute; inset-inline: 28px 0; border-top: 1px solid #e7e7e7; }
+.cols-grid .gl span { position: absolute; inset-inline-start: -28px; top: -9px; font-size: 12px; color: var(--text-2); width: 22px; text-align: left; }
+.cols-bars { position: relative; display: flex; align-items: flex-end; gap: 4px; margin-inline-start: 0; }
+.col-slot { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+.col { width: min(24px, 70%); background: #257de0; border-radius: 4px 4px 0 0; cursor: default; }
+.col-val { position: absolute; font-size: 12px; font-weight: 600; }
+.col-x { position: absolute; bottom: -22px; font-size: 11px; color: var(--text-2); white-space: nowrap; }
+.perf-tasks li button { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 10px 4px; border: 0; border-bottom: 1px solid var(--border); background: none; text-align: right; font: inherit; color: inherit; cursor: pointer; }
+.perf-tasks li button:hover { background: var(--row-hover); }
+.perf-tasks .m { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+tr.selected td { background: var(--selected-bg); }

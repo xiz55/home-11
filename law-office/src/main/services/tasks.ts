@@ -24,6 +24,7 @@ export function taskAccessSql(ctx: Ctx, alias = 't'): { sql: string; params: Rec
   };
 }
 import { syncTaskReminder } from './reminders';
+import { notifyMailTaskStatus } from './messages';
 
 interface TaskInput {
   title: string;
@@ -160,6 +161,7 @@ export function updateTask(ctx: Ctx, input: TaskInput & { id: string }) {
     );
     if (t.assigneeUserId && t.caseId) grantCase(ctx, t.assigneeUserId, t.caseId);
     syncTaskReminder(ctx, input.id);
+    if (old.status !== t.status) notifyMailTaskStatus(ctx, input.id, t.status);
     logActivity(ctx, {
       action: old.status !== t.status ? 'status' : 'update',
       entityType: 'task',
@@ -184,6 +186,7 @@ export function setTaskStatus(ctx: Ctx, input: { id: string; status: TaskStatus 
       { id: input.id, status: input.status, uid: ctx.user!.id, now },
     );
     syncTaskReminder(ctx, input.id);
+    if (t.status !== input.status) notifyMailTaskStatus(ctx, input.id, input.status);
     logActivity(ctx, { action: 'status', entityType: 'task', entityId: input.id, caseId: t.case_id, clientId: t.client_id, summary: `حالة المهمة «${t.title}»: ${TASK_STATUSES[input.status].label}` });
   });
   return { ok: true };
