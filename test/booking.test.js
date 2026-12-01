@@ -1246,3 +1246,15 @@ test('رقم الترخيص وموقع المكتب على الخريطة في �
   assert.equal(fl.type, 'error');
   assert.equal(S.getSetting('office_map_url'), 'https://maps.app.goo.gl/AbC123');
 });
+
+test('التجربة الافتتاحية ثلاثية الأبعاد: الصفحة والملف المبني متاحان', async () => {
+  const r = await fetch(`${base}/intro`);
+  assert.equal(r.status, 200);
+  const page = await r.text();
+  assert.match(page, /<html lang="ar" dir="rtl">/);
+  assert.match(page, /\/js\/intro\.bundle\.js/);
+  assert.match(page, /ترخيص المحاماة رقم: <span dir="ltr">481664/);
+  const js = await fetch(`${base}/js/intro.bundle.js`);
+  assert.equal(js.status, 200);
+  assert.ok((await js.text()).length > 100000, 'Three.js مضمّن في الملف المبني');
+});

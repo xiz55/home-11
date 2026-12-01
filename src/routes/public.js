@@ -1,4 +1,5 @@
 'use strict';
+const path = require('node:path');
 const express = require('express');
 const config = require('../config');
 const S = require('../settings');
@@ -80,6 +81,9 @@ router.get('/', (req, res) => {
   }
   res.type('html').send(renderHome({ upgrade }));
 });
+
+// تجربة افتتاحية ثلاثية الأبعاد (WebGL)
+router.get('/intro', (req, res) => res.sendFile(path.join(config.ROOT, 'public', 'intro.html')));
 
 // ===================== واجهة المجانية =====================
 router.get('/api/free/days', apiLimiter, (req, res) => {
