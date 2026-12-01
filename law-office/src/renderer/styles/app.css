@@ -651,3 +651,12 @@ button.col-slot.sel .col-x { color: var(--text); font-weight: 700; }
 .thread-head h2 .kind-tag { font-size: 13px; vertical-align: 3px; }
 .deadline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); }
 .deadline.late { border-color: var(--danger-text); }
+/* قائمة ⋮ في آخر الصف */
+.row-menu { display: inline-flex; }
+.row-menu-btn { width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--text-2); cursor: pointer; }
+.row-menu-btn:hover, .row-menu-btn[aria-expanded="true"] { background: var(--row-hover); border-color: var(--border); color: var(--text); }
+.row-menu-btn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.row-menu-pop { position: fixed; min-width: 160px; z-index: 90; }
+.menu button.danger, .menu button.danger svg { color: var(--danger-text); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+table.data td.col-menu, table.data th.col-menu { width: 52px; padding-inline: 4px; text-align: center; }

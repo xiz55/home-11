@@ -9,6 +9,8 @@ import { LastActionCell, NextEventCell } from '../lib/display';
 import { CASE_STATUSES, FOLLOW_STATUSES, PRIORITIES } from '../../shared/constants';
 import { CaseForm } from '../forms/clientCase';
 import { optsFrom } from '../forms/common';
+import { RowMenu, menuColumn } from '../components/RowMenu';
+import { EditRecord } from '../forms/editLoaders';
 
 export function CasesPage() {
   const [sp] = useSearchParams();
@@ -22,6 +24,7 @@ export function CasesPage() {
   const { lookup, users, can } = useSession();
   const navigate = useNavigate();
   const [add, setAdd] = useState(false);
+  const [editId, setEditId] = useState<string | null>(null);
   const list = useApi(
     () => api('cases.list', { q: dq || null, status: (status || null) as never, followStatus: (follow || null) as never, caseType: caseType || null, responsibleUserId: resp || null, archived }),
     [dq, status, follow, caseType, resp, archived],
@@ -84,10 +87,12 @@ export function CasesPage() {
               { key: 'resp', header: 'المسؤول', sortValue: (r) => r.responsible ?? '', render: (r) => r.responsible ?? '—' },
               { key: 'last', header: 'آخر إجراء', sortValue: (r) => r.lastAction?.at ?? '', render: (r) => <LastActionCell a={r.lastAction} /> },
               { key: 'next', header: 'التالي', sortValue: (r) => r.nextEvent?.at ?? 'z', render: (r) => <NextEventCell ev={r.nextEvent} /> },
+              menuColumn<NonNullable<typeof list.data>[number]>((r) => <RowMenu type="case" id={r.id} name={`${r.title} (${r.fileNo})`} onEdit={() => setEditId(r.id)} />),
             ]}
           />
         )}
       </section>
+      {editId && <EditRecord type="case" id={editId} onClose={() => setEditId(null)} />}
       {add && <CaseForm onClose={() => setAdd(false)} onSaved={(id) => navigate(`/cases/${id}`)} />}
     </div>
   );

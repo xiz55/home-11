@@ -14,6 +14,7 @@ import { DocumentAttachForm } from '../forms/docs';
 import { DocumentBrowser } from '../components/viewer';
 import { optsFrom } from '../forms/common';
 import type { MethodOutput } from '../../main/ipc/registry';
+import { RowMenu, menuColumn } from '../components/RowMenu';
 
 export function TasksPage() {
   const [sp] = useSearchParams();
@@ -89,6 +90,7 @@ export function TasksPage() {
                   </select>
                 ),
               },
+              menuColumn<NonNullable<typeof list.data>[number]>((r) => <RowMenu type="task" id={r.id} name={r.title} onEdit={() => setEdit(r)} />),
             ]}
           />
         )}

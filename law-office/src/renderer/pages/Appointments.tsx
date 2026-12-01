@@ -18,6 +18,8 @@ import { APPT_METHODS, CONSULT_STATUSES, MEETING_ITEM_KINDS, MEETING_STATUSES, O
 import { fmtAmount } from '../../shared/money';
 import { fmtDate, todayRiyadh } from '../../shared/dates';
 import type { MethodOutput } from '../../main/ipc/registry';
+import { RowMenu, menuColumn } from '../components/RowMenu';
+import { EditRecord } from '../forms/editLoaders';
 
 type Tab = 'consultations' | 'meetings';
 type CRow = MethodOutput<'consultations.list'>[number];
@@ -58,6 +60,7 @@ export function AppointmentsPage() {
   const [status, setStatus] = useState('');
   const [pay, setPay] = useState('');
   const [add, setAdd] = useState<null | Tab>(null);
+  const [editAppt, setEditAppt] = useState<null | { type: 'consultation' | 'meeting'; id: string }>(null);
   const today = todayRiyadh();
   const ov = useApi(() => api('appointments.overview', {}), []);
   const filters = {
@@ -209,6 +212,7 @@ export function AppointmentsPage() {
                         { key: 'rem', header: 'المتبقي', sortValue: (r: CRow) => r.finance?.remaining ?? -1, render: (r: CRow) => <div><Money v={r.finance?.remaining === null ? null : Math.max(r.finance?.remaining ?? 0, 0)} /><div><PayBadge f={r.finance} /></div></div> },
                       ]
                     : []),
+                  menuColumn((r: CRow) => <RowMenu type="consultation" id={r.id} name={r.title} onEdit={canManage ? () => setEditAppt({ type: 'consultation', id: r.id }) : undefined} />),
                 ]}
               />
             )
@@ -238,11 +242,13 @@ export function AppointmentsPage() {
                       { key: 'rem', header: 'المتبقي', render: (r: MRow) => (r.finance ? <div><Money v={Math.max(r.finance.remaining ?? 0, 0)} /><div><PayBadge f={r.finance} /></div></div> : <span className="muted">—</span>) },
                     ]
                   : []),
+                menuColumn((r: MRow) => <RowMenu type="meeting" id={r.id} name={r.title} onEdit={canManage ? () => setEditAppt({ type: 'meeting', id: r.id }) : undefined} />),
               ]}
             />
           )}
         </section>
       )}
+      {editAppt && <EditRecord type={editAppt.type} id={editAppt.id} onClose={() => setEditAppt(null)} />}
       {add === 'consultations' && <ConsultationForm onClose={() => setAdd(null)} onSaved={(id) => navigate(`/appointments/consultations/${id}`)} />}
       {add === 'meetings' && <MeetingForm onClose={() => setAdd(null)} onSaved={(id) => navigate(`/appointments/meetings/${id}`)} />}
     </div>

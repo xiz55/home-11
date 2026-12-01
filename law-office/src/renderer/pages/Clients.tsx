@@ -18,6 +18,8 @@ import { optsFrom } from '../forms/common';
 import { AdjustmentForm, ConsultationForm } from '../forms/appointments';
 import { ReasonForm } from '../forms/litigation';
 import type { MethodOutput } from '../../main/ipc/registry';
+import { RowMenu, menuColumn } from '../components/RowMenu';
+import { EditRecord } from '../forms/editLoaders';
 
 export function ClientsPage() {
   const [q, setQ] = useState('');
@@ -26,6 +28,7 @@ export function ClientsPage() {
   const dq = useDebounced(q, 250);
   const { can } = useSession();
   const [add, setAdd] = useState(false);
+  const [editId, setEditId] = useState<string | null>(null);
   const navigate = useNavigate();
   const list = useApi(() => api('clients.list', { q: dq || null, kind: (kind || null) as never, status: (status || null) as never }), [dq, kind, status]);
   return (
@@ -73,10 +76,12 @@ export function ClientsPage() {
               { key: 'cases', header: 'القضايا', sortValue: (r) => r.caseCount, render: (r) => <span><Ltr>{r.caseCount}</Ltr> {r.openCaseCount > 0 && <span className="sub">({r.openCaseCount} مفتوحة)</span>}</span> },
               { key: 'next', header: 'الجلسة القادمة', sortValue: (r) => r.nextHearingAt ?? '', render: (r) => <When at={r.nextHearingAt} /> },
               { key: 'status', header: 'الحالة', sortValue: (r) => r.status, render: (r) => <StatusBadge map={CLIENT_STATUSES} value={r.status} /> },
+              menuColumn<NonNullable<typeof list.data>[number]>((r) => <RowMenu type="client" id={r.id} name={r.name} onEdit={() => setEditId(r.id)} />),
             ]}
           />
         )}
       </section>
+      {editId && <EditRecord type="client" id={editId} onClose={() => setEditId(null)} />}
       {add && <ClientForm onClose={() => setAdd(false)} onSaved={(id) => navigate(`/clients/${id}`)} />}
     </div>
   );

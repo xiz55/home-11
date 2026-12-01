@@ -136,6 +136,21 @@ describe('خادم المكتب المحلي: الماك يتزامن مع جه�
     expect(sentBox.find((x: { id: string }) => x.id === sent.id).recipients[0].read).toBe(true);
   });
 
+  it('3c. الحذف من الماك (مهمة) يصل جهاز المكتب، والحذف في المكتب يصل الماك', async () => {
+    const t = await call(M.core, 'S-M2', 'tasks.create', { title: 'مهمة تُحذف من الماك', caseId: ids.laborId, priority: 'normal', status: 'pending' });
+    await mac.syncNow();
+    expect(A.core.db.get('SELECT 1 AS x FROM tasks WHERE id = ?', [t.id])).toBeTruthy();
+    await call(M.core, 'S-M2', 'records.delete', { type: 'task', id: t.id });
+    await mac.syncNow();
+    expect(A.core.db.get('SELECT 1 AS x FROM tasks WHERE id = ?', [t.id])).toBeUndefined();
+    const c = await call(A.core, 'S-A', 'clients.create', { kind: 'individual', name: 'عميل يُحذف من المكتب', phone: '0500000077' });
+    await mac.syncNow();
+    expect(M.core.db.get('SELECT 1 AS x FROM clients WHERE id = ?', [c.id])).toBeTruthy();
+    await call(A.core, 'S-A', 'records.delete', { type: 'client', id: c.id });
+    await mac.syncNow();
+    expect(M.core.db.get('SELECT 1 AS x FROM clients WHERE id = ?', [c.id])).toBeUndefined();
+  });
+
   it('4. تعديل النص نفسه من الجهازين: يحفظ جهاز المكتب نسخته، ويسجل الماك النسختين للمراجعة', async () => {
     const getC = async (core: typeof A.core, s: string) => (await call(core, s, 'clients.get', { id: ids.clientId })).client;
     await call(A.core, 'S-A', 'clients.update', { ...(await getC(A.core, 'S-A')), id: ids.clientId, notes: 'نسخة المكتب' });

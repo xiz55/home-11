@@ -70,7 +70,7 @@ jobs:
           export LAWOFFICE_EXEC="$PWD/release/${{ matrix.appdir }}/LawOfficeManager.app/Contents/MacOS/LawOfficeManager"
           export LAWOFFICE_MCP_SCRIPT="$PWD/release/${{ matrix.appdir }}/LawOfficeManager.app/Contents/Resources/app.asar.unpacked/dist/mcp/server.js"
           npx playwright install chromium
-          node --test --test-reporter=spec tests/e2e/journey.e2e.mjs tests/e2e/appointments.e2e.mjs tests/e2e/cloud-ui.e2e.mjs tests/e2e/hub.e2e.mjs tests/e2e/assistant.e2e.mjs tests/e2e/messages.e2e.mjs
+          node --test --test-reporter=spec tests/e2e/journey.e2e.mjs tests/e2e/appointments.e2e.mjs tests/e2e/cloud-ui.e2e.mjs tests/e2e/hub.e2e.mjs tests/e2e/assistant.e2e.mjs tests/e2e/messages.e2e.mjs tests/e2e/rowmenu.e2e.mjs
       - name: Install from the DMG into ~/Applications, launch and verify
         run: |
           NAME="مكتب المحامي محمد إبراهيم الشهراني للمحاماة"
