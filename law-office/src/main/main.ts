@@ -590,6 +590,11 @@ process.on('uncaughtException', (e) => appendLog(paths, `uncaught: ${e.stack ?? 
 process.on('unhandledRejection', (e) => appendLog(paths, `unhandled: ${(e as Error)?.stack ?? e}`));
 
 app.on('second-instance', () => {
+  // على ماك يبقى البرنامج يعمل بعد إغلاق نافذته: فتحه مرة أخرى ينشئ النافذة من جديد
+  if (!mainWindow && core) {
+    createWindow();
+    return;
+  }
   if (mainWindow) {
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.show();
