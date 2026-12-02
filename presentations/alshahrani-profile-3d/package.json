@@ -1,0 +1,8 @@
+{
+  "name": "alshahrani-profile-3d",
+  "private": true,
+  "description": "بروفايل مكتب المحامي محمد إبراهيم الشهراني — تجربة ثلاثية الأبعاد بالتمرير",
+  "scripts": { "build": "node build.mjs" },
+  "dependencies": { "three": "0.187.0", "gsap": "3.15.1" },
+  "devDependencies": { "esbuild": "0.28.2" }
+}
