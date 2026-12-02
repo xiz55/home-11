@@ -9,6 +9,7 @@ import { useApi, useForm } from '../lib/hooks';
 import { useSession } from '../lib/session';
 import { fmtDate, fmtDateTime, fmtTime12 } from '../../shared/dates';
 import { PRIORITIES } from '../../shared/constants';
+import { When, DateH } from '../lib/display';
 
 /** حالات مهمة البريد كما يحددها الموظف */
 export const MAIL_TASK_STATES = [
@@ -168,7 +169,7 @@ function MyTask({ messageId, task, onChanged }: { messageId: string; task: { sta
       <div className={`deadline ${task.late ? 'late' : ''}`}>
         <AlarmClock size={18} />
         <span>
-          آخر مهلة: <b>{task.dueDate ? <>{fmtDate(task.dueDate)}{task.dueTime ? ` — الساعة ${fmtTime12(task.dueTime)}` : ''}</> : 'دون مهلة'}</b>
+          آخر مهلة: <b>{task.dueDate ? <><DateH date={task.dueDate} />{task.dueTime ? ` — الساعة ${fmtTime12(task.dueTime)}` : ''}</> : 'دون مهلة'}</b>
         </span>
         {task.deadline && task.status !== 'done' && <Badge tone={task.late ? 'danger' : 'info'} dot>{task.late ? 'انتهت المهلة — تُحسب متأخرة' : remainingText(task.deadline)}</Badge>}
         {task.status === 'done' && <Badge tone={task.late ? 'warning' : 'success'} dot>{task.late ? 'أُنجزت بعد المهلة' : 'أُنجزت في موعدها'}</Badge>}
@@ -266,7 +267,7 @@ function Thread({ id, box, onDone }: { id: string; box: Box; onDone: () => void 
         <article key={m.id} className={`msg ${m.mine ? 'mine' : ''}`}>
           <header>
             <b>{m.mine ? 'أنت' : m.senderName}</b>
-            <span className="muted">{fmtDateTime(m.createdAt)}</span>
+            <span className="muted"><When at={m.createdAt} /></span>
           </header>
           <div className="to help">
             إلى: {m.toAll ? 'الجميع' : m.recipients.map((r) => r.name).join('، ')}

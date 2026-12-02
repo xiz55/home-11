@@ -7,6 +7,7 @@ import { api } from '../lib/api';
 import { useApi } from '../lib/hooks';
 import { useSession } from '../lib/session';
 import { fmtDate, fmtDateTime, monthName } from '../../shared/dates';
+import { When } from '../lib/display';
 import { PRIORITIES, TASK_STATUSES } from '../../shared/constants';
 
 const monthLabel = (m: string) => `${monthName(Number(m.slice(5, 7)))} ${m.slice(0, 4)}`;
@@ -151,7 +152,7 @@ function TaskList({ items, empty }: { items: { id: string; title: string; status
               {t.state === 'onTime' && <Badge tone="success" dot>في موعدها</Badge>}
               {t.state === 'open' && <Badge tone={t.status === 'in_progress' ? 'info' : 'neutral'} dot>{t.status === 'in_progress' ? 'تحت الإجراء' : t.status === 'pending' ? 'لم تُنجز بعد' : TASK_STATUSES[t.status as keyof typeof TASK_STATUSES]?.label}</Badge>}
               {t.priority === 'urgent' || t.priority === 'high' ? <Badge tone={PRIORITIES[t.priority].tone}>{PRIORITIES[t.priority].label}</Badge> : null}
-              <span className="help">{t.deadline ? `آخر مهلة ${fmtDateTime(t.deadline)}` : 'دون مهلة'}{t.completedAt ? ` · أُنجزت ${fmtDateTime(t.completedAt)}` : ''}{t.fileNo ? ` · ${t.fileNo}` : ''}</span>
+              <span className="help">{t.deadline ? <>آخر مهلة <When at={t.deadline} /></> : 'دون مهلة'}{t.completedAt ? ` · أُنجزت ${fmtDateTime(t.completedAt)}` : ''}{t.fileNo ? ` · ${t.fileNo}` : ''}</span>
             </span>
           </button>
         </li>

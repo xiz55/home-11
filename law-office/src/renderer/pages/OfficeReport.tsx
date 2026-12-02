@@ -9,6 +9,7 @@ import { useSession } from '../lib/session';
 import { fmtAmount } from '../../shared/money';
 import { fmtDate, fmtDateTime, todayRiyadh } from '../../shared/dates';
 import type { MethodOutput } from '../../main/ipc/registry';
+import { DateH, When } from '../lib/display';
 
 type Report = MethodOutput<'reports.office'>;
 type Section = Report['sections'][number];
@@ -28,8 +29,8 @@ function cellText(kind: string, v: string | number | null | undefined) {
   if (v === null || v === undefined || v === '') return <span className="nr">غير مسجل</span>;
   if (kind === 'money') return <Ltr>{fmtAmount(Number(v))}</Ltr>;
   if (kind === 'number') return <Ltr>{v}</Ltr>;
-  if (kind === 'date') return <Ltr>{fmtDate(String(v))}</Ltr>;
-  if (kind === 'datetime') return <bdi dir="rtl">{fmtDateTime(String(v))}</bdi>;
+  if (kind === 'date') return <DateH date={String(v)} />;
+  if (kind === 'datetime') return <bdi dir="rtl"><When at={String(v)} /></bdi>;
   return <span className="text-pre">{String(v)}</span>;
 }
 
@@ -206,7 +207,7 @@ function ReportView({ report: r, open, columns, toggleCol }: { report: Report; o
             <span className="conf-badge"><ShieldAlert size={14} /> {r.meta.confidential}</span>
           </div>
           <div className="row wrap help" style={{ gap: 14 }}>
-            <span>الاستخراج: <bdi dir="rtl">{fmtDateTime(r.meta.generatedAt)}</bdi></span>
+            <span>الاستخراج: <bdi dir="rtl"><When at={r.meta.generatedAt} /></bdi></span>
             <span>{r.meta.periodLabel}</span>
             <span>أنشأه: {r.meta.generatedBy}</span>
             <span>المرشحات: {r.meta.filters.length ? r.meta.filters.join('، ') : 'بدون'}</span>

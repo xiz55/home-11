@@ -17,6 +17,7 @@ import { fmtDate, fmtDateTime, todayRiyadh } from '../../shared/dates';
 import { fmtAmount } from '../../shared/money';
 import { FormModal, optsFrom, save, useCaseLinks, useUsersOptions } from './common';
 import type { MethodOutput } from '../../main/ipc/registry';
+import { DateH } from '../lib/display';
 
 type Hearing = MethodOutput<'hearings.list'>[number];
 type Stage = MethodOutput<'cases.get'>['stages'][number];
@@ -345,7 +346,7 @@ export function CloseCaseForm({ caseId, canFees, onClose }: { caseId: string; ca
               <li>
                 <strong>الأعمال المتبقية:</strong> {cl.data.openTasks.length} مهمة مفتوحة، {cl.data.upcomingHearings.length} جلسة قادمة، {cl.data.openDeadlines.length} موعد إجرائي قائم
                 {cl.data.openTasks.slice(0, 5).map((t) => (
-                  <div key={t.id} className="help">• {t.title} {t.due_date && <Ltr>{fmtDate(t.due_date)}</Ltr>}</div>
+                  <div key={t.id} className="help">• {t.title} {t.due_date && <DateH date={t.due_date} />}</div>
                 ))}
               </li>
               <li>

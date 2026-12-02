@@ -6,7 +6,7 @@ import { Alert, Badge, Button, Card, DataTable, Empty, ErrorBox, KV, Loading, Se
 import { api, invalidate } from '../lib/api';
 import { useApi, useDebounced } from '../lib/hooks';
 import { useSession } from '../lib/session';
-import { EVENT_KIND, LastActionCell, NextEventCell, When } from '../lib/display';
+import { EVENT_KIND, LastActionCell, NextEventCell, When, DateH } from '../lib/display';
 import { CONSULT_STATUSES, MEETING_STATUSES, PAY_STATUSES, CLIENT_RELATIONS, CASE_STATUSES, CLIENT_KINDS, CLIENT_STATUSES, COMM_CHANNELS, CONTRACT_KINDS, CONTRACT_STATUSES, FEE_TYPES, FOLLOW_STATUSES, POA_STATUSES } from '../../shared/constants';
 import { fmtAmount } from '../../shared/money';
 import { fmtDate } from '../../shared/dates';
@@ -349,7 +349,7 @@ export function ClientProfilePage() {
                 <KV
                   items={[
                     ['رقم العقد', k.contractNo && <Ltr>{k.contractNo}</Ltr>],
-                    ['المدة', (k.startDate || k.endDate) && <Ltr>{[k.startDate && fmtDate(k.startDate), k.endDate && fmtDate(k.endDate)].filter(Boolean).join(' — ')}</Ltr>],
+                    ['المدة', (k.startDate || k.endDate) && <span>{k.startDate && <DateH date={k.startDate} />}{k.startDate && k.endDate && ' — '}{k.endDate && <DateH date={k.endDate} />}</span>],
                     ['النطاق', <div className="long-text">{k.scope}</div>],
                     ['القضايا المشمولة', k.cases.length ? <div className="chip-list">{k.cases.map((x) => (x.accessible ? <Link key={x.id} to={`/cases/${x.id}`}><Badge tone="outline">{x.fileNo} — {x.title}</Badge></Link> : <Badge key={x.id} tone="neutral">{x.fileNo}</Badge>))}</div> : 'لم يُربط بقضايا محددة'],
                     ['نوع الأتعاب', FEE_TYPES[k.feeType].label],
@@ -384,8 +384,8 @@ export function ClientProfilePage() {
                 <KV
                   items={[
                     ['جهة الإصدار', x.issuer],
-                    ['تاريخ الإصدار', x.issuedOn && <Ltr>{fmtDate(x.issuedOn)}</Ltr>],
-                    ['تاريخ الانتهاء', x.expiresOn && <Ltr>{fmtDate(x.expiresOn)}</Ltr>],
+                    ['تاريخ الإصدار', x.issuedOn && <DateH date={x.issuedOn} />],
+                    ['تاريخ الانتهاء', x.expiresOn && <DateH date={x.expiresOn} />],
                     ['التاريخ الهجري', x.hijriText],
                     ['النطاق المسجل', <div className="long-text">{x.scope}</div>],
                     ['الوكلاء', x.agents],
@@ -430,7 +430,7 @@ export function ClientProfilePage() {
               <ul className="list-plain">
                 {p.communications.map((m) => (
                   <li key={m.id}>
-                    <div className="row wrap" style={{ gap: 6 }}><Badge tone="outline">{COMM_CHANNELS[m.channel].label}</Badge><Ltr>{fmtDate(m.occurredOn)}</Ltr>{m.contactPerson && <span>— {m.contactPerson}</span>}</div>
+                    <div className="row wrap" style={{ gap: 6 }}><Badge tone="outline">{COMM_CHANNELS[m.channel].label}</Badge><DateH date={m.occurredOn} />{m.contactPerson && <span>— {m.contactPerson}</span>}</div>
                     <div className="long-text">{m.summary}</div>
                     <div className="help">سجّله {m.byName}</div>
                   </li>
@@ -516,7 +516,7 @@ function ClientFees({ clientId, p, onPay, onExpense }: { clientId: string; p: Pr
           rowKey={(r) => r.id}
           empty="لا توجد دفعات"
           columns={[
-            { key: 'date', header: 'التاريخ', sortValue: (r) => r.paidOn, render: (r) => <Ltr>{fmtDate(r.paidOn)}</Ltr> },
+            { key: 'date', header: 'التاريخ', sortValue: (r) => r.paidOn, render: (r) => <DateH date={r.paidOn} /> },
             { key: 'contract', header: 'العقد / البند', sortValue: (r) => r.contractTitle, render: (r) => `${r.contractTitle}${r.feeItemTitle ? ' / ' + r.feeItemTitle : ''}` },
             { key: 'amount', header: 'المبلغ', sortValue: (r) => r.amount, render: (r) => <Ltr>{fmtAmount(r.amount)}</Ltr> },
             { key: 'kind', header: 'النوع', sortValue: (r) => (r.isAdvance ? 0 : 1), render: (r) => (r.isAdvance ? <Badge tone="info">مقدم</Badge> : <Badge tone="outline">دفعة</Badge>) },
@@ -546,11 +546,11 @@ function ClientFees({ clientId, p, onPay, onExpense }: { clientId: string; p: Pr
           rowKey={(r) => r.id}
           empty="لا توجد مصاريف"
           columns={[
-            { key: 'date', header: 'التاريخ', sortValue: (r) => r.spentOn, render: (r) => <Ltr>{fmtDate(r.spentOn)}</Ltr> },
+            { key: 'date', header: 'التاريخ', sortValue: (r) => r.spentOn, render: (r) => <DateH date={r.spentOn} /> },
             { key: 'title', header: 'البيان', sortValue: (r) => r.title },
             { key: 'case', header: 'الملف', sortValue: (r) => r.caseFileNo ?? '', render: (r) => <Ltr>{r.caseFileNo}</Ltr> },
             { key: 'amount', header: 'المبلغ', sortValue: (r) => r.amount, render: (r) => <Ltr>{fmtAmount(r.amount)}</Ltr> },
-            { key: 'rec', header: 'الاسترداد', render: (r) => (r.recoverable ? (r.reimbursedOn ? <Badge tone="success">سُدد <Ltr>{fmtDate(r.reimbursedOn)}</Ltr></Badge> : <Badge tone="warning">يُسترد — لم يُسدد</Badge>) : <Badge>على المكتب</Badge>) },
+            { key: 'rec', header: 'الاسترداد', render: (r) => (r.recoverable ? (r.reimbursedOn ? <Badge tone="success">سُدد <DateH date={r.reimbursedOn} /></Badge> : <Badge tone="warning">يُسترد — لم يُسدد</Badge>) : <Badge>على المكتب</Badge>) },
           ]}
         />
       </Card>

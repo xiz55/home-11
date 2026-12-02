@@ -12,6 +12,7 @@ import { APPT_METHODS, CONSULT_STATUSES, MEETING_STATUSES, MEETING_ITEM_KINDS, P
 import { addDays, fmtDateTime, riyadhToUtcIso, todayRiyadh, utcIsoToRiyadh } from '../../shared/dates';
 import { fmtAmount } from '../../shared/money';
 import type { MethodOutput } from '../../main/ipc/registry';
+import { When } from '../lib/display';
 
 type Consultation = MethodOutput<'consultations.get'>['consultation'];
 type Meeting = MethodOutput<'meetings.get'>['meeting'];
@@ -37,7 +38,7 @@ async function submitWithChecks<T>(
               <ul className="list-plain">
                 {list.map((c, k) => (
                   <li key={k}>
-                    <Badge tone={c.kind === 'hearing' ? 'info' : 'neutral'}>{c.kind === 'hearing' ? 'جلسة قضائية' : c.kind === 'consultation' ? 'استشارة' : 'اجتماع'}</Badge> {c.label} — <bdi dir="rtl">{fmtDateTime(c.startsAt)}</bdi>
+                    <Badge tone={c.kind === 'hearing' ? 'info' : 'neutral'}>{c.kind === 'hearing' ? 'جلسة قضائية' : c.kind === 'consultation' ? 'استشارة' : 'اجتماع'}</Badge> {c.label} — <bdi dir="rtl"><When at={c.startsAt} /></bdi>
                   </li>
                 ))}
               </ul>

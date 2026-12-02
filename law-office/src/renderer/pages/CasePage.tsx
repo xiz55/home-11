@@ -27,7 +27,7 @@ import { Alert, Badge, Button, Card, DataTable, Dropdown, Empty, ErrorBox, KV, L
 import { api, invalidate } from '../lib/api';
 import { useApi } from '../lib/hooks';
 import { useSession } from '../lib/session';
-import { LastActionCell, NextEventCell, When } from '../lib/display';
+import { LastActionCell, NextEventCell, When, DateH } from '../lib/display';
 import {
   CASE_STATUSES,
   CONTRACT_KINDS,
@@ -264,11 +264,11 @@ function SummaryTab({ d, onModal, writable }: { d: CaseData; onModal: (m: ModalS
               ['رقم الملف الداخلي', <Ltr>{c.fileNo}</Ltr>],
               ['العميل', <Link to={`/clients/${c.clientId}`}>{d.client.name}</Link>],
               ['نوع القضية', c.caseType],
-              ['تاريخ فتح الملف', c.openedOn && <Ltr>{fmtDate(c.openedOn)}</Ltr>],
+              ['تاريخ فتح الملف', c.openedOn && <DateH date={c.openedOn} />],
               ['مبلغ المطالبة', c.claimAmount !== null ? <Ltr>{fmtAmount(c.claimAmount)}</Ltr> : null],
               ['الموضوع', c.subject && <div className="long-text">{c.subject}</div>],
               ['الطلبات', c.requests && <div className="long-text">{c.requests}</div>],
-              ['الإجراء التالي (يدوي)', c.nextAction && <span>{c.nextAction} {c.nextActionDue && <Ltr>{fmtDate(c.nextActionDue)}</Ltr>}</span>],
+              ['الإجراء التالي (يدوي)', c.nextAction && <span>{c.nextAction} {c.nextActionDue && <DateH date={c.nextActionDue} />}</span>],
               ['ملاحظات', c.notes && <div className="long-text">{c.notes}</div>],
               ...(c.status === 'closed' ? ([['النتيجة المسجلة', <div className="long-text">{c.outcome} <div className="help">أقفله {c.closedByName} — <When at={c.closedAt} /></div></div>]] as [string, ReactNode][]) : []),
             ]}
@@ -323,7 +323,7 @@ function SummaryTab({ d, onModal, writable }: { d: CaseData; onModal: (m: ModalS
                 <li key={w.id} className="row between">
                   <div>
                     <div className="row wrap" style={{ gap: 6 }}><Badge tone="outline">{RELATED_WORK_KINDS[w.kind].label}</Badge>{w.title}<StatusBadge map={RELATED_WORK_STATUSES} value={w.status} /></div>
-                    <div className="help">{w.authority} {w.referenceNo && <>— <Ltr>{w.referenceNo}</Ltr></>} {w.openedOn && <>— <Ltr>{fmtDate(w.openedOn)}</Ltr></>}</div>
+                    <div className="help">{w.authority} {w.referenceNo && <>— <Ltr>{w.referenceNo}</Ltr></>} {w.openedOn && <>— <DateH date={w.openedOn} /></>}</div>
                   </div>
                   {writable && <Button size="sm" variant="ghost" iconOnly icon={<Pencil />} aria-label="تعديل" onClick={() => onModal({ k: 'related', work: w })} />}
                 </li>
@@ -516,7 +516,7 @@ function StagesTab({ d, hearings, judgments, writable, onModal, onOpenHearing }:
                   {s.officialCaseNo && <span className="help">رقم القضية: <Ltr>{s.officialCaseNo}</Ltr></span>}
                   {prev && <Badge tone="outline"><ArrowLeftRight size={12} /> بعد {prev.stageType}</Badge>}
                 </div>
-                <div className="help">{[s.courtType, s.courtName, s.circuit && `الدائرة: ${s.circuit}`].filter(Boolean).join(' — ') || 'لم تُسجل المحكمة'} {s.startedOn && <>— بدأت <Ltr>{fmtDate(s.startedOn)}</Ltr></>} {s.endedOn && <>— انتهت <Ltr>{fmtDate(s.endedOn)}</Ltr></>}</div>
+                <div className="help">{[s.courtType, s.courtName, s.circuit && `الدائرة: ${s.circuit}`].filter(Boolean).join(' — ') || 'لم تُسجل المحكمة'} {s.startedOn && <>— بدأت <DateH date={s.startedOn} /></>} {s.endedOn && <>— انتهت <DateH date={s.endedOn} /></>}</div>
               </div>
               <span className="help">{sh.length} جلسة — {sj.length} حكم</span>
             </div>
@@ -555,7 +555,7 @@ function StagesTab({ d, hearings, judgments, writable, onModal, onOpenHearing }:
                         <div className="row between wrap">
                           <div className="row wrap" style={{ gap: 6 }}>
                             <strong>حكم {j.judgmentNo && <Ltr>{j.judgmentNo}</Ltr>}</strong>
-                            {j.judgmentDate && <Ltr>{fmtDate(j.judgmentDate)}</Ltr>}
+                            {j.judgmentDate && <DateH date={j.judgmentDate} />}
                             <StatusBadge map={JUDGMENT_FOLLOW} value={j.followStatus} />
                           </div>
                           {writable && (
@@ -568,7 +568,7 @@ function StagesTab({ d, hearings, judgments, writable, onModal, onOpenHearing }:
                         </div>
                         <div className="long-text" style={{ marginTop: 6 }}>{j.summary}</div>
                         {(deadlines.data ?? []).filter((x) => x.judgmentId === j.id).map((x) => (
-                          <div key={x.id} className="help">• {x.title}: <Ltr>{fmtDate(x.dueDate)}</Ltr> — <StatusBadge map={DEADLINE_STATUSES} value={x.status} /> — المصدر: {x.source}</div>
+                          <div key={x.id} className="help">• {x.title}: <DateH date={x.dueDate} /> — <StatusBadge map={DEADLINE_STATUSES} value={x.status} /> — المصدر: {x.source}</div>
                         ))}
                       </div>
                     ))
@@ -587,7 +587,7 @@ function StagesTab({ d, hearings, judgments, writable, onModal, onOpenHearing }:
             onRowClick={writable ? (r) => onModal({ k: 'deadline', deadline: r }) : undefined}
             columns={[
               { key: 't', header: 'الإجراء', sortValue: (r) => r.title },
-              { key: 'd', header: 'الموعد', sortValue: (r) => r.dueDate, render: (r) => <Ltr>{fmtDate(r.dueDate)}</Ltr> },
+              { key: 'd', header: 'الموعد', sortValue: (r) => r.dueDate, render: (r) => <DateH date={r.dueDate} /> },
               { key: 's', header: 'الحالة', render: (r) => <StatusBadge map={DEADLINE_STATUSES} value={r.status} /> },
               { key: 'src', header: 'المصدر', sortValue: (r) => r.source },
             ]}
@@ -651,7 +651,7 @@ function HearingDetail({ hearingId, d, hearings, writable, onClose, onModal }: {
                 columns={[
                   { key: 't', header: 'الطلب', render: (r) => <div className="long-text">{r.text}</div> },
                   { key: 'b', header: 'من', render: (r) => r.requestedBy ?? '—' },
-                  { key: 'd', header: 'المهلة', render: (r) => (r.dueDate ? <Ltr>{fmtDate(r.dueDate)}</Ltr> : '—') },
+                  { key: 'd', header: 'المهلة', render: (r) => (r.dueDate ? <DateH date={r.dueDate} /> : '—') },
                   { key: 'task', header: 'المهمة', render: (r) => (r.taskId ? <span><StatusBadge map={TASK_STATUSES} value={r.taskStatus} /> <span className="help">{r.taskTitle}</span></span> : writable ? <Button size="sm" icon={<ListChecks />} onClick={() => setToTask({ id: r.id, text: r.text, dueDate: r.dueDate })}>تحويل إلى مهمة</Button> : '—') },
                   {
                     key: 'a',
@@ -722,7 +722,7 @@ function DocsTab({ d, writable, onModal }: { d: CaseData; writable: boolean; onM
             { key: 't', header: 'العنوان', sortValue: (r) => r.title, render: (r) => <div><div style={{ fontWeight: 500 }}>{r.title}</div><div className="sub">{r.bodyLength ? `${r.bodyLength} حرفًا مكتوبًا` : 'لا يوجد نص مكتوب'}</div></div> },
             { key: 'ty', header: 'النوع', render: (r) => MEMO_TYPES[r.memoType].label },
             { key: 'st', header: 'الحالة', sortValue: (r) => r.status, render: (r) => <StatusBadge map={MEMO_STATUSES} value={r.status} /> },
-            { key: 'sub', header: 'التقديم', sortValue: (r) => r.lastSubmittedOn ?? '', render: (r) => (r.lastSubmittedOn ? <span>قُدمت <Ltr>{fmtDate(r.lastSubmittedOn)}</Ltr></span> : <span className="muted">لم يُسجل تقديم</span>) },
+            { key: 'sub', header: 'التقديم', sortValue: (r) => r.lastSubmittedOn ?? '', render: (r) => (r.lastSubmittedOn ? <span>قُدمت <DateH date={r.lastSubmittedOn} /></span> : <span className="muted">لم يُسجل تقديم</span>) },
             { key: 'u', header: 'آخر تعديل', sortValue: (r) => r.updatedAt, render: (r) => <div className="help"><When at={r.updatedAt} /> — {r.updatedByName}</div> },
           ]}
         />
@@ -763,7 +763,7 @@ function TasksTab({ d, writable, onModal }: { d: CaseData; writable: boolean; on
           columns={[
             { key: 't', header: 'المهمة', sortValue: (r) => r.title, render: (r) => <div><div style={{ fontWeight: 500 }}>{r.title}</div>{r.hearingRequestId && <div className="sub">من طلب ورد في جلسة</div>}</div> },
             { key: 'a', header: 'المسؤول', sortValue: (r) => r.assigneeName ?? '', render: (r) => r.assigneeName ?? '—' },
-            { key: 'd', header: 'الاستحقاق', sortValue: (r) => r.dueDate ?? 'z', render: (r) => (r.dueDate ? <span><Ltr>{fmtDate(r.dueDate)}</Ltr> {r.overdue && <Badge tone="danger">متأخرة</Badge>}</span> : '—') },
+            { key: 'd', header: 'الاستحقاق', sortValue: (r) => r.dueDate ?? 'z', render: (r) => (r.dueDate ? <span><DateH date={r.dueDate} /> {r.overdue && <Badge tone="danger">متأخرة</Badge>}</span> : '—') },
             { key: 'p', header: 'الأولوية', render: (r) => <StatusBadge map={PRIORITIES} value={r.priority} /> },
             {
               key: 's',
@@ -847,7 +847,7 @@ function FinanceTab({ d, onModal }: { d: CaseData; onModal: (m: ModalState) => v
                 <div className="row wrap" style={{ gap: 6 }}>
                   <strong>وكالة {p.poaNo && <Ltr>{p.poaNo}</Ltr>}</strong>
                   <StatusBadge map={POA_STATUSES} value={p.status} />
-                  {p.expiresOn && <span className="help">تنتهي <Ltr>{fmtDate(p.expiresOn)}</Ltr></span>}
+                  {p.expiresOn && <span className="help">تنتهي <DateH date={p.expiresOn} /></span>}
                 </div>
                 <div className="help long-text">النطاق: {p.scope}</div>
               </li>
@@ -862,7 +862,7 @@ function FinanceTab({ d, onModal }: { d: CaseData; onModal: (m: ModalState) => v
             rowKey={(r) => r.id}
             empty="لا توجد مصاريف"
             columns={[
-              { key: 'd', header: 'التاريخ', sortValue: (r) => r.spentOn, render: (r) => <Ltr>{fmtDate(r.spentOn)}</Ltr> },
+              { key: 'd', header: 'التاريخ', sortValue: (r) => r.spentOn, render: (r) => <DateH date={r.spentOn} /> },
               { key: 't', header: 'البيان', sortValue: (r) => r.title },
               { key: 'a', header: 'المبلغ', sortValue: (r) => r.amount, render: (r) => <Ltr>{fmtAmount(r.amount)}</Ltr> },
               { key: 'r', header: 'الاسترداد', render: (r) => (r.recoverable ? (r.reimbursedOn ? 'سُدد' : 'يُسترد') : 'على المكتب') },

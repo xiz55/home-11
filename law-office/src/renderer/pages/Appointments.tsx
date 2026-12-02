@@ -6,7 +6,7 @@ import { Alert, Badge, Button, Card, DataTable, Empty, ErrorBox, KV, Loading, Mo
 import { api, invalidate } from '../lib/api';
 import { useApi, useDebounced } from '../lib/hooks';
 import { useSession } from '../lib/session';
-import { When } from '../lib/display';
+import { When, DateH } from '../lib/display';
 import { CalendarView } from './Calendar';
 import { DocumentBrowser } from '../components/viewer';
 import { DocumentAttachForm, type DocDefaults } from '../forms/docs';
@@ -394,7 +394,7 @@ export function ConsultationPage() {
               <div className="text-pre">{c.description ?? <span className="muted">لم يُسجل وصف</span>}</div>
               <div style={{ marginTop: 12 }} className="help">
                 الاستشارة المكتوبة: {g.opinions.length ? <StatusBadge map={OPINION_STATUSES} value={c.opinionStatus} /> : c.writtenRequired ? 'مطلوبة ولم تُضف بعد' : 'غير مطلوبة'}
-                {c.deliveredOn && <> — سُلّمت في <Ltr>{fmtDate(c.deliveredOn)}</Ltr></>}
+                {c.deliveredOn && <> — سُلّمت في <DateH date={c.deliveredOn} /></>}
               </div>
               {f && (
                 <table className="fin-mini" style={{ marginTop: 12 }}>
@@ -447,7 +447,7 @@ export function ConsultationPage() {
                 <Card
                   key={o.id}
                   title={o.title}
-                  sub={<span><StatusBadge map={OPINION_STATUSES} value={o.status} /> — النسخة <Ltr>{o.revision}</Ltr>{o.opinionDate && <> — <Ltr>{fmtDate(o.opinionDate)}</Ltr></>}{o.authorName && ` — ${o.authorName}`}</span>}
+                  sub={<span><StatusBadge map={OPINION_STATUSES} value={o.status} /> — النسخة <Ltr>{o.revision}</Ltr>{o.opinionDate && <> — <DateH date={o.opinionDate} /></>}{o.authorName && ` — ${o.authorName}`}</span>}
                   actions={
                     manage && (
                       <div className="btn-group">
@@ -459,7 +459,7 @@ export function ConsultationPage() {
                 >
                   {o.deliveredOn && (
                     <Alert tone="success">
-                      سُلّمت للمستفيد في <Ltr>{fmtDate(o.deliveredOn)}</Ltr> — {o.deliveryMethod}
+                      سُلّمت للمستفيد في <DateH date={o.deliveredOn} /> — {o.deliveryMethod}
                       {o.deliveryNotes && ` — ${o.deliveryNotes}`}
                       {proof && <> — <Button size="sm" icon={<FileText />} onClick={() => { setSelDoc(proof.id); setTab('docs'); }}>إثبات التسليم</Button></>}
                     </Alert>
@@ -507,7 +507,7 @@ export function ConsultationPage() {
                 <div style={{ marginTop: 10 }}>
                   <strong>تسويات مرتبطة بأتعاب القضية</strong>
                   <ul className="list-plain">
-                    {g.credits.map((x) => <li key={x.id}><Money v={x.amount} /> على «{x.contractTitle}» بتاريخ <Ltr>{fmtDate(x.adjustedOn)}</Ltr> — {x.reason} {x.voided && <Badge tone="neutral">ملغاة</Badge>}</li>)}
+                    {g.credits.map((x) => <li key={x.id}><Money v={x.amount} /> على «{x.contractTitle}» بتاريخ <DateH date={x.adjustedOn} /> — {x.reason} {x.voided && <Badge tone="neutral">ملغاة</Badge>}</li>)}
                   </ul>
                 </div>
               )}
@@ -527,7 +527,7 @@ export function ConsultationPage() {
                 rowKey={(r) => r.id}
                 empty="لا توجد حركات"
                 columns={[
-                  { key: 'd', header: 'التاريخ', render: (r) => <Ltr>{fmtDate(r.txnOn)}</Ltr> },
+                  { key: 'd', header: 'التاريخ', render: (r) => <DateH date={r.txnOn} /> },
                   { key: 'k', header: 'النوع', render: (r) => <StatusBadge map={SVC_TXN_KINDS} value={r.kind} /> },
                   { key: 'a', header: 'المبلغ', render: (r) => <Money v={r.amount} /> },
                   { key: 'm', header: 'الطريقة / المرجع', render: (r) => <div>{r.method ?? '—'}{r.referenceNo && <div className="sub"><Ltr>{r.referenceNo}</Ltr></div>}{r.reason && <div className="sub">{r.reason}</div>}</div> },
@@ -729,7 +729,7 @@ export function MeetingPage() {
                         {i.taskId ? (
                           <span>
                             <CheckCircle2 size={14} /> مهمة: {i.taskTitle} — {TASK_STATUSES[i.taskStatus as keyof typeof TASK_STATUSES]?.label}
-                            {i.taskDueDate && <> — <Ltr>{fmtDate(i.taskDueDate)}</Ltr></>}
+                            {i.taskDueDate && <> — <DateH date={i.taskDueDate} /></>}
                             {i.taskAssignee && ` — ${i.taskAssignee}`}
                           </span>
                         ) : (
@@ -763,7 +763,7 @@ export function MeetingPage() {
               columns={[
                 { key: 't', header: 'المهمة', render: (r) => r.title },
                 { key: 'a', header: 'المسؤول', render: (r) => r.assignee ?? '—' },
-                { key: 'd', header: 'الموعد', render: (r) => (r.dueDate ? <Ltr>{fmtDate(r.dueDate)}</Ltr> : '—') },
+                { key: 'd', header: 'الموعد', render: (r) => (r.dueDate ? <DateH date={r.dueDate} /> : '—') },
                 { key: 's', header: 'الحالة', render: (r) => <StatusBadge map={TASK_STATUSES} value={r.status} /> },
               ]}
             />
@@ -785,7 +785,7 @@ export function MeetingPage() {
               rowKey={(r) => r.id}
               empty="لا توجد حركات"
               columns={[
-                { key: 'd', header: 'التاريخ', render: (r) => <Ltr>{fmtDate(r.txnOn)}</Ltr> },
+                { key: 'd', header: 'التاريخ', render: (r) => <DateH date={r.txnOn} /> },
                 { key: 'k', header: 'النوع', render: (r) => <StatusBadge map={SVC_TXN_KINDS} value={r.kind} /> },
                 { key: 'a', header: 'المبلغ', render: (r) => <Money v={r.amount} /> },
                 { key: 's', header: 'الحالة', render: (r) => (r.voided ? <Badge tone="neutral">ملغاة</Badge> : <Badge tone="success">سارية</Badge>) },

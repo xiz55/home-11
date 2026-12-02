@@ -5,7 +5,7 @@ import { Badge, Button, Card, DataTable, Empty, ErrorBox, Loading, StatusBadge, 
 import { api, invalidate } from '../lib/api';
 import { useApi, useDebounced } from '../lib/hooks';
 import { useSession } from '../lib/session';
-import { When } from '../lib/display';
+import { When, DateH } from '../lib/display';
 import { CONTRACT_KINDS, CONTRACT_STATUSES, DOC_CATEGORIES, PRIORITIES, TASK_STATUSES, FEE_TYPES } from '../../shared/constants';
 import { fmtAmount } from '../../shared/money';
 import { fmtDate } from '../../shared/dates';
@@ -79,7 +79,7 @@ export function TasksPage() {
                   </div>
                 ) },
               { key: 'a', header: 'المسؤول', sortValue: (r) => r.assigneeName ?? '', render: (r) => r.assigneeName ?? '—' },
-              { key: 'd', header: 'الاستحقاق', sortValue: (r) => r.dueDate ?? 'z', render: (r) => (r.dueDate ? <span><Ltr>{fmtDate(r.dueDate)}</Ltr>{r.dueTime && <> <Ltr>{r.dueTime}</Ltr></>} {r.overdue && <Badge tone="danger">متأخرة</Badge>}</span> : '—') },
+              { key: 'd', header: 'الاستحقاق', sortValue: (r) => r.dueDate ?? 'z', render: (r) => (r.dueDate ? <span><DateH date={r.dueDate} />{r.dueTime && <> <Ltr>{r.dueTime}</Ltr></>} {r.overdue && <Badge tone="danger">متأخرة</Badge>}</span> : '—') },
               { key: 'p', header: 'الأولوية', sortValue: (r) => ['low', 'normal', 'high', 'urgent'].indexOf(r.priority), render: (r) => <StatusBadge map={PRIORITIES} value={r.priority} /> },
               {
                 key: 's',
@@ -261,7 +261,7 @@ export function FeesPage() {
             onRowClick={(r) => navigate(`/clients/${r.clientId}?tab=fees`)}
             empty="لا توجد دفعات"
             columns={[
-              { key: 'd', header: 'التاريخ', sortValue: (r) => r.paidOn, render: (r) => <Ltr>{fmtDate(r.paidOn)}</Ltr> },
+              { key: 'd', header: 'التاريخ', sortValue: (r) => r.paidOn, render: (r) => <DateH date={r.paidOn} /> },
               { key: 'c', header: 'العقد', sortValue: (r) => r.contractTitle },
               { key: 'a', header: 'المبلغ', sortValue: (r) => r.amount, render: (r) => <Ltr>{fmtAmount(r.amount)}</Ltr> },
               { key: 'm', header: 'الطريقة', render: (r) => r.method ?? '—' },
@@ -278,7 +278,7 @@ export function FeesPage() {
             bounded
             empty="لا توجد مصاريف"
             columns={[
-              { key: 'd', header: 'التاريخ', sortValue: (r) => r.spentOn, render: (r) => <Ltr>{fmtDate(r.spentOn)}</Ltr> },
+              { key: 'd', header: 'التاريخ', sortValue: (r) => r.spentOn, render: (r) => <DateH date={r.spentOn} /> },
               { key: 't', header: 'البيان', sortValue: (r) => r.title },
               { key: 'a', header: 'المبلغ', sortValue: (r) => r.amount, render: (r) => <Ltr>{fmtAmount(r.amount)}</Ltr> },
               { key: 'r', header: 'الاسترداد', render: (r) => (r.recoverable ? (r.reimbursedOn ? 'سُدد' : 'يُسترد') : 'على المكتب') },

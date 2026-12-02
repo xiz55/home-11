@@ -180,3 +180,16 @@ export function hijriMonthOf(date: string): string {
     return '';
   }
 }
+
+/** هجري مختصر بالأرقام، مثل «1448/06/22 هـ» (للجداول) */
+export function hijriShort(date: string | null | undefined): string {
+  if (!date || !/^\d{4}-\d{2}-\d{2}/.test(date)) return '';
+  const [y, m, d] = date.slice(0, 10).split('-').map(Number);
+  try {
+    const parts = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { timeZone: 'UTC', day: 'numeric', month: 'numeric', year: 'numeric' }).formatToParts(new Date(Date.UTC(y, m - 1, d, 12)));
+    const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '';
+    return `${get('year').replace(/\D/g, '')}/${get('month').padStart(2, '0')}/${get('day').padStart(2, '0')} هـ`;
+  } catch {
+    return '';
+  }
+}

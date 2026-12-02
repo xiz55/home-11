@@ -5,7 +5,7 @@ import { Alert, Badge, Button, Card, ErrorBox, Loading, Modal, SaveState, Select
 import { api, ApiError, invalidate } from '../lib/api';
 import { useApi } from '../lib/hooks';
 import { useAutosave } from '../lib/autosave';
-import { When } from '../lib/display';
+import { When, DateH } from '../lib/display';
 import { MEMO_STATUSES, MEMO_TYPES } from '../../shared/constants';
 import { fmtDate, fmtDateTime } from '../../shared/dates';
 import { SubmissionForm } from '../forms/litigation';
@@ -150,7 +150,7 @@ export function MemoEditorPage() {
               <ul className="list-plain">
                 {q.data!.submissions.map((s) => (
                   <li key={s.id}>
-                    <div>قُدمت <Ltr>{fmtDate(s.submittedOn)}</Ltr> {s.authority && `إلى ${s.authority}`}</div>
+                    <div>قُدمت <DateH date={s.submittedOn} /> {s.authority && `إلى ${s.authority}`}</div>
                     <div className="help">{s.referenceNo && <>المرجع <Ltr>{s.referenceNo}</Ltr> — </>}{s.proofTitle ? `الإثبات: ${s.proofTitle}` : 'دون إثبات مرفق'} — سجّله {s.byName}</div>
                   </li>
                 ))}
@@ -192,7 +192,7 @@ function RevisionView({ id, onClose }: { id: string; onClose: () => void }) {
   const q = useApi(() => api('memos.revision', { id }), [id]);
   return (
     <Modal title="نسخة محفوظة من المذكرة" size="wide" onClose={onClose}>
-      {q.loading ? <Loading /> : q.data && <div><h3>{q.data.title}</h3><div className="help">{fmtDateTime(q.data.savedAt)}</div><div className="long-text" style={{ marginTop: 12 }}>{q.data.body || '—'}</div></div>}
+      {q.loading ? <Loading /> : q.data && <div><h3>{q.data.title}</h3><div className="help"><When at={q.data.savedAt} /></div><div className="long-text" style={{ marginTop: 12 }}>{q.data.body || '—'}</div></div>}
     </Modal>
   );
 }

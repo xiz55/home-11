@@ -11,6 +11,7 @@ import { useApi } from '../lib/hooks';
 import { DOC_CATEGORIES, DOC_STATUSES, ALLOWED_EXTENSIONS } from '../../shared/constants';
 import { fmtDate, fmtDateTime } from '../../shared/dates';
 import { AddVersionForm, DocumentEditForm, extLabel, fmtSize } from '../forms/docs';
+import { DateH, When } from '../lib/display';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -194,7 +195,7 @@ export function DocumentPanel({ documentId, onClose }: { documentId: string; onC
             <StatusBadge map={DOC_STATUSES} value={d.status} />
             {d.isInternal && <Badge tone="warning">داخلي</Badge>}
             {d.archivedAt && <Badge tone="neutral">مؤرشف</Badge>}
-            <span>تاريخ المستند: {d.docDate ? <Ltr>{fmtDate(d.docDate)}</Ltr> : 'غير مسجل'}</span>
+            <span>تاريخ المستند: {d.docDate ? <DateH date={d.docDate} /> : 'غير مسجل'}</span>
             {d.hijriText && <span>الهجري: {d.hijriText}{d.hijriSource ? ` (${d.hijriSource})` : ''}</span>}
           </div>
         </div>
@@ -232,7 +233,7 @@ export function DocumentPanel({ documentId, onClose }: { documentId: string; onC
           <select className="select" style={{ width: 'auto', height: 34 }} value={v.id} onChange={(e) => setVersionId(e.target.value)} aria-label="اختيار النسخة">
             {versions.map((x) => (
               <option key={x.id} value={x.id}>
-                النسخة {x.versionNo} — {fmtDateTime(x.addedAt)}
+                النسخة {x.versionNo} — <When at={x.addedAt} />
               </option>
             ))}
           </select>
@@ -266,7 +267,7 @@ export function DocumentPanel({ documentId, onClose }: { documentId: string; onC
           <ul className="list-plain">
             {versions.map((x) => (
               <li key={x.id}>
-                النسخة {x.versionNo} — <Ltr>{x.originalName}</Ltr> — {fmtDateTime(x.addedAt)} — {x.addedByName ?? ''} {x.note && <span className="muted">({x.note})</span>}
+                النسخة {x.versionNo} — <Ltr>{x.originalName}</Ltr> — <When at={x.addedAt} /> — {x.addedByName ?? ''} {x.note && <span className="muted">({x.note})</span>}
               </li>
             ))}
           </ul>
@@ -307,7 +308,7 @@ export function DocumentBrowser({ docs, emptyHint, selected, onSelect }: { docs:
                   <div className="grow">
                     <div style={{ fontWeight: 500 }}>{d.title}</div>
                     <div className="help">
-                      {d.docDate ? <Ltr>{fmtDate(d.docDate)}</Ltr> : <span>أُرفق {fmtDate(d.createdAt.slice(0, 10))}</span>}
+                      {d.docDate ? <DateH date={d.docDate} /> : <span>أُرفق <DateH date={d.createdAt.slice(0, 10)} /></span>}
                       {d.caseFileNo && <> — ملف <Ltr>{d.caseFileNo}</Ltr></>}
                       {d.current && <> — <Ltr>{d.current.originalName}</Ltr></>}
                       {d.isInternal && ' — داخلي'}

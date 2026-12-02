@@ -48,6 +48,7 @@ import { fmtDateTime } from '../../shared/dates';
 import { useAssistantAvailable } from '../pages/Assistant';
 import { useUnreadMessages } from '../pages/Messages';
 import emblem from '../assets/brand/emblem.png';
+import { When } from '../lib/display';
 
 const NAV = [
   { to: '/', label: 'الرئيسية', icon: LayoutDashboard, end: true },
@@ -144,7 +145,7 @@ function MissedReminders() {
           <li key={r.id} className="row between">
             <div>
               <div>{r.label}</div>
-              <div className="help">موعد التنبيه: {fmtDateTime(r.remindAt)}</div>
+              <div className="help">موعد التنبيه: <When at={r.remindAt} /></div>
             </div>
             {r.caseId && (
               <Button

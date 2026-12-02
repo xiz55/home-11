@@ -5,7 +5,7 @@ import { Alert, Badge, Button, Card, Empty, ErrorBox, Loading, StatusBadge, Ltr 
 import { api } from '../lib/api';
 import { useApi } from '../lib/hooks';
 import { useSession } from '../lib/session';
-import { EVENT_KIND, When, TimeOf, eventPath } from '../lib/display';
+import { EVENT_KIND, When, TimeOf, eventPath, DateH } from '../lib/display';
 import { KindIcon } from './Calendar';
 import { AssistantLauncher, useAssistantAvailable } from './Assistant';
 import { fmtAmount } from '../../shared/money';
@@ -151,7 +151,7 @@ export function DashboardPage() {
                   <div>
                     <div style={{ fontWeight: 500 }}>{t.title}</div>
                     <div className="help">
-                      مستحقة <Ltr>{fmtDate(t.dueDate)}</Ltr> {t.fileNo && <>— ملف <Ltr>{t.fileNo}</Ltr></>} {t.assignee && `— ${t.assignee}`}
+                      مستحقة <DateH date={t.dueDate} /> {t.fileNo && <>— ملف <Ltr>{t.fileNo}</Ltr></>} {t.assignee && `— ${t.assignee}`}
                     </div>
                   </div>
                   <div className="row">
@@ -203,7 +203,7 @@ export function DashboardPage() {
                   <div>
                     <div style={{ fontWeight: 500 }}>{t.title}</div>
                     <div className="help">
-                      {t.dueDate ? <>مستحقة <Ltr>{fmtDate(t.dueDate)}</Ltr></> : 'بدون موعد'} {t.fileNo && <>— ملف <Ltr>{t.fileNo}</Ltr></>} {t.assignee && `— ${t.assignee}`}
+                      {t.dueDate ? <>مستحقة <DateH date={t.dueDate} /></> : 'بدون موعد'} {t.fileNo && <>— ملف <Ltr>{t.fileNo}</Ltr></>} {t.assignee && `— ${t.assignee}`}
                     </div>
                   </div>
                   <StatusBadge map={TASK_STATUSES} value={t.status} />

@@ -666,3 +666,6 @@ table.data td.col-menu, table.data th.col-menu { width: 52px; padding-inline: 4p
 .letterhead-thumb { width: 150px; aspect-ratio: 210 / 297; object-fit: cover; border: 1px solid var(--border); border-radius: 6px; box-shadow: var(--shadow); background: #fff; }
 .cal-cell .hnum { position: absolute; top: 6px; left: 8px; font-size: 11px; color: #7A5F2C; font-weight: 600; }
 .cal-cell { position: relative; }
+/* التاريخ الهجري بجانب الميلادي */
+.hijri-sub { color: #7A5F2C; font-size: 0.86em; white-space: nowrap; unicode-bidi: isolate; }
+.date-h { white-space: nowrap; }

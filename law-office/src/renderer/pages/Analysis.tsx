@@ -5,7 +5,7 @@ import { Alert, Button, Card, Collapsible, DataTable, ErrorBox, Loading, Modal, 
 import { api, ApiError, invalidate } from '../lib/api';
 import { useApi } from '../lib/hooks';
 import { useAutosave } from '../lib/autosave';
-import { When } from '../lib/display';
+import { When, DateH } from '../lib/display';
 import { EVIDENCE_KINDS, EVIDENCE_RELIABILITY } from '../../shared/constants';
 import { ANALYSIS_SECTIONS, type AnalysisSectionKey } from '../../shared/schemas';
 import { fmtDate } from '../../shared/dates';
@@ -112,7 +112,7 @@ export function AnalysisPage() {
           empty="لا توجد بنود في جدول الأدلة"
           columns={[
             { key: 'k', header: 'النوع', render: (r) => EVIDENCE_KINDS[r.kind].label },
-            { key: 'd', header: 'التاريخ', sortValue: (r) => r.factDate ?? '', render: (r) => (r.factDate ? <Ltr>{fmtDate(r.factDate)}</Ltr> : '—') },
+            { key: 'd', header: 'التاريخ', sortValue: (r) => r.factDate ?? '', render: (r) => (r.factDate ? <DateH date={r.factDate} /> : '—') },
             { key: 's', header: 'الواقعة / الطلب', render: (r) => <div className="long-text">{r.statement}</div> },
             { key: 'r', header: 'درجة الثبوت', sortValue: (r) => r.reliability, render: (r) => <StatusBadge map={EVIDENCE_RELIABILITY} value={r.reliability} /> },
             { key: 'doc', header: 'المستند المؤيد', render: (r) => (r.documentTitle ? <span>{r.documentTitle}{r.locationRef && <span className="help"> ({r.locationRef})</span>}</span> : <span className="muted">—</span>) },

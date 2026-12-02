@@ -193,7 +193,7 @@ export function CalendarView({ only, embedded }: { only?: ('consultation' | 'mee
               ))}
             </div>
           )}
-          <Card title={fmtDateLong(selected)} sub={`${dayEvents.length} موعد`}>
+          <Card title={fmtDateLong(selected)} sub={`${hijriOf(selected)} — ${dayEvents.length} موعد`}>
             {dayEvents.length === 0 ? (
               <Empty title="لا مواعيد مسجلة في هذا اليوم" />
             ) : (

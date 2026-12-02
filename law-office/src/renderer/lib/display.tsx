@@ -1,11 +1,25 @@
 import { Badge, Ltr } from '../components/ui';
-import { fmtDate, fmtDateTime, fmtDateLong, utcIsoToRiyadh, fmtTime12, hijriOf } from '../../shared/dates';
+import { fmtDate, fmtDateTime, fmtDateLong, utcIsoToRiyadh, fmtTime12, hijriOf, hijriShort } from '../../shared/dates';
 
 export function When({ at, dateOnly }: { at: string | null | undefined; dateOnly?: boolean }) {
   if (!at) return <span className="muted">—</span>;
-  // التاريخ الهجري يظهر عند المرور بالمؤشر
+  // الميلادي ثم ما يوافقه بالهجري (أم القرى)
   const day = at.length > 10 ? utcIsoToRiyadh(at).date : at;
-  return <bdi dir="rtl" className="when" title={hijriOf(day)}>{dateOnly ? fmtDate(at) : fmtDateTime(at)}</bdi>;
+  return (
+    <bdi dir="rtl" className="when" title={hijriOf(day)}>
+      {dateOnly ? fmtDate(at) : fmtDateTime(at)} <span className="hijri-sub">{hijriShort(day)}</span>
+    </bdi>
+  );
+}
+
+/** تاريخ ميلادي (YYYY-MM-DD) مع ما يوافقه بالهجري */
+export function DateH({ date }: { date: string | null | undefined }) {
+  if (!date) return <span className="muted">—</span>;
+  return (
+    <span className="date-h" title={hijriOf(date)}>
+      <Ltr>{fmtDate(date)}</Ltr> <span className="hijri-sub">{hijriShort(date)}</span>
+    </span>
+  );
 }
 
 export function TimeOf({ iso }: { iso: string }) {
