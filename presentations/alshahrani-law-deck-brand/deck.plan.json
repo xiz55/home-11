@@ -1,0 +1,444 @@
+{
+  "title": "الشهراني للمحاماة",
+  "lang": "ar",
+  "audience": "general",
+  "theme": {
+    "preset": "paper",
+    "paper": "#FAF9F5",
+    "surface": "#FFFFFF",
+    "ink": "#1B2119",
+    "muted": "#646D5F",
+    "line": "#E3E1D8",
+    "accent": "#2A3925",
+    "accent2": "#9D7C3F"
+  },
+  "fonts": {
+    "pairing": "open"
+  },
+  "mode": "morph-and-zoom",
+  "image_source": "none",
+  "slides": [
+    {
+      "id": "s1",
+      "title": "الغلاف",
+      "role": "cover",
+      "layout": "cover",
+      "visual": {
+        "type": "none"
+      },
+      "rel": "next",
+      "transition": "auto",
+      "morph": [
+        "title"
+      ],
+      "steps": [],
+      "text": {
+        "kicker": "مكتب المحامي محمد إبراهيم الشهراني",
+        "headline": "محاماة تُدار بالذكاء الاصطناعي",
+        "body": [
+          "للمحاماة والاستشارات القانونية"
+        ]
+      },
+      "speaker_note": "نعرّف بالمكتب ورسالته: خبرة المحامي ودقة النظام الذكي."
+    },
+    {
+      "id": "s2",
+      "title": "من أوائل المكاتب",
+      "role": "concept",
+      "layout": "split",
+      "visual": {
+        "type": "diagram",
+        "ref": "ai-hub",
+        "diagram_type": "hub"
+      },
+      "rel": "next",
+      "transition": "auto",
+      "morph": [
+        "title"
+      ],
+      "content": {
+        "kind": "part-whole",
+        "items": 5,
+        "entities": [
+          "الجلسات",
+          "المواعيد",
+          "العقود",
+          "المهل",
+          "المستندات"
+        ]
+      },
+      "steps": [
+        {
+          "act": "draw",
+          "target": "visual"
+        }
+      ],
+      "text": {
+        "headline": "محاماة تُدار بالذكاء الاصطناعي",
+        "body": [
+          "من أوائل المكاتب التي تُدار بالذكاء الاصطناعي، لا لتستبدل المحامي بل لتُغلق كل باب للخطر"
+        ]
+      },
+      "speaker_note": "النظام في المركز، ويتصل بكل ما قد يتسرب منه الخطر إلى القضية."
+    },
+    {
+      "id": "s3",
+      "title": "معيارنا",
+      "role": "concept",
+      "layout": "stat",
+      "visual": {
+        "type": "chart",
+        "ref": "zero",
+        "diagram_type": "stat"
+      },
+      "rel": "chapter",
+      "transition": "auto",
+      "morph": [
+        "stat"
+      ],
+      "steps": [],
+      "content": {
+        "kind": "finding",
+        "quantities": [
+          {
+            "label": "هامش الخطأ المقبول",
+            "value": 0
+          }
+        ]
+      },
+      "text": {
+        "stat": {
+          "value": "0",
+          "label": "هامش الخطأ المقبول في مكتبنا"
+        }
+      },
+      "speaker_note": "رقم واحد يلخص فلسفة المكتب كلها."
+    },
+    {
+      "id": "s4",
+      "title": "الأصفار الثلاثة",
+      "role": "evidence",
+      "layout": "cards",
+      "visual": {
+        "type": "none"
+      },
+      "rel": "deeper",
+      "transition": "auto",
+      "morph": [
+        "stat",
+        "title"
+      ],
+      "steps": [
+        {
+          "act": "focus",
+          "target": "body1"
+        },
+        {
+          "act": "focus",
+          "target": "body2"
+        },
+        {
+          "act": "focus",
+          "target": "body3"
+        }
+      ],
+      "text": {
+        "headline": "صفر تأخير، صفر ثغرات",
+        "stat": {
+          "value": "0",
+          "label": "في كل ما يلي"
+        },
+        "body": [
+          "0 تأخير في حضور الجلسات: رصد كل موعد فور قيده وتنبيه متدرّج حتى الحضور",
+          "0 تأخير في المواعيد ومراجعة الدوائر الحكومية: جدولة آلية وتتبّع كل معاملة",
+          "0 ثغرات في العقود وحوكمتها: تحليل كل بند وسجل حوكمة لكل نسخة"
+        ]
+      },
+      "speaker_note": "هذه الأصفار الثلاثة التي يقوم عليها وعد المكتب."
+    },
+    {
+      "id": "s5",
+      "title": "أصفار أخرى",
+      "role": "evidence",
+      "layout": "split",
+      "visual": {
+        "type": "diagram",
+        "ref": "case-life",
+        "diagram_type": "timeline"
+      },
+      "rel": "next",
+      "transition": "auto",
+      "morph": [
+        "title"
+      ],
+      "steps": [
+        {
+          "act": "reveal",
+          "target": "body1"
+        },
+        {
+          "act": "reveal",
+          "target": "body2"
+        },
+        {
+          "act": "detail",
+          "target": "body3",
+          "note": "فحص التعارض: كل موكّل وكل خصم قبل قبول القضية"
+        },
+        {
+          "act": "reveal",
+          "target": "body4"
+        }
+      ],
+      "text": {
+        "kicker": "ولا نتوقف عند ذلك",
+        "headline": "صفر تأخير، صفر ثغرات",
+        "body": [
+          "0 مهلة نظامية فائتة: مدد الاعتراض والاستئناف تُحتسب آليًا",
+          "0 مستند مفقود: أرشيف رقمي مشفّر يُستدعى منه أي ملف في ثوانٍ",
+          "0 تعارض مصالح غير مكتشف قبل قبول أي قضية",
+          "0 موكّل ينتظر خبرًا: تقارير دورية بمستجدات قضيته"
+        ]
+      },
+      "speaker_note": "أربعة أصفار إضافية تحمي الموكّل في كل مرحلة.",
+      "content": {
+        "kind": "timeline",
+        "items": 5,
+        "sequence": "ordered"
+      }
+    },
+    {
+      "id": "s6",
+      "title": "كيف نعمل",
+      "role": "process",
+      "layout": "diagram",
+      "visual": {
+        "type": "diagram",
+        "ref": "workflow",
+        "diagram_type": "flow"
+      },
+      "rel": "chapter",
+      "transition": "auto",
+      "morph": [],
+      "content": {
+        "kind": "process",
+        "items": 5,
+        "sequence": "ordered"
+      },
+      "steps": [
+        {
+          "act": "reveal",
+          "target": "visual:rank"
+        }
+      ],
+      "text": {
+        "kicker": "كيف نعمل",
+        "headline": "الآلة ترصد، والمحامي يقرّر"
+      },
+      "speaker_note": "ثلاث مراحل للنظام الذكي، ثم مرحلتان لا يقوم بهما إلا المحامي."
+    },
+    {
+      "id": "s7",
+      "title": "الفرق",
+      "role": "comparison",
+      "layout": "hero",
+      "visual": {
+        "type": "table",
+        "ref": "compare",
+        "columns": [
+          "المجال",
+          "المكتب التقليدي",
+          "مكتبنا"
+        ],
+        "rows": [
+          [
+            "مواعيد الجلسات",
+            "مفكرة وذاكرة",
+            "رصد وتنبيه آلي"
+          ],
+          [
+            "المهل النظامية",
+            "حساب يدوي",
+            "احتساب آلي من التبليغ"
+          ],
+          [
+            "مراجعة العقود",
+            "قراءة يدوية",
+            "تحليل آلي ومراجعة محامٍ"
+          ],
+          [
+            "المستندات",
+            "ملفات ورقية",
+            "أرشيف رقمي مشفّر"
+          ],
+          [
+            "إطلاع الموكّل",
+            "عند اتصاله",
+            "تقارير دورية"
+          ]
+        ],
+        "highlight": "c2"
+      },
+      "rel": "contrast",
+      "transition": "auto",
+      "morph": [],
+      "content": {
+        "kind": "comparison",
+        "dimensions": {
+          "options": 2,
+          "criteria": 5
+        }
+      },
+      "steps": [
+        {
+          "act": "reveal",
+          "target": "visual:row"
+        }
+      ],
+      "text": {
+        "headline": "الفرق في كل تفصيل"
+      },
+      "speaker_note": "مقارنة صفًا صفًا بين الطريقة التقليدية وطريقة المكتب."
+    },
+    {
+      "id": "s8",
+      "title": "خدماتنا",
+      "role": "section",
+      "layout": "section",
+      "visual": {
+        "type": "none"
+      },
+      "rel": "chapter",
+      "transition": "auto",
+      "morph": [
+        "kicker"
+      ],
+      "steps": [],
+      "text": {
+        "kicker": "خدماتنا",
+        "headline": "كل ما تحتاجه قانونيًا، تحت سقف واحد",
+        "body": [
+          "للشركات وللأفراد، بالمنهج نفسه"
+        ]
+      }
+    },
+    {
+      "id": "s9",
+      "title": "للشركات",
+      "role": "concept",
+      "layout": "split-rev",
+      "visual": {
+        "type": "diagram",
+        "ref": "business",
+        "diagram_type": "hub"
+      },
+      "rel": "next",
+      "transition": "auto",
+      "morph": [
+        "kicker"
+      ],
+      "steps": [
+        {
+          "act": "draw",
+          "target": "visual"
+        }
+      ],
+      "text": {
+        "kicker": "خدماتنا",
+        "headline": "للشركات والمنشآت",
+        "body": [
+          "العقود وحوكمتها، وتأسيس الشركات، والملكية الفكرية، والتحكيم والتسوية الودية"
+        ]
+      },
+      "speaker_note": "خدمات تحمي المنشأة قبل النزاع وأثناءه.",
+      "content": {
+        "kind": "part-whole",
+        "items": 4
+      }
+    },
+    {
+      "id": "s10",
+      "title": "للأفراد",
+      "role": "concept",
+      "layout": "split",
+      "visual": {
+        "type": "diagram",
+        "ref": "courts",
+        "diagram_type": "tree"
+      },
+      "rel": "next",
+      "transition": "auto",
+      "morph": [
+        "kicker"
+      ],
+      "content": {
+        "kind": "hierarchy",
+        "items": 5
+      },
+      "steps": [
+        {
+          "act": "reveal",
+          "target": "visual:rank"
+        }
+      ],
+      "text": {
+        "kicker": "خدماتنا",
+        "headline": "التقاضي والترافع",
+        "body": [
+          "تمثيلك أمام المحاكم بكل درجاتها، من أول جلسة حتى تنفيذ الحكم"
+        ]
+      },
+      "speaker_note": "القضايا العمالية والأحوال الشخصية والعقارية والتنفيذ."
+    },
+    {
+      "id": "s11",
+      "title": "الوعد",
+      "role": "quote",
+      "layout": "quote",
+      "visual": {
+        "type": "none"
+      },
+      "rel": "chapter",
+      "transition": "auto",
+      "morph": [],
+      "steps": [],
+      "text": {
+        "headline": "الذكاء الاصطناعي لا يقف أمام القاضي. محاميك يفعل.",
+        "body": [
+          "وخلفه نظام لا ينسى"
+        ]
+      }
+    },
+    {
+      "id": "s12",
+      "title": "الختام",
+      "role": "closing",
+      "layout": "center",
+      "visual": {
+        "type": "chart",
+        "ref": "zero-end",
+        "diagram_type": "stat"
+      },
+      "rel": "next",
+      "transition": "iris",
+      "morph": [],
+      "steps": [],
+      "text": {
+        "kicker": "احجز استشارتك",
+        "headline": "قضيتك تستحق صفر أخطاء",
+        "body": [
+          "استشارات حضورية وعن بُعد للأفراد والشركات"
+        ]
+      },
+      "content": {
+        "kind": "finding",
+        "quantities": [
+          {
+            "label": "أخطاء",
+            "value": 0
+          }
+        ]
+      }
+    }
+  ]
+}
