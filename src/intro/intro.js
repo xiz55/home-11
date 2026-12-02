@@ -1,5 +1,6 @@
-// تجربة افتتاحية ثلاثية الأبعاد (WebGL عبر Three.js):
-// ذرات ذهبية تتجمع لتشكّل شعار المكتب ← تنفجر ← نفق تطير فيه بطاقات الاستشارات ← دعوة للحجز.
+// تجربة افتتاحية ثلاثية الأبعاد (WebGL عبر Three.js) يتحكم فيها التمرير (GSAP + ScrollTrigger):
+// ذرات ذهبية تتجمع لتشكّل شعار المكتب ← يمرّر الزائر فينفجر الشعار ← نفق تتقدم فيه بطاقات الاستشارات
+// بطاقة بطاقة مع عدّاد ← دعوة للحجز.
 // تُبنى بـ: npm run build:intro  (الناتج public/js/intro.bundle.js)
 import {
   AdditiveBlending,
@@ -18,9 +19,15 @@ import {
   SRGBColorSpace,
   WebGLRenderer,
 } from 'three';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
 const EMBLEM_URL = '/img/emblem.png';
-const TOTAL = 12; // ثوانٍ
+// مواضع النفق: الكاميرا تبدأ عند CAM_Z0 وتقطع TRAVEL، والبطاقات تبدأ عند CARD_Z0 بفاصل CARD_GAP
+const CAM_Z0 = 6;
+const TRAVEL = 58;
+const CARD_Z0 = -6;
+const CARD_GAP = 4.6;
 const CARDS = [
   'أحوال شخصية وأسرة', 'عمالي', 'تجاري وشركات', 'عقاري وإيجارات', 'جزائي', 'إداري',
   'تنفيذ', 'توثيق وعقود', 'استشارة مجانية', 'استشارة موسعة', 'رأي قانوني مكتوب', 'متابعة وسؤال توضيحي',
@@ -124,7 +131,8 @@ const PARTICLE_VS = /* glsl */ `
     p += dir * (e * e * 16. * (.35 + aRand));
     vec4 mv = modelViewMatrix * vec4(p, 1.);
     gl_Position = projectionMatrix * mv;
-    gl_PointSize = uSize * uPR * (1. + aRand * .9) * (6. / max(.1, -mv.z));
+    // حد أعلى لحجم النقطة حتى لا تظهر بقع ضخمة حين تقترب الذرات من الكاميرا أثناء الانفجار
+    gl_PointSize = min(uSize * uPR * (1. + aRand * .9) * (6. / max(.1, -mv.z)), 14. * uPR);
     vColor = aColor;
     vAlpha = mix(.3, 1., m) * (1. - smoothstep(.75, 1., e));
   }
@@ -147,7 +155,7 @@ const STAR_VS = /* glsl */ `
   void main() {
     vec4 mv = modelViewMatrix * vec4(position, 1.);
     gl_Position = projectionMatrix * mv;
-    gl_PointSize = uSize * uPR * (.6 + aRand) * (6. / max(.1, -mv.z));
+    gl_PointSize = min(uSize * uPR * (.6 + aRand) * (6. / max(.1, -mv.z)), 10. * uPR);
     vAlpha = uFade * smoothstep(60., 8., -mv.z) * (.4 + aRand * .6);
   }
 `;
@@ -182,6 +190,13 @@ function cardTexture(text, i) {
   g.fillStyle = '#cdb07a';
   g.font = '600 30px "Plex Arabic", Tahoma, sans-serif';
   g.fillText('مكتب المحامي محمد الشهراني', 320, 92);
+  g.direction = 'ltr';
+  g.textAlign = 'left';
+  g.fillStyle = 'rgba(205,176,122,.55)';
+  g.font = '600 24px "Plex Arabic", Tahoma, sans-serif';
+  g.fillText(String(i + 1).padStart(2, '0'), 40, 344);
+  g.direction = 'rtl';
+  g.textAlign = 'center';
   g.fillStyle = '#f3ead6';
   g.font = '700 62px "Plex Arabic", Tahoma, sans-serif';
   g.fillText(text, 320, 215);
@@ -196,11 +211,24 @@ function cardTexture(text, i) {
 
 async function start() {
   const stage = $('#stage');
-  const ui = { title: $('#intro-title'), cta: $('#intro-cta'), replay: $('#intro-replay'), hint: $('#intro-hint') };
+  const ui = {
+    title: $('#intro-title'),
+    cta: $('#intro-cta'),
+    replay: $('#intro-replay'),
+    hint: $('#intro-hint'),
+    bar: $('#intro-bar'),
+    counter: $('#intro-counter'),
+    num: $('#c-num'),
+    label: $('#c-label'),
+  };
   if (!webglOk()) {
     document.body.classList.add('no-webgl');
     return;
   }
+  if (reduced) document.body.classList.add('reduced');
+  // يبدأ العرض دائمًا من أوله عند فتح الصفحة
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  if (!reduced) scrollTo(0, 0);
   try {
     await document.fonts.load('700 62px "Plex Arabic"');
     await document.fonts.load('600 30px "Plex Arabic"');
@@ -294,7 +322,7 @@ async function start() {
     const m = new Mesh(plane, new MeshBasicMaterial({ map: cardTexture(text, i), transparent: true, opacity: 0, depthWrite: false }));
     const a = i * 2.35;
     const rad = Math.min(v0.w * 0.32, 1.25);
-    m.position.set(Math.cos(a) * rad, Math.sin(a) * rad * 1.15, -6 - i * 4.6);
+    m.position.set(Math.cos(a) * rad, Math.sin(a) * rad * 1.15, CARD_Z0 - i * CARD_GAP);
     m.rotation.z = Math.sin(a) * 0.12;
     m.rotation.y = -Math.cos(a) * 0.35;
     scene.add(m);
@@ -309,7 +337,6 @@ async function start() {
     camera.updateProjectionMatrix();
   }
   resize();
-  addEventListener('resize', resize);
 
   const pointer = { x: 0, y: 0, sx: 0, sy: 0 };
   addEventListener('pointermove', (e) => {
@@ -317,49 +344,104 @@ async function start() {
     pointer.y = (e.clientY / innerHeight - 0.5) * 2;
   });
 
-  // ---------- الخط الزمني ----------
+  // ---------- الخط الزمني المرتبط بالتمرير (GSAP + ScrollTrigger) ----------
+  // تجمّع الشعار يعمل وحده عند فتح الصفحة، وما بعده يتحكم فيه الزائر بالتمرير:
+  // اختفاء العنوان ← انفجار الشعار ← السفر في النفق بطاقة بطاقة ← دعوة الحجز.
+  const st = { title: 1, explode: 0, travel: 0, cta: 0 };
+  const tl = gsap.timeline({
+    defaults: { ease: 'none' },
+    paused: true,
+    onUpdate: () => {
+      if (ui.bar) ui.bar.style.transform = `scaleX(${tl.progress().toFixed(4)})`;
+    },
+  });
+  tl.to(st, { title: 0, duration: 0.05 }, 0)
+    .to(st, { explode: 1, duration: 0.14, ease: 'power2.in' }, 0.03)
+    .to(st, { travel: 1, duration: 0.76, ease: 'power1.inOut' }, 0.1)
+    .to(st, { cta: 1, duration: 0.07 }, 0.91)
+    .to({}, { duration: 0.02 }, 0.98);
+
+  if (reduced) {
+    st.title = 0;
+    st.cta = 1;
+  } else if (!CAPTURE) {
+    gsap.registerPlugin(ScrollTrigger);
+    ScrollTrigger.create({ trigger: '#scroll', start: 'top top', end: 'bottom bottom', scrub: 0.8, animation: tl });
+  }
+
+  let lastCard = -1;
   function renderAt(t) {
     const morph = reduced ? 1 : clamp((t - 0.3) / 2.7);
-    const explode = reduced ? 0 : clamp((t - 5.0) / 1.5);
-    const travel = reduced ? 0 : ease(clamp((t - 5.3) / 5.2));
+    const p = tl.progress();
+    const { explode, travel, cta } = st;
     pMat.uniforms.uMorph.value = morph;
     pMat.uniforms.uExplode.value = explode;
     pMat.uniforms.uTime.value = t;
     logo.rotation.y = Math.sin(t * 0.7) * 0.22 * (1 - explode) * morph;
     logo.rotation.x = Math.sin(t * 0.5) * 0.06 * (1 - explode);
-    sMat.uniforms.uFade.value = smooth(4.7, 5.6, t) * (1 - smooth(11.2, 12, t));
+    sMat.uniforms.uFade.value = smooth(0.05, 0.6, explode) * (1 - 0.75 * cta);
     pointer.sx += (pointer.x - pointer.sx) * 0.05;
     pointer.sy += (pointer.y - pointer.sy) * 0.05;
-    camera.position.set(pointer.sx * 0.35, -pointer.sy * 0.25, 6 - travel * 58);
+    camera.position.set(pointer.sx * 0.35, -pointer.sy * 0.25, CAM_Z0 - travel * TRAVEL);
     camera.rotation.z = Math.sin(t * 0.8) * 0.04 * travel * (1 - travel) * 4;
     camera.lookAt(pointer.sx * 0.1, -pointer.sy * 0.05, camera.position.z - 6);
-    for (const c of cards) {
+
+    // البطاقة الحالية = أول بطاقة لم تتجاوزها الكاميرا بعد
+    const cardsIn = smooth(0, 0.05, travel);
+    let current = -1;
+    for (let i = 0; i < cards.length; i++) {
+      const c = cards[i];
       const dz = camera.position.z - c.position.z; // موجب = البطاقة أمام الكاميرا
-      c.material.opacity = travel > 0 ? smooth(40, 14, dz) * smooth(-0.5, 2.2, dz) : 0;
+      c.material.opacity = cardsIn * (1 - 0.65 * cta) * smooth(40, 14, dz) * smooth(-0.5, 2.2, dz);
+      if (current < 0 && dz > 1.6) current = i;
     }
-    if (ui.title) ui.title.style.opacity = String(reduced ? 1 : smooth(2.8, 3.6, t) * (1 - smooth(4.6, 5.2, t)));
-    if (ui.hint) ui.hint.style.opacity = String(reduced ? 0 : smooth(0.4, 1.2, t) * (1 - smooth(2.4, 3.0, t)));
-    const ctaOn = reduced || t >= 10.3;
+    if (current < 0) current = cards.length - 1;
+    if (ui.counter) {
+      ui.counter.style.opacity = String(reduced ? 0 : cardsIn * (1 - smooth(0, 0.6, cta)));
+      if (current !== lastCard) {
+        lastCard = current;
+        ui.num.textContent = String(current + 1).padStart(3, '0');
+        ui.label.textContent = CARDS[current];
+      }
+    }
+
+    if (ui.title) ui.title.style.opacity = String(reduced ? 1 : smooth(2.8, 3.6, t) * st.title);
+    if (ui.hint) ui.hint.style.opacity = String(reduced ? 0 : smooth(3.2, 4.0, t) * (1 - smooth(0, 0.025, p)));
     if (ui.cta) {
-      ui.cta.style.opacity = String(reduced ? 1 : smooth(10.3, 11.2, t));
-      ui.cta.classList.toggle('on', ctaOn);
+      ui.cta.style.opacity = String(cta);
+      const on = cta > 0.5;
+      ui.cta.classList.toggle('on', on);
+      ui.cta.inert = !on;
     }
     renderer.render(scene, camera);
   }
 
-  // تصوير إطار محدد (للفيديو)، أو تشغيل عادي
-  window.__introRenderAt = renderAt;
+  // تصوير إطار محدد (للفيديو): الزمن بالثواني ونسبة التمرير من 0 إلى 1
+  window.__introRenderAt = (t, progress = 0) => {
+    tl.progress(progress);
+    renderAt(t);
+  };
   window.__introReady = true;
   if (CAPTURE) return;
+
   let t0 = performance.now();
+  if (reduced) {
+    // صفحة ثابتة: الشعار مكتمل وأزرار الحجز ظاهرة
+    renderAt(4);
+    addEventListener('resize', () => {
+      resize();
+      renderAt(4);
+    });
+    return;
+  }
+  addEventListener('resize', resize);
   ui.replay?.addEventListener('click', () => {
+    scrollTo(0, 0);
+    ScrollTrigger.update();
+    ScrollTrigger.getAll()[0]?.getTween()?.progress(1);
     t0 = performance.now();
   });
-  const loop = (now) => {
-    renderAt(Math.min(TOTAL + 2, (now - t0) / 1000));
-    requestAnimationFrame(loop);
-  };
-  requestAnimationFrame(loop);
+  gsap.ticker.add(() => renderAt((performance.now() - t0) / 1000));
 }
 
 start().catch((e) => {

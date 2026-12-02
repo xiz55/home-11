@@ -6,17 +6,28 @@
 <title>مكتب المحامي محمد إبراهيم الشهراني — تجربة تفاعلية</title>
 <meta name="theme-color" content="#0d120c">
 <link rel="icon" type="image/png" href="/img/favicon.png">
-<link rel="stylesheet" href="/css/intro.css?v=1">
+<link rel="stylesheet" href="/css/intro.css?v=2">
 </head>
 <body>
 <div id="stage" aria-hidden="true"></div>
 
-<p id="intro-hint" class="hint">مكتب المحامي محمد إبراهيم الشهراني</p>
+<!-- مسافة التمرير: طولها يحدد مدة الرحلة -->
+<div id="scroll" class="scroll-spacer" aria-hidden="true"></div>
+
+<div class="progress" aria-hidden="true"><span id="intro-bar"></span></div>
+<a class="skip" href="/">الانتقال للحجز</a>
 
 <div id="intro-title" class="title">
   <h1>مكتب المحامي محمد إبراهيم الشهراني</h1>
   <p class="sub">للمحاماة والتوثيق والاستشارات القانونية</p>
   <p class="lic">ترخيص المحاماة رقم: <span dir="ltr">481664</span></p>
+</div>
+
+<p id="intro-hint" class="hint" aria-hidden="true"><span>مرّر للاستكشاف</span><span class="hint-arrow"></span></p>
+
+<div id="intro-counter" class="counter" aria-hidden="true">
+  <p class="c-row" dir="ltr"><span id="c-num" class="c-num">001</span><span class="c-total">/ 012</span></p>
+  <p id="c-label" class="c-label">أحوال شخصية وأسرة</p>
 </div>
 
 <div id="intro-cta" class="cta">
@@ -26,9 +37,9 @@
     <a class="cta-btn gold" href="/#paid-card">الاستشارة الموسعة — 300 ريال</a>
     <a class="cta-btn" href="/#free-card">احجز استشارة مجانية</a>
   </div>
-  <button type="button" id="intro-replay" class="replay">إعادة العرض</button>
+  <button type="button" id="intro-replay" class="replay">إعادة العرض من البداية</button>
 </div>
 
-<script src="/js/intro.bundle.js?v=1" defer></script>
+<script src="/js/intro.bundle.js?v=2" defer></script>
 </body>
 </html>

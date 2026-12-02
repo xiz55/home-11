@@ -1247,14 +1247,20 @@ test('رقم الترخيص وموقع المكتب على الخريطة في �
   assert.equal(S.getSetting('office_map_url'), 'https://maps.app.goo.gl/AbC123');
 });
 
-test('التجربة الافتتاحية ثلاثية الأبعاد: الصفحة والملف المبني متاحان', async () => {
+test('التجربة الافتتاحية ثلاثية الأبعاد بالتمرير: الصفحة والملف المبني متاحان', async () => {
   const r = await fetch(`${base}/intro`);
   assert.equal(r.status, 200);
   const page = await r.text();
   assert.match(page, /<html lang="ar" dir="rtl">/);
   assert.match(page, /\/js\/intro\.bundle\.js/);
   assert.match(page, /ترخيص المحاماة رقم: <span dir="ltr">481664/);
+  assert.match(page, /id="scroll" class="scroll-spacer"/, 'مسافة التمرير');
+  assert.match(page, /id="c-num"[^>]*>001</, 'عدّاد البطاقات');
+  assert.match(page, /href="\/#paid-card"[^>]*>الاستشارة الموسعة — 300 ريال</);
+  assert.doesNotMatch(page, /style=/, 'لا أنماط مضمّنة (CSP)');
   const js = await fetch(`${base}/js/intro.bundle.js`);
   assert.equal(js.status, 200);
-  assert.ok((await js.text()).length > 100000, 'Three.js مضمّن في الملف المبني');
+  const code = await js.text();
+  assert.ok(code.length > 100000, 'Three.js مضمّن في الملف المبني');
+  assert.match(code, /ScrollTrigger/, 'GSAP ScrollTrigger مضمّن');
 });
