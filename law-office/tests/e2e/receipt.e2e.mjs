@@ -66,5 +66,10 @@ describe('سند الاستلام والتاريخ الهجري', () => {
     await m.locator('input[type=date]').first().fill('2026-12-02');
     await m.getByText('الموافق: 22 جمادى الآخرة 1448 هـ').waitFor();
     await shot(win, 'hijri-date-input');
+    // إغلاق النموذج دون حفظ (حتى لا يمنع تنبيه «تغييرات غير محفوظة» إغلاق البرنامج)
+    await m.getByRole('button', { name: 'إلغاء' }).click();
+    const discard = win.getByRole('button', { name: 'الإغلاق دون حفظ' });
+    if (await discard.isVisible({ timeout: 1500 }).catch(() => false)) await discard.click();
+    await m.waitFor({ state: 'detached' });
   });
 });
