@@ -242,7 +242,7 @@ function renderBooking(b, ctx) {
     ${b.kind === 'free' ? freeView(b, ctx) : paidView(b, ctx)}
   </div></main>
   ${jsonScript('booking-state', { token: ctx.token, version: ctx.version, poll: ctx.poll })}`;
-  return page({ title: `حجز ${b.ref}`, body, scripts: ['/js/booking.js?v=1'], noindex: true });
+  return page({ title: `حجز ${b.ref}`, body, scripts: ['/js/booking.js?v=1'], noindex: true, night: true });
 }
 
 function renderMessage({ title, message, kind = 'info', action }) {
@@ -252,7 +252,7 @@ function renderMessage({ title, message, kind = 'info', action }) {
     <div class="alert alert-${kind}">${message}</div>
     ${action ? html`<p><a class="btn btn-primary" href="${action.href}">${action.label}</a></p>` : html`<p><a class="btn btn-primary" href="/">الصفحة الرئيسية</a></p>`}
   </div></main>`;
-  return page({ title, body, noindex: true });
+  return page({ title, body, noindex: true, night: true });
 }
 
 module.exports = { renderBooking, renderMessage, maskPhone };

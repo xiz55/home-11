@@ -1,0 +1,217 @@
+/* الواجهة العامة (الصفحة الرئيسية وصفحات الحجز) بألوان التجربة الافتتاحية:
+   خلفية داكنة #0d120c، ذهبي #cdb07a، عاجي #f3ead6، وبطاقات زيتية متدرجة بإطار ذهبي.
+   يُحمَّل بعد site.css ولا يُستخدم في لوحة الإدارة. */
+:root {
+  color-scheme: dark;
+  --bg: #0d120c;
+  --ink: #f3ead6;
+  --ink-2: #d8d1bf;
+  --muted: #a7ab99;
+  --line: rgba(205, 176, 122, .18);
+  --line-2: rgba(205, 176, 122, .34);
+  --card-a: #2a3925;
+  --card-b: #1f2a1c;
+  --card-c: #141b12;
+  --field: rgba(8, 12, 8, .55);
+  --gold-line: rgba(205, 176, 122, .85);
+  --success: #8fd09d;
+  --success-bg: rgba(143, 208, 157, .1);
+  --warn: #e6c47c;
+  --warn-bg: rgba(230, 196, 124, .1);
+  --danger: #f0958c;
+  --danger-bg: rgba(240, 149, 140, .1);
+  --shadow: 0 18px 50px rgba(0, 0, 0, .45);
+}
+html { background: var(--bg); }
+body { background: transparent; color: var(--ink); }
+a { color: var(--gold-400); }
+a:hover { color: var(--gold-200); }
+h1, h2, h3, h4 { color: var(--ink); }
+
+/* الغبار الذهبي خلف المحتوى */
+.dust { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+
+/* ---------- الترويسة ---------- */
+.site-header { background: rgba(13, 18, 12, .7); border-bottom: 1px solid var(--line); }
+.brand { color: var(--ink); }
+.brand-text strong { color: #fff; }
+.brand-text small { color: var(--gold-400); }
+.brand-text small.brand-license { color: var(--muted); }
+
+/* ---------- الأزرار (كأزرار نهاية الفيديو) ---------- */
+.btn-primary, .btn-gold { background: var(--gold-500); color: var(--olive-950); border-color: var(--gold-500); }
+.btn-primary:hover, .btn-gold:hover { background: var(--gold-400); border-color: var(--gold-400); color: var(--olive-950); }
+.btn-outline { background: rgba(42, 57, 37, .55); color: var(--ink); border-color: var(--gold-400); }
+.btn-outline:hover { background: rgba(42, 57, 37, .9); color: #fff; }
+.btn-quiet { background: transparent; color: var(--ink-2); border-color: var(--line-2); }
+.btn-quiet:hover { background: rgba(205, 176, 122, .08); color: var(--ink); }
+.btn-danger { background: transparent; color: var(--danger); border-color: rgba(240, 149, 140, .45); }
+
+/* ---------- الصفحة الرئيسية: بطاقتا الاستشارتين بأسلوب بطاقات النفق ---------- */
+.choose { position: relative; padding: 44px 0 48px; }
+.choose::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(ellipse 70% 55% at 50% 38%, rgba(42, 57, 37, .55), transparent 70%);
+}
+.choose-title { color: #fff; text-shadow: 0 2px 24px rgba(0, 0, 0, .6); }
+.choose-sub { color: var(--gold-400); }
+.tile {
+  position: relative; padding: 22px 22px 24px; border-radius: 22px; color: var(--ink);
+  background: linear-gradient(150deg, var(--card-b) 0%, var(--card-c) 100%);
+  border: 1.5px solid rgba(205, 176, 122, .55);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .45);
+}
+.tile-paid {
+  background: linear-gradient(150deg, var(--card-a) 0%, var(--card-c) 100%);
+  border-color: var(--gold-line);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, .5), 0 0 70px rgba(205, 176, 122, .12);
+}
+.tile-num {
+  position: absolute; top: 14px; left: 18px; direction: ltr;
+  font-size: 15px; font-weight: 600; letter-spacing: 1px; color: rgba(205, 176, 122, .6); font-variant-numeric: tabular-nums;
+}
+.tile-eyebrow { margin: 0 0 14px; padding: 0 22px; font-size: 13.5px; font-weight: 600; line-height: 1.5; color: var(--gold-400); }
+.tile-icon, .tile-paid .tile-icon { background: rgba(205, 176, 122, .08); color: var(--gold-400); border-color: rgba(205, 176, 122, .45); }
+.tile h2, .tile-paid h2 { color: #fff; }
+.tile-sub, .tile-paid .tile-sub, .tile-price small, .tile-paid .tile-price small, .tile-foot, .tile-paid .tile-foot { color: var(--muted); }
+.tile-price, .tile-paid .tile-price { color: var(--gold-400); }
+
+/* الميزات: رقم ذهبي لكل ميزة كعدّاد البطاقات في الفيديو */
+.tile-features, .tile-paid .tile-features { border-top: 1px solid rgba(205, 176, 122, .25); }
+.tile-features li { display: flex; align-items: baseline; gap: 10px; padding-inline-start: 0; }
+.tile-features li::before, .tile-features li.no::before { content: none; }
+.fnum {
+  flex: none; min-width: 2.1ch; direction: ltr; text-align: center;
+  font-size: 13px; font-weight: 700; letter-spacing: .5px; color: var(--gold-400); font-variant-numeric: tabular-nums;
+}
+.tile-features li.no, .tile-features li.no .fnum { color: var(--muted); }
+
+.tiles-cta p { color: var(--ink-2); }
+.tiles-cta-strong { color: #fff !important; border-bottom-color: var(--gold-500); text-shadow: 0 0 28px rgba(205, 176, 122, .35); }
+
+/* ---------- حسابات التواصل ---------- */
+.social-strip { background: rgba(13, 18, 12, .55); border-top: 1px solid var(--line); }
+.social-link, .social-link:hover { color: var(--ink); }
+.social-icon { box-shadow: 0 6px 18px rgba(0, 0, 0, .45); }
+.social-icon.tiktok { border: 1px solid rgba(255, 255, 255, .25); }
+.social-title { color: #fff; }
+.social-text { color: var(--ink-2); }
+.social-handle { color: var(--muted); }
+.social-card { background: linear-gradient(150deg, var(--card-a), var(--card-c)); border: 1.5px solid var(--gold-line); }
+
+/* ---------- نماذج الحجز ---------- */
+.panel, .box {
+  background: linear-gradient(160deg, rgba(31, 42, 28, .94), rgba(20, 27, 18, .96));
+  border: 1.5px solid rgba(205, 176, 122, .4); box-shadow: var(--shadow);
+}
+.panel-head p { color: var(--muted); }
+.back-link { color: var(--gold-400); }
+.field > label, .field > .label { color: var(--ink); }
+.input, .select, .textarea { background: var(--field); border-color: var(--line-2); color: var(--ink); }
+.input::placeholder, .textarea::placeholder { color: rgba(167, 171, 153, .7); }
+.input:focus, .select:focus, .textarea:focus { border-color: var(--gold-400); box-shadow: 0 0 0 3px rgba(205, 176, 122, .18); }
+.select option { background: var(--card-c); color: var(--ink); }
+.seg { background: var(--field); border-color: var(--line); }
+.seg-opt span { color: var(--ink-2); }
+.seg-opt input:checked + span { background: var(--gold-500); color: var(--olive-950); }
+.upl-item { background: var(--field); border-color: var(--line-2); }
+.upl-file { background: rgba(205, 176, 122, .1); color: var(--gold-400); }
+.upl-remove { background: transparent; border-color: var(--line-2); }
+.upl-add { border-color: rgba(205, 176, 122, .55); background: rgba(205, 176, 122, .05); color: var(--ink); }
+.upl-add:hover, .upl-add.drag { background: rgba(205, 176, 122, .11); }
+.upl-icon { background: var(--field); color: var(--gold-400); border-color: var(--line-2); }
+.upl-plus { background: var(--gold-500); color: var(--olive-950); }
+.file-pick { background: rgba(205, 176, 122, .05); border-color: var(--line-2); }
+.file-btn { background: transparent; border-color: var(--gold-400); color: var(--gold-400); }
+
+.chip, .time-btn, .period-btn, .choice { background: var(--field); border-color: var(--line-2); color: var(--ink); }
+.chip span, .period-btn span, .choice span { color: var(--muted); }
+.chip[aria-pressed="true"], .time-btn[aria-pressed="true"] { background: var(--gold-500); border-color: var(--gold-500); color: var(--olive-950); }
+.chip[aria-pressed="true"] span { color: var(--olive-800); }
+.period-btn[aria-pressed="true"], .choice[aria-pressed="true"] { border-color: var(--gold-400); background: rgba(205, 176, 122, .1); box-shadow: inset 0 0 0 1px var(--gold-400); }
+.choice strong { color: #fff; }
+.choice.instant { border-color: var(--gold-500); }
+.same-day { background: rgba(205, 176, 122, .07); border-color: var(--line-2); color: var(--ink); }
+
+.steps li { border-top-color: var(--line); }
+.steps li.done { border-color: rgba(205, 176, 122, .55); color: var(--ink-2); }
+.steps li.current { border-color: var(--gold-400); color: #fff; }
+.summary { background: rgba(205, 176, 122, .06); border-color: var(--line-2); }
+.summary strong { color: var(--gold-200); }
+.price-table tr.total td { border-top-color: var(--line-2); color: var(--gold-400); }
+.consent { background: rgba(205, 176, 122, .08); border-color: rgba(205, 176, 122, .35); color: var(--ink); }
+.consent input { accent-color: var(--gold-500); }
+
+.alert-info { background: rgba(205, 176, 122, .07); border-color: var(--line-2); color: var(--ink); }
+.alert-warn { border-color: rgba(230, 196, 124, .35); }
+.alert-error { border-color: rgba(240, 149, 140, .4); }
+.alert-success { border-color: rgba(143, 208, 157, .35); }
+details.policy { background: rgba(8, 12, 8, .45); border-color: var(--line); }
+details.policy summary, details.policy summary::after { color: var(--gold-400); }
+details.policy .policy-body { color: var(--ink-2); }
+.notes li { color: var(--ink-2); }
+.spinner { border-color: rgba(205, 176, 122, .2); border-top-color: var(--gold-400); }
+.test-banner { border-bottom-color: rgba(230, 196, 124, .3); }
+
+/* ---------- صفحة الحجز ---------- */
+.status-hero h1, .box h2 { color: #fff; }
+.confirm-msg { background: var(--success-bg); border-color: rgba(143, 208, 157, .35); color: var(--ink); }
+.stat { background: var(--field); border: 1px solid var(--line); }
+.stat .v { color: var(--gold-400); }
+.upsell { background: linear-gradient(150deg, var(--card-a), var(--card-c)); border: 1.5px solid var(--gold-line); }
+
+/* ---------- التذييل ---------- */
+.site-footer { background: rgba(8, 11, 8, .88); border-top: 1px solid var(--line); }
+
+/* ---------- الحركة بأسلوب الفيديو ---------- */
+/* العناوين والبطاقات تدخل من العمق عند ظهورها (تُفعَّل من /js/fx.js) */
+.fx [data-fx] {
+  opacity: 0; filter: blur(6px);
+  transform: perspective(1000px) translate3d(0, 30px, -260px) rotateX(8deg);
+  transition: opacity .9s ease, filter .9s ease, transform 1.1s cubic-bezier(.16, .84, .3, 1);
+}
+.fx [data-fx="right"] { transform: perspective(1000px) translate3d(70px, 24px, -340px) rotateY(-18deg); }
+.fx [data-fx="left"] { transform: perspective(1000px) translate3d(-70px, 24px, -340px) rotateY(18deg); }
+.fx [data-fx].in { opacity: 1; filter: none; transform: none; }
+.fx [data-fx="left"].in { transition-delay: .12s; }
+.fx .tiles-cta[data-fx].in { transition-delay: .2s; }
+/* الميزات تتقدم واحدة واحدة كبطاقات النفق */
+.fx [data-fx] .tile-features li {
+  opacity: 0; filter: blur(4px); transform: perspective(600px) translate3d(0, 10px, -120px);
+  transition: opacity .6s ease, filter .6s ease, transform .75s cubic-bezier(.16, .84, .3, 1);
+}
+.fx [data-fx].in .tile-features li { opacity: 1; filter: none; transform: none; }
+.fx [data-fx].in .tile-features li:nth-child(1) { transition-delay: .45s; }
+.fx [data-fx].in .tile-features li:nth-child(2) { transition-delay: .55s; }
+.fx [data-fx].in .tile-features li:nth-child(3) { transition-delay: .65s; }
+.fx [data-fx].in .tile-features li:nth-child(4) { transition-delay: .75s; }
+.fx [data-fx].in .tile-features li:nth-child(5) { transition-delay: .85s; }
+.fx [data-fx].in .tile-features li:nth-child(6) { transition-delay: .95s; }
+.fx [data-fx].in .tile-features li:nth-child(7) { transition-delay: 1.05s; }
+.fx [data-fx].in .tile-features li:nth-child(8) { transition-delay: 1.15s; }
+.fx [data-fx].in .tile-features li:nth-child(9) { transition-delay: 1.25s; }
+.fx [data-fx].in .tile-features li:nth-child(n+10) { transition-delay: 1.35s; }
+
+/* نموذج الحجز وصفحة الحجز يدخلان من العمق أيضًا */
+@keyframes vfly {
+  from { opacity: 0; filter: blur(6px); transform: perspective(1000px) translate3d(0, 26px, -220px) rotateX(9deg); }
+  to { opacity: 1; filter: none; transform: none; }
+}
+@keyframes vfade { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .panel:not([hidden]), .status-hero, .status-page .box, .status-page .upsell, .social-card { animation: vfly .8s cubic-bezier(.16, .84, .3, 1) both; }
+  .status-page .box:nth-of-type(2) { animation-delay: .08s; }
+  .status-page .box:nth-of-type(3) { animation-delay: .16s; }
+  .status-page .box:nth-of-type(n+4) { animation-delay: .24s; }
+  .panel [data-step]:not([hidden]) { animation: vfade .45s ease both; }
+}
+
+/* ---------- الجوال ---------- */
+@media (max-width: 600px) {
+  .choose { padding: 26px 0 34px; }
+  .tile { padding: 16px 11px 14px; border-radius: 16px; }
+  .tile-num { top: 9px; left: 11px; font-size: 12px; }
+  .tile-eyebrow { font-size: 11.5px; margin-bottom: 10px; padding: 0 14px; }
+  .tile-features li { gap: 6px; padding-inline-start: 0; }
+  .fnum { font-size: 11px; min-width: 2ch; }
+}

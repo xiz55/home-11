@@ -104,8 +104,6 @@ p { margin: 0 0 1em; }
   background: var(--white); border: 1px solid var(--line); border-radius: 20px; padding: 0 22px 24px;
   display: flex; flex-direction: column; text-align: center; box-shadow: var(--shadow); overflow: hidden; min-width: 0;
 }
-.tile-badge { margin: 0 -22px 20px; padding: 8px 12px; font-size: 13.5px; font-weight: 700; line-height: 1.5; background: var(--gold-500); color: var(--olive-950); }
-.tile-badge.ghost { visibility: hidden; }
 .tile-icon {
   width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; margin: 0 auto 12px;
   background: var(--olive-50); color: var(--olive-700); border: 1.5px solid var(--olive-100);
@@ -357,7 +355,6 @@ details.policy .policy-body { padding: 0 16px 14px; font-size: 15.5px; color: va
   .choose-sub { font-size: 14.5px; margin-bottom: 18px; }
   .tiles { gap: 10px; }
   .tile { padding: 0 11px 14px; border-radius: 16px; }
-  .tile-badge { margin: 0 -11px 14px; font-size: 12px; padding: 6px 8px; }
   .tile-icon { width: 56px; height: 56px; margin-bottom: 8px; }
   .tile-icon svg { width: 27px; height: 27px; }
   .tile h2 { font-size: 17px; }

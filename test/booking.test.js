@@ -1247,6 +1247,23 @@ test('رقم الترخيص وموقع المكتب على الخريطة في �
   assert.equal(S.getSetting('office_map_url'), 'https://maps.app.goo.gl/AbC123');
 });
 
+test('الواجهة العامة بألوان التجربة الافتتاحية: الرئيسية داكنة وميزاتها مرقّمة، ولوحة الإدارة على حالها', async () => {
+  const home = await (await fetch(`${base}/`)).text();
+  assert.match(home, /<link rel="stylesheet" href="\/css\/night\.css/);
+  assert.match(home, /<script src="\/js\/fx\.js[^"]*"><\/script>/);
+  assert.match(home, /<canvas id="dust" class="dust" aria-hidden="true">/);
+  assert.match(home, /<meta name="theme-color" content="#0d120c">/);
+  assert.match(home, /\/img\/emblem-light\.png/);
+  assert.match(home, /id="free-card"[^>]*data-fx="right"/);
+  assert.match(home, /id="paid-card"[^>]*data-fx="left"/);
+  assert.match(home, /<span class="fnum" aria-hidden="true">01<\/span><span>اتصال هاتفي من المكتب<\/span>/);
+  assert.match(home, /<li class="no"><span class="fnum" aria-hidden="true">—<\/span><span>لا تشمل رأيًا مكتوبًا أو صياغة مستندات<\/span>/);
+  assert.doesNotMatch(home, /style=/, 'لا أنماط مضمّنة (CSP)');
+  for (const f of ['/css/night.css', '/js/fx.js', '/img/emblem-light.png']) assert.equal((await fetch(base + f)).status, 200, f);
+  const login = await (await fetch(`${base}/admin/login`)).text();
+  assert.doesNotMatch(login, /night\.css|fx\.js|id="dust"/, 'لوحة الإدارة بألوانها الفاتحة');
+});
+
 test('التجربة الافتتاحية ثلاثية الأبعاد بالتمرير: الصفحة والملف المبني متاحان', async () => {
   const r = await fetch(`${base}/intro`);
   assert.equal(r.status, 200);
