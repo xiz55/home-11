@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Paperclip, Archive, ArchiveRestore, Banknote, Briefcase, FilePlus2, FileText, Pencil, Plus, ScrollText, StickyNote, UserPlus, MessageSquare, BarChart3, MessagesSquare } from 'lucide-react';
+import { Printer, Paperclip, Archive, ArchiveRestore, Banknote, Briefcase, FilePlus2, FileText, Pencil, Plus, ScrollText, StickyNote, UserPlus, MessageSquare, BarChart3, MessagesSquare } from 'lucide-react';
 import { Alert, Badge, Button, Card, DataTable, Empty, ErrorBox, KV, Loading, Select, StatusBadge, Tabs, toast, Ltr } from '../components/ui';
 import { api, invalidate } from '../lib/api';
 import { useApi, useDebounced } from '../lib/hooks';
@@ -20,6 +20,7 @@ import { ReasonForm } from '../forms/litigation';
 import type { MethodOutput } from '../../main/ipc/registry';
 import { RowMenu, menuColumn } from '../components/RowMenu';
 import { EditRecord } from '../forms/editLoaders';
+import { ReceiptModal } from '../forms/receipt';
 
 export function ClientsPage() {
   const [q, setQ] = useState('');
@@ -497,6 +498,7 @@ function ClientFees({ clientId, p, onPay, onExpense }: { clientId: string; p: Pr
   const payments = useApi(() => api('payments.list', { clientId }), [clientId]);
   const expenses = useApi(() => api('expenses.list', { clientId }), [clientId]);
   const [receiptFor, setReceiptFor] = useState<string | null>(null);
+  const [printFor, setPrintFor] = useState<string | null>(null);
   const [voidFor, setVoidFor] = useState<string | null>(null);
   const f = p.finance!;
   return (
@@ -526,11 +528,12 @@ function ClientFees({ clientId, p, onPay, onExpense }: { clientId: string; p: Pr
               header: '',
               className: 'actions',
               render: (r) =>
-                p.canManageFees && !r.voided ? (
+                !r.voided ? (
                   <div className="row">
-                    {!r.receiptDocumentId && <Button size="sm" icon={<FileText />} onClick={() => setReceiptFor(r.id)}>إرفاق السند</Button>}
+                    <Button size="sm" icon={<Printer />} onClick={() => setPrintFor(r.id)}>سند استلام</Button>
+                    {p.canManageFees && !r.receiptDocumentId && <Button size="sm" icon={<FileText />} onClick={() => setReceiptFor(r.id)}>إرفاق السند</Button>}
                     {r.receiptDocumentId && <Badge tone="outline">السند مرفق</Badge>}
-                    <Button size="sm" variant="ghost" onClick={() => setVoidFor(r.id)}>إلغاء</Button>
+                    {p.canManageFees && <Button size="sm" variant="ghost" onClick={() => setVoidFor(r.id)}>إلغاء</Button>}
                   </div>
                 ) : null,
             },
@@ -553,6 +556,7 @@ function ClientFees({ clientId, p, onPay, onExpense }: { clientId: string; p: Pr
       </Card>
       <div className="help">هذا كشف متابعة داخلي وليس فاتورة ضريبية.</div>
       {receiptFor && <DocumentAttachForm defaults={{ clientId, paymentId: receiptFor, category: 'receipt', title: 'سند دفع' }} onClose={() => setReceiptFor(null)} />}
+      {printFor && <ReceiptModal paymentId={printFor} onClose={() => setPrintFor(null)} />}
       {voidFor && (
         <ReasonForm
           title="إلغاء دفعة"

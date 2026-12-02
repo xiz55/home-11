@@ -1,9 +1,11 @@
 import { Badge, Ltr } from '../components/ui';
-import { fmtDate, fmtDateTime, fmtDateLong, utcIsoToRiyadh, fmtTime12 } from '../../shared/dates';
+import { fmtDate, fmtDateTime, fmtDateLong, utcIsoToRiyadh, fmtTime12, hijriOf } from '../../shared/dates';
 
 export function When({ at, dateOnly }: { at: string | null | undefined; dateOnly?: boolean }) {
   if (!at) return <span className="muted">—</span>;
-  return <bdi dir="rtl" className="when">{dateOnly ? fmtDate(at) : fmtDateTime(at)}</bdi>;
+  // التاريخ الهجري يظهر عند المرور بالمؤشر
+  const day = at.length > 10 ? utcIsoToRiyadh(at).date : at;
+  return <bdi dir="rtl" className="when" title={hijriOf(day)}>{dateOnly ? fmtDate(at) : fmtDateTime(at)}</bdi>;
 }
 
 export function TimeOf({ iso }: { iso: string }) {
@@ -11,7 +13,7 @@ export function TimeOf({ iso }: { iso: string }) {
 }
 
 export function DateLong({ date }: { date: string }) {
-  return <span>{fmtDateLong(date)}</span>;
+  return <span>{fmtDateLong(date)} — {hijriOf(date)}</span>;
 }
 
 export const EVENT_KIND: Record<string, { label: string; tone: 'info' | 'neutral' | 'warning' }> = {

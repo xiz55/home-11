@@ -150,3 +150,33 @@ export function fmtDateTimeLong(iso: string | null | undefined): string {
   const { date, time } = utcIsoToRiyadh(iso);
   return `${fmtDateLong(date)} — ${fmtTime12(time)}`;
 }
+
+/** التاريخ الهجري (تقويم أم القرى) لتاريخ ميلادي YYYY-MM-DD، مثل «22 جمادى الآخرة 1448 هـ» */
+export function hijriOf(date: string | null | undefined, style: 'long' | 'short' = 'long'): string {
+  if (!date || !/^\d{4}-\d{2}-\d{2}/.test(date)) return '';
+  const [y, m, d] = date.slice(0, 10).split('-').map(Number);
+  try {
+    const out = new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn', { timeZone: 'UTC', day: 'numeric', month: style === 'long' ? 'long' : 'numeric', year: 'numeric' }).format(new Date(Date.UTC(y, m - 1, d, 12)));
+    return out.replace(/\u200f/g, '');
+  } catch {
+    return '';
+  }
+}
+/** اليوم الهجري فقط (للتقويم) */
+export function hijriDay(date: string): string {
+  const [y, m, d] = date.split('-').map(Number);
+  try {
+    return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn', { timeZone: 'UTC', day: 'numeric' }).format(new Date(Date.UTC(y, m - 1, d, 12)));
+  } catch {
+    return '';
+  }
+}
+/** الشهر والسنة الهجريان، مثل «جمادى الآخرة 1448 هـ» */
+export function hijriMonthOf(date: string): string {
+  const [y, m, d] = date.split('-').map(Number);
+  try {
+    return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(new Date(Date.UTC(y, m - 1, d, 12)));
+  } catch {
+    return '';
+  }
+}

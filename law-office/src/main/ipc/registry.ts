@@ -29,6 +29,7 @@ import * as officeReport from '../services/officeReport';
 import * as messages from '../services/messages';
 import * as perf from '../services/performance';
 import * as deletion from '../services/deletion';
+import * as receipts from '../services/receipts';
 import { riyadhToUtcIso } from '../../shared/dates';
 import { syncEnabled } from '../../sync/engine';
 import { getState as syncState } from '../../sync/local';
@@ -392,6 +393,10 @@ export const REGISTRY = {
   'messages.markUnread': def('user', byId, (ctx, i) => messages.markUnread(ctx, i)),
   'performance.summary': def('user', z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).nullish(), userId: S.optId }), (ctx, i) => perf.performanceSummary(ctx, i), { passive: true }),
   'records.delete': def('owner', z.object({ type: z.enum(['client', 'case', 'consultation', 'meeting', 'task']), id: S.id }), (ctx, i) => deletion.deleteRecord(ctx, i)),
+  'receipts.preview': def('user', byId, (ctx, i) => receipts.receiptOutput(ctx, { id: i.id, action: 'preview' }), { passive: true }),
+  'receipts.output': def('user', z.object({ id: S.id, action: z.enum(['print', 'pdf']) }), (ctx, i) => receipts.receiptOutput(ctx, i)),
+  'settings.pickLetterhead': def('owner', empty, (ctx) => receipts.pickLetterhead(ctx)),
+  'settings.clearLetterhead': def('owner', empty, (ctx) => receipts.clearLetterhead(ctx)),
   'messages.unreadCount': def('user', empty, (ctx) => messages.unreadCount(ctx), { passive: true }),
   'notes.list': def('user', z.object({ clientId: S.id, caseId: S.optId }), (ctx, i) => notes.listNotes(ctx, i)),
   'notes.save': def('user', S.noteInput, (ctx, i) => notes.saveNote(ctx, i)),

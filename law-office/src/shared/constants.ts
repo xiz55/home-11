@@ -423,6 +423,8 @@ export const DEFAULT_SETTINGS = {
   'office.email': '',
   'office.address': '',
   'office.license': '',
+  /** ورق المكتب الرسمي (صورة صفحة كاملة) لسندات الاستلام — data URL */
+  'office.letterhead': null as string | null,
   'security.idleLockMinutes': 15,
   'reminders.hearingOffsets': [1440, 30] as number[],
   'reminders.taskTime': '09:00',

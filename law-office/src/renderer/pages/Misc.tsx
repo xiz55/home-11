@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { FilePlus2, ListChecks, Search as SearchIcon, Banknote, ScrollText } from 'lucide-react';
+import { FilePlus2, ListChecks, Search as SearchIcon, Banknote, ScrollText, Printer } from 'lucide-react';
 import { Badge, Button, Card, DataTable, Empty, ErrorBox, Loading, StatusBadge, toast, Ltr } from '../components/ui';
 import { api, invalidate } from '../lib/api';
 import { useApi, useDebounced } from '../lib/hooks';
@@ -15,6 +15,7 @@ import { DocumentBrowser } from '../components/viewer';
 import { optsFrom } from '../forms/common';
 import type { MethodOutput } from '../../main/ipc/registry';
 import { RowMenu, menuColumn } from '../components/RowMenu';
+import { ReceiptModal } from '../forms/receipt';
 
 export function TasksPage() {
   const [sp] = useSearchParams();
@@ -208,6 +209,7 @@ export function FeesPage() {
   const payments = useApi(() => api('payments.list', {}), []);
   const expenses = useApi(() => api('expenses.list', {}), []);
   const [modal, setModal] = useState<null | 'contract' | 'payment' | 'expense'>(null);
+  const [receipt, setReceipt] = useState<string | null>(null);
   const navigate = useNavigate();
   if (office.error) return <ErrorBox error={office.error} />;
   return (
@@ -265,6 +267,7 @@ export function FeesPage() {
               { key: 'm', header: 'الطريقة', render: (r) => r.method ?? '—' },
               { key: 'ref', header: 'رقم السند', render: (r) => <Ltr>{r.referenceNo}</Ltr> },
               { key: 's', header: 'الحالة', render: (r) => (r.voided ? <Badge tone="danger">ملغاة</Badge> : r.receiptDocumentId ? <Badge tone="success">السند مرفق</Badge> : <Badge>دون سند</Badge>) },
+              { key: 'rc', header: '', render: (r) => (r.voided ? null : <Button size="sm" icon={<Printer />} onClick={(e) => { e.stopPropagation(); setReceipt(r.id); }}>سند استلام</Button>) },
             ]}
           />
         </Card>
@@ -286,6 +289,7 @@ export function FeesPage() {
       {modal === 'contract' && <ContractForm onClose={() => setModal(null)} />}
       {modal === 'payment' && <PaymentForm onClose={() => setModal(null)} />}
       {modal === 'expense' && <ExpenseForm onClose={() => setModal(null)} />}
+      {receipt && <ReceiptModal paymentId={receipt} onClose={() => setReceipt(null)} />}
     </div>
   );
 }

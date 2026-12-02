@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactN
 import { AlertCircle, AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, Info, Inbox, Loader2, X } from 'lucide-react';
 import type { Tone } from '../../shared/constants';
 import { ApiError } from '../lib/api';
+import { hijriOf } from '../../shared/dates';
 
 export function Ltr({ children, className = '' }: { children: ReactNode; className?: string }) {
   if (children === null || children === undefined || children === '') return <span className="muted">—</span>;
@@ -126,8 +127,10 @@ export function Select({ label, value, onChange, options, error, hint, required,
   );
 }
 
+/** حقل التاريخ الميلادي مع عرض ما يوافقه بالهجري (أم القرى) تحته */
 export function DateInput(props: Omit<InputProps, 'type' | 'ltr'>) {
-  return <TextInput {...props} type="date" ltr />;
+  const h = hijriOf(props.value);
+  return <TextInput {...props} type="date" ltr hint={props.hint ?? (h ? `الموافق: ${h}` : undefined)} />;
 }
 export function TimeInput(props: Omit<InputProps, 'type' | 'ltr'>) {
   return <TextInput {...props} type="time" ltr />;

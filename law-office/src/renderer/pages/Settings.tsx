@@ -67,7 +67,53 @@ function OfficeTab() {
   const q = useApi(() => api('settings.get', {}), []);
   const { refresh } = useSession();
   if (q.loading && !q.data) return <Loading />;
-  return <OfficeForm initial={q.data as Record<string, unknown>} onSaved={() => void refresh()} />;
+  return (
+    <div className="stack g3">
+      <OfficeForm initial={q.data as Record<string, unknown>} onSaved={() => void refresh()} />
+      <LetterheadCard initial={((q.data as Record<string, unknown>)['office.letterhead'] as string | null) ?? null} />
+    </div>
+  );
+}
+
+/** ورق المكتب الرسمي لسندات الاستلام: يُرفع مرة واحدة ويُحفظ في بيانات المكتب (جهاز المكتب ويتزامن مع الماك) */
+function LetterheadCard({ initial }: { initial: string | null }) {
+  const [url, setUrl] = useState<string | null>(initial);
+  const [busy, setBusy] = useState(false);
+  return (
+    <Card title="ورق المكتب الرسمي" sub="يُطبع عليه سند الاستلام (الشعار والترخيص وبيانات التواصل كما في ورقكم). اختر ملف PDF المصدَّر من Word أو صورة الصفحة.">
+      <div className="row" style={{ gap: 16, alignItems: 'flex-start' }}>
+        {url ? <img className="letterhead-thumb" src={url} alt="ورق المكتب" /> : <div className="letterhead-thumb" style={{ display: 'grid', placeItems: 'center', color: 'var(--text-2)' }}>لم يُرفع</div>}
+        <div className="stack g2">
+          <div className="row">
+            <Button
+              variant="primary"
+              loading={busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  const r = await api('settings.pickLetterhead', {});
+                  if (r.letterhead !== url) toast.success('حُفظ ورق المكتب');
+                  setUrl(r.letterhead);
+                } catch (e) {
+                  toast.error(e);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              {url ? 'تغيير ورق المكتب' : 'رفع ورق المكتب'}
+            </Button>
+            {url && (
+              <Button variant="ghost" onClick={async () => setUrl((await api('settings.clearLetterhead', {})).letterhead)}>
+                إزالة
+              </Button>
+            )}
+          </div>
+          <div className="help">يُحفظ داخل بيانات المكتب على جهازك فقط (ويصل الماك بالمزامنة)، ولا يُرفع إلى أي مكان آخر.</div>
+        </div>
+      </div>
+    </Card>
+  );
 }
 
 function OfficeForm({ initial, onSaved }: { initial: Record<string, unknown>; onSaved: () => void }) {

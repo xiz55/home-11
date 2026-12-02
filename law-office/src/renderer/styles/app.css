@@ -660,3 +660,9 @@ button.col-slot.sel .col-x { color: var(--text); font-weight: 700; }
 .menu button.danger, .menu button.danger svg { color: var(--danger-text); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 table.data td.col-menu, table.data th.col-menu { width: 52px; padding-inline: 4px; text-align: center; }
+/* معاينة سند الاستلام: صفحة A4 مصغّرة */
+.receipt-preview { height: 62vh; overflow: auto; background: #EDF0E8; border-radius: var(--r-card); padding: 12px; display: flex; justify-content: center; }
+.receipt-preview iframe { width: 794px; height: 2260px; border: 0; background: #fff; box-shadow: var(--shadow-pop); transform: scale(0.62); transform-origin: top center; margin-bottom: -860px; flex: none; }
+.letterhead-thumb { width: 150px; aspect-ratio: 210 / 297; object-fit: cover; border: 1px solid var(--border); border-radius: 6px; box-shadow: var(--shadow); background: #fff; }
+.cal-cell .hnum { position: absolute; top: 6px; left: 8px; font-size: 11px; color: #7A5F2C; font-weight: 600; }
+.cal-cell { position: relative; }

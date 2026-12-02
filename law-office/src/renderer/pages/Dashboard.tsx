@@ -9,7 +9,7 @@ import { EVENT_KIND, When, TimeOf, eventPath } from '../lib/display';
 import { KindIcon } from './Calendar';
 import { AssistantLauncher, useAssistantAvailable } from './Assistant';
 import { fmtAmount } from '../../shared/money';
-import { fmtDateLong, fmtDate } from '../../shared/dates';
+import { fmtDateLong, fmtDate, hijriOf } from '../../shared/dates';
 import { PRIORITIES, TASK_STATUSES, HEARING_STATUSES, CONSULT_STATUSES, MEETING_STATUSES } from '../../shared/constants';
 
 export function DashboardPage() {
@@ -25,7 +25,7 @@ export function DashboardPage() {
       <div className="page-head">
         <div>
           <h1>مرحبًا، {state?.user?.displayName}</h1>
-          <div className="sub">{fmtDateLong(d.today)} — بتوقيت الرياض</div>
+          <div className="sub">{fmtDateLong(d.today)} — الموافق {hijriOf(d.today)} — بتوقيت الرياض</div>
         </div>
         {assistant && <AssistantLauncher />}
       </div>

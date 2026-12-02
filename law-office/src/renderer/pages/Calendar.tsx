@@ -6,7 +6,7 @@ import { api } from '../lib/api';
 import { useApi } from '../lib/hooks';
 import { useSession, useOs } from '../lib/session';
 import { EVENT_KIND, TimeOf, When, eventPath } from '../lib/display';
-import { addDays, fmtDateLong, monthName, todayRiyadh, weekdayOf, pad } from '../../shared/dates';
+import { addDays, fmtDateLong, monthName, todayRiyadh, weekdayOf, pad, hijriDay, hijriMonthOf, hijriOf } from '../../shared/dates';
 import { HEARING_STATUSES, TASK_STATUSES, DEADLINE_STATUSES, CONSULT_STATUSES, MEETING_STATUSES } from '../../shared/constants';
 import type { MethodOutput } from '../../main/ipc/registry';
 
@@ -80,7 +80,7 @@ export function CalendarView({ only, embedded }: { only?: ('consultation' | 'mee
   };
   const title =
     view === 'month'
-      ? `${monthName(Number(anchor.slice(5, 7)))} ${anchor.slice(0, 4)}`
+      ? `${monthName(Number(anchor.slice(5, 7)))} ${anchor.slice(0, 4)} — ${[...new Set([hijriMonthOf(anchor.slice(0, 7) + '-01'), hijriMonthOf(addDays(anchor.slice(0, 7) + '-01', 27))])].join(' / ')}`
       : view === 'week'
         ? `أسبوع ${fmtDateLong(range.from)}`
         : `من ${fmtDateLong(range.from)} — 60 يومًا`;
@@ -164,8 +164,9 @@ export function CalendarView({ only, embedded }: { only?: ('consultation' | 'mee
                   const evs = byDay.get(d) ?? [];
                   const other = d.slice(0, 7) !== anchor.slice(0, 7);
                   return (
-                    <button key={d} className={`cal-cell ${other ? 'other' : ''} ${d === today ? 'today' : ''} ${d === selected ? 'selected' : ''}`} onClick={() => setSelected(d)} aria-label={`${fmtDateLong(d)}: ${evs.length} موعد`}>
+                    <button key={d} className={`cal-cell ${other ? 'other' : ''} ${d === today ? 'today' : ''} ${d === selected ? 'selected' : ''}`} onClick={() => setSelected(d)} aria-label={`${fmtDateLong(d)} (${hijriOf(d)}): ${evs.length} موعد`}>
                       <span className="dnum"><Ltr>{Number(d.slice(8))}</Ltr></span>
+                      <span className="hnum" title={hijriOf(d)}><Ltr>{hijriDay(d)}</Ltr></span>
                       {evs.slice(0, 3).map(evChip)}
                       {evs.length > 3 && <span className="help">+{evs.length - 3} أخرى</span>}
                     </button>
