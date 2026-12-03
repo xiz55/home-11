@@ -669,3 +669,15 @@ table.data td.col-menu, table.data th.col-menu { width: 52px; padding-inline: 4p
 /* التاريخ الهجري بجانب الميلادي */
 .hijri-sub { color: #7A5F2C; font-size: 0.86em; white-space: nowrap; unicode-bidi: isolate; }
 .date-h { white-space: nowrap; }
+/* حقل التاريخ مع الهجري */
+.date-label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.label-hijri { color: #7A5F2C; font-size: 13px; font-weight: 600; }
+.date-wrap { position: relative; display: flex; gap: 6px; }
+.date-wrap .input { flex: 1; min-width: 0; }
+.hijri-btn { flex: none; width: 44px; height: var(--control-h); border: 1px solid var(--border-strong); border-radius: var(--r-control); background: var(--surface); color: #7A5F2C; font: inherit; font-weight: 700; cursor: pointer; }
+.hijri-btn:hover { background: var(--row-hover); border-color: var(--gold); }
+.hijri-btn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hijri-pop { position: absolute; top: calc(100% + 6px); inset-inline-start: 0; z-index: 70; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card); box-shadow: var(--shadow-pop); padding: 12px; display: flex; flex-direction: column; gap: 10px; min-width: 320px; }
+.hijri-row { display: grid; grid-template-columns: 70px 1fr 100px; gap: 6px; }
+.hijri-res { font-size: 14px; }
+.err-text { color: var(--danger-text); }

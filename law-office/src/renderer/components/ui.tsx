@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactN
 import { AlertCircle, AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, Info, Inbox, Loader2, X } from 'lucide-react';
 import type { Tone } from '../../shared/constants';
 import { ApiError } from '../lib/api';
-import { hijriOf } from '../../shared/dates';
+import { hijriOf, hijriParts, gregorianFromHijri, HIJRI_MONTHS, todayRiyadh } from '../../shared/dates';
 
 export function Ltr({ children, className = '' }: { children: ReactNode; className?: string }) {
   if (children === null || children === undefined || children === '') return <span className="muted">—</span>;
@@ -127,10 +127,78 @@ export function Select({ label, value, onChange, options, error, hint, required,
   );
 }
 
-/** حقل التاريخ الميلادي مع عرض ما يوافقه بالهجري (أم القرى) تحته */
-export function DateInput(props: Omit<InputProps, 'type' | 'ltr'>) {
-  const h = hijriOf(props.value);
-  return <TextInput {...props} type="date" ltr hint={props.hint ?? (h ? `الموافق: ${h}` : undefined)} />;
+/** اختيار تاريخ بالهجري (أم القرى) ويُحفظ ميلاديًا */
+function HijriPicker({ value, onPick, onClose }: { value: string | null | undefined; onPick: (g: string) => void; onClose: () => void }) {
+  const start = hijriParts(value || todayRiyadh()) ?? { y: 1448, m: 1, d: 1 };
+  const [y, setY] = useState(start.y);
+  const [m, setM] = useState(start.m);
+  const [d, setD] = useState(start.d);
+  const g = gregorianFromHijri(y, m, d);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const h = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && onClose();
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && (e.stopPropagation(), onClose());
+    document.addEventListener('mousedown', h);
+    document.addEventListener('keydown', k, true);
+    return () => {
+      document.removeEventListener('mousedown', h);
+      document.removeEventListener('keydown', k, true);
+    };
+  }, [onClose]);
+  return (
+    <div className="hijri-pop" ref={ref} role="dialog" aria-label="اختيار التاريخ بالهجري">
+      <div className="hijri-row">
+        <select className="select" aria-label="اليوم الهجري" value={d} onChange={(e) => setD(Number(e.target.value))}>
+          {Array.from({ length: 30 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
+        </select>
+        <select className="select" aria-label="الشهر الهجري" value={m} onChange={(e) => setM(Number(e.target.value))}>
+          {HIJRI_MONTHS.map((n, i) => <option key={n} value={i + 1}>{n}</option>)}
+        </select>
+        <select className="select" aria-label="السنة الهجرية" value={y} onChange={(e) => setY(Number(e.target.value))}>
+          {Array.from({ length: 21 }, (_, i) => start.y - 10 + i).map((n) => <option key={n} value={n}>{n} هـ</option>)}
+        </select>
+      </div>
+      <div className="hijri-res">{g ? <>يوافق: <bdi dir="ltr">{g.split('-').reverse().join('/')}</bdi> م</> : <span className="err-text">هذا اليوم غير موجود في الشهر المختار</span>}</div>
+      <div className="row">
+        <Button size="sm" variant="primary" disabled={!g} onClick={() => g && (onPick(g), onClose())}>اعتماد</Button>
+        <Button size="sm" variant="ghost" onClick={onClose}>إلغاء</Button>
+      </div>
+    </div>
+  );
+}
+
+/** حقل التاريخ: ميلادي مع ما يوافقه بالهجري بجانب العنوان، وزر «هـ» للاختيار بالهجري */
+export function DateInput({ label, value, onChange, error, hint, required, className, disabled, name }: Omit<InputProps, 'type' | 'ltr'>) {
+  const id = useId('dt');
+  const [open, setOpen] = useState(false);
+  const h = hijriOf(value);
+  return (
+    <div className={`field date-field ${className ?? ''}`}>
+      <div className="date-label-row">
+        {label && (
+          <label htmlFor={id}>
+            {label}
+            {required && <span className="req" aria-hidden> *</span>}
+          </label>
+        )}
+        {h && <span className="label-hijri" data-testid="hijri-of-date">الموافق: {h}</span>}
+      </div>
+      <div className="date-wrap">
+        <input id={id} name={name} type="date" dir="ltr" className={`input ltr-input ${error ? 'invalid' : ''}`} value={value ?? ''} onChange={(e) => onChange(e.target.value)} aria-invalid={!!error} disabled={disabled} />
+        <button type="button" className="hijri-btn" title="اختيار التاريخ بالهجري" aria-label="اختيار التاريخ بالهجري" disabled={disabled} onClick={() => setOpen((o) => !o)}>
+          هـ
+        </button>
+        {open && <HijriPicker value={value} onPick={onChange} onClose={() => setOpen(false)} />}
+      </div>
+      {error ? (
+        <div className="error" role="alert">
+          <AlertCircle size={14} /> {error}
+        </div>
+      ) : hint ? (
+        <div className="hint">{hint}</div>
+      ) : null}
+    </div>
+  );
 }
 export function TimeInput(props: Omit<InputProps, 'type' | 'ltr'>) {
   return <TextInput {...props} type="time" ltr />;

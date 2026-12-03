@@ -65,6 +65,15 @@ describe('سند الاستلام والتاريخ الهجري', () => {
     const m = modal(win);
     await m.locator('input[type=date]').first().fill('2026-12-02');
     await m.getByText('الموافق: 22 جمادى الآخرة 1448 هـ').waitFor();
+    // الاختيار بالهجري: زر «هـ» ← 1 رمضان 1448 ← يُحوَّل إلى الميلادي
+    await m.getByRole('button', { name: 'اختيار التاريخ بالهجري' }).first().click();
+    await m.getByLabel('اليوم الهجري').selectOption('1');
+    await m.getByLabel('الشهر الهجري').selectOption('9');
+    await m.getByLabel('السنة الهجرية').selectOption('1448');
+    await shot(win, 'hijri-picker');
+    await m.getByRole('button', { name: 'اعتماد' }).click();
+    assert.equal(await m.locator('input[type=date]').first().inputValue(), '2027-02-08');
+    await m.getByText('الموافق: 1 رمضان 1448 هـ').waitFor();
     await shot(win, 'hijri-date-input');
     // إغلاق النموذج دون حفظ (حتى لا يمنع تنبيه «تغييرات غير محفوظة» إغلاق البرنامج)
     await m.getByRole('button', { name: 'إلغاء' }).click();

@@ -193,3 +193,32 @@ export function hijriShort(date: string | null | undefined): string {
     return '';
   }
 }
+
+export const HIJRI_MONTHS = ['محرم', 'صفر', 'ربيع الأول', 'ربيع الآخر', 'جمادى الأولى', 'جمادى الآخرة', 'رجب', 'شعبان', 'رمضان', 'شوال', 'ذو القعدة', 'ذو الحجة'];
+
+/** أجزاء التاريخ الهجري (أم القرى) لتاريخ ميلادي */
+export function hijriParts(date: string): { y: number; m: number; d: number } | null {
+  if (!/^\d{4}-\d{2}-\d{2}/.test(date)) return null;
+  const [y, m, d] = date.slice(0, 10).split('-').map(Number);
+  try {
+    const parts = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { timeZone: 'UTC', day: 'numeric', month: 'numeric', year: 'numeric' }).formatToParts(new Date(Date.UTC(y, m - 1, d, 12)));
+    const get = (t: string) => Number((parts.find((p) => p.type === t)?.value ?? '').replace(/\D/g, ''));
+    return { y: get('year'), m: get('month'), d: get('day') };
+  } catch {
+    return null;
+  }
+}
+
+/** يحوّل تاريخًا هجريًا (أم القرى) إلى ميلادي YYYY-MM-DD، أو null إن لم يوجد اليوم (مثل 30 في شهر من 29 يومًا) */
+export function gregorianFromHijri(hy: number, hm: number, hd: number): string | null {
+  // تقدير قريب من مرجع معروف (1448/06/22 هـ = 2026-12-02) ثم بحث في الأيام المجاورة
+  const est = Math.round((hy - 1448) * 354.36707 + (hm - 6) * 29.530589 + (hd - 22));
+  for (let off = 0; off <= 6; off++) {
+    for (const sgn of off ? [1, -1] : [1]) {
+      const g = addDays('2026-12-02', est + sgn * off);
+      const h = hijriParts(g);
+      if (h && h.y === hy && h.m === hm && h.d === hd) return g;
+    }
+  }
+  return null;
+}
