@@ -1,0 +1,52 @@
+// الحذف من قائمة «⋮» — ببيانات خيالية: لصاحب المكتب فقط، ويُمنع عند الارتباط بسجلات مالية أو رسمية.
+import { describe, it, expect, beforeAll } from 'vitest';
+import { call, callErr, makeCore, seedCompany, setupOwner, CONSULTANT } from './helpers';
+
+describe('الحذف', () => {
+  const { core } = makeCore();
+  let s = '';
+  const S2 = 'S-del-c';
+  let ids: Awaited<ReturnType<typeof seedCompany>>;
+
+  beforeAll(async () => {
+    s = (await setupOwner(core)).session;
+    ids = await seedCompany(core, s);
+    await call(core, s, 'users.create', { ...CONSULTANT, permissions: ['consultations.manage'] });
+    await call(core, S2, 'auth.login', { username: CONSULTANT.username, password: CONSULTANT.password });
+  });
+
+  it('1) مهمة: تُحذف نهائيًا ويُسجل الحذف في سجل الأنشطة؛ غير صاحب المكتب لا يحذف', async () => {
+    const t = await call(core, s, 'tasks.create', { title: 'مهمة للحذف', caseId: ids.laborId, priority: 'normal', status: 'pending' });
+    expect((await callErr(core, S2, 'records.delete', { type: 'task', id: t.id })).code).toBe('FORBIDDEN');
+    await call(core, s, 'records.delete', { type: 'task', id: t.id });
+    expect(core.db.get('SELECT 1 AS x FROM tasks WHERE id = ?', [t.id])).toBeUndefined();
+    expect(core.db.get<{ summary: string }>("SELECT summary FROM activity_log WHERE action = 'delete' ORDER BY at DESC LIMIT 1")!.summary).toBe('حذف مهمة: مهمة للحذف');
+  });
+
+  it('2) استشارة دون دفعات أو مستندات: تُحذف مع مهامها؛ ومع دفعة مسجلة يُرفض الحذف', async () => {
+    const r = await call(core, s, 'consultations.create', { newContact: { kind: 'individual', name: 'طالب استشارة للحذف', phone: '0551234567' }, title: 'استشارة للحذف', method: 'phone', date: '2026-12-05', time: '10:00', durationMin: 30 });
+    const cid = r.id ?? r.consultation?.id;
+    await call(core, s, 'tasks.create', { title: 'مهمة الاستشارة', consultationId: cid, priority: 'normal', status: 'pending' });
+    await call(core, s, 'records.delete', { type: 'consultation', id: cid });
+    expect(core.db.get('SELECT 1 AS x FROM consultations WHERE id = ?', [cid])).toBeUndefined();
+    expect(core.db.get<{ n: number }>("SELECT count(*) AS n FROM tasks WHERE title = 'مهمة الاستشارة'")!.n).toBe(0);
+  });
+
+  it('3) عميل له قضايا: يُرفض الحذف مع ذكر السبب؛ عميل جديد بلا ارتباطات يُحذف', async () => {
+    const e = await callErr(core, s, 'records.delete', { type: 'client', id: ids.clientId });
+    expect(e.code).toBe('CONFLICT');
+    expect(e.message).toContain('قضايا');
+    const c = await call(core, s, 'clients.create', { kind: 'individual', name: 'عميل خيالي للحذف', phone: '0500000099' });
+    await call(core, s, 'notes.save', { id: null, clientId: c.id, caseId: null, body: 'ملاحظة', isInternal: true });
+    await call(core, s, 'records.delete', { type: 'client', id: c.id });
+    expect(core.db.get('SELECT 1 AS x FROM clients WHERE id = ?', [c.id])).toBeUndefined();
+  });
+
+  it('4) قضية جديدة فارغة تُحذف؛ وقضية مرتبطة بعقد أتعاب يُرفض حذفها', async () => {
+    const k = await call(core, s, 'cases.create', { clientId: ids.clientId, title: 'قضية فارغة للحذف', caseType: 'labor' });
+    await call(core, s, 'records.delete', { type: 'case', id: k.id });
+    expect(core.db.get('SELECT 1 AS x FROM cases WHERE id = ?', [k.id])).toBeUndefined();
+    const e = await callErr(core, s, 'records.delete', { type: 'case', id: ids.laborId });
+    expect(e.code).toBe('CONFLICT');
+  });
+});

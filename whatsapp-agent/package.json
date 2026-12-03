@@ -1,0 +1,21 @@
+{
+  "name": "law-office-whatsapp-agent",
+  "version": "1.0.0",
+  "private": true,
+  "description": "وكيل واتساب لمكتب المحاماة: Claude مرتبط ببرنامج إدارة المكتب عبر خادم المكتب المحلي",
+  "type": "module",
+  "main": "src/index.js",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/index.js",
+    "groups": "node src/index.js --groups",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "baileys": "7.0.0-rc14",
+    "dotenv": "^18.0.10",
+    "pino": "^10.4.0",
+    "qrcode-terminal": "^0.12.0"
+  }
+}
