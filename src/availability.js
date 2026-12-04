@@ -257,19 +257,20 @@ function paidConsultants() {
   return all('SELECT * FROM users WHERE active = 1 AND is_consultant = 1 AND accepts_paid = 1 ORDER BY id');
 }
 
-/** المواعيد المتاحة فعليًا في يوم معيّن: [{startMs, endMs, userIds}] */
-function paidSlotsForDate(date, s = S.getAll(), nowMs = time.now()) {
+/** المواعيد المتاحة فعليًا في يوم معيّن للباقة: [{startMs, endMs, userIds}] */
+function paidSlotsForDate(date, s = S.getAll(), nowMs = time.now(), pkg = 'extended') {
   const today = time.dateStr(nowMs);
-  if (date < today || date > time.addDays(today, s.paid_days_ahead)) return [];
+  if (date < today || date > time.addDays(today, S.pkgDaysAhead(s, pkg))) return [];
   if (!isWorkDay(date, s)) return [];
-  const durMs = s.paid_duration_min * 60000;
+  const dur = S.pkgDuration(s, pkg);
+  const durMs = dur * 60000;
   const minStart = nowMs + s.paid_min_notice_min * 60000;
   const users = paidConsultants().filter((u) => !onLeave(u.id, date));
   const byStart = new Map();
   for (const u of users) {
     const rules = userIntervals(u, date, s);
     for (const r of rules) {
-      for (let m = r.start_min; m + s.paid_duration_min <= r.end_min; m += s.paid_slot_step_min) {
+      for (let m = r.start_min; m + dur <= r.end_min; m += s.paid_slot_step_min) {
         const startMs = time.localToMs(date, m);
         if (startMs < minStart) continue;
         if (!userCanTake(u, startMs, startMs + durMs, s, { nowMs, checkSchedule: false })) continue;
@@ -283,21 +284,21 @@ function paidSlotsForDate(date, s = S.getAll(), nowMs = time.now()) {
     .map(([startMs, userIds]) => ({ startMs, endMs: startMs + durMs, userIds }));
 }
 
-function paidDays(s = S.getAll(), nowMs = time.now()) {
+function paidDays(s = S.getAll(), nowMs = time.now(), pkg = 'extended') {
   const out = [];
   const today = time.dateStr(nowMs);
-  for (let i = 0; i <= s.paid_days_ahead; i++) {
+  for (let i = 0; i <= S.pkgDaysAhead(s, pkg); i++) {
     const date = time.addDays(today, i);
-    const slots = paidSlotsForDate(date, s, nowMs);
+    const slots = paidSlotsForDate(date, s, nowMs, pkg);
     if (slots.length) out.push({ date, count: slots.length, first: slots[0].startMs });
   }
   return out;
 }
 
-function earliestPaidSlot(s = S.getAll(), nowMs = time.now()) {
+function earliestPaidSlot(s = S.getAll(), nowMs = time.now(), pkg = 'extended') {
   const today = time.dateStr(nowMs);
-  for (let i = 0; i <= s.paid_days_ahead; i++) {
-    const slots = paidSlotsForDate(time.addDays(today, i), s, nowMs);
+  for (let i = 0; i <= S.pkgDaysAhead(s, pkg); i++) {
+    const slots = paidSlotsForDate(time.addDays(today, i), s, nowMs, pkg);
     if (slots.length) return slots[0];
   }
   return null;

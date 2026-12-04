@@ -76,15 +76,25 @@ const DEFAULTS = {
   instant_enabled: true,
   reminder_hours: [24, 1],
 
+  // الاستشارة الشاملة (الباقة الثالثة): حضوري أو مرئي، بأولوية حجز لليوم أو الغد، ومتابعة لمدة محددة
+  comp_enabled: true,
+  comp_price_halalas: 90000, // 900 ريال
+  comp_duration_min: 90,
+  comp_days_ahead: 1, // 1 = مواعيد اليوم والغد فقط (أولوية الحجز)
+  comp_followup_days: 14, // مدة المتابعة والاستفسارات بعد الاستشارة
+  comp_max_followups: 10, // حد أعلى لعدد الاستفسارات خلال مدة المتابعة
+
   // النصوص والسياسات (مسودات قابلة للتعديل — يجب أن يراجعها المكتب)
   policies_reviewed: false,
-  policy_version: '1',
+  policy_version: '2',
   scope_text:
     'تقتصر الاستشارة على الموضوع والوقائع والمستندات التي يقدّمها العميل عند الحجز، ويُبنى الرأي على صحتها واكتمالها.\n\n' +
-    'لا تشمل الاستشارة الترافع أو تمثيل العميل أمام أي جهة، ولا صياغة العقود أو المذكرات، ما لم يُتفق على ذلك كتابيًا باتفاق مستقل.\n\n' +
+    'لا تشمل الاستشارة الترافع أو تمثيل العميل أمام أي جهة، ولا صياغة العقود أو المذكرات، ما لم يُتفق على ذلك كتابيًا باتفاق مستقل. وتُستثنى الاستشارة الشاملة التي تشمل صياغة مستند واحد فقط (إنذار أو خطاب أو رد) في موضوع الاستشارة نفسه.\n\n' +
     'الرأي القانوني تقدير مهني وفق الأنظمة المعمول بها في المملكة العربية السعودية، ولا يُعد ضمانًا لنتيجة قضائية أو إدارية.',
   cancellation_text:
-    'يمكن طلب إلغاء الاستشارة الموسعة أو تعديل موعدها قبل 24 ساعة على الأقل من الموعد، ويُسترد المبلغ كاملًا.\n\n' +
+    'الاستشارة الموسعة: يمكن طلب إلغائها أو تعديل موعدها قبل 24 ساعة على الأقل من الموعد، ويُسترد المبلغ كاملًا.\n\n' +
+    'الاستشارة الشاملة: لأنها تُحجز بأولوية لنفس اليوم أو اليوم التالي، يمكن طلب إلغائها أو تعديل موعدها قبل 6 ساعات على الأقل من الموعد، ويُسترد المبلغ كاملًا. ' +
+    'إذا طُلب الإلغاء خلال الساعات الست السابقة للموعد يُسترد 50% من المبلغ. ولا يُسترد المبلغ بعد بدء الاستشارة، أو عند عدم حضور العميل في الموعد دون إشعار مسبق.\n\n' +
     'إذا تعذّر على المكتب تقديم الخدمة لأي سبب، بما في ذلك وجود تعارض مصالح، يُعرض على العميل موعد بديل أو استرداد المبلغ كاملًا.\n\n' +
     'تُعاد المبالغ المستردة إلى وسيلة الدفع نفسها خلال المدة التي يحددها مزوّد الدفع والبنك.',
   privacy_text:
@@ -96,7 +106,8 @@ const DEFAULTS = {
   terms_text:
     'طلب الاستشارة أو حجزها لا يعني قبول المكتب الترافع أو التوكيل في الموضوع، ولا ينشئ علاقة تمثيل قانوني.\n\n' +
     'يراجع المكتب تعارض المصالح قبل الاطلاع التفصيلي على الموضوع، وقد يعتذر عن تقديم الخدمة عند وجود تعارض مع استرداد كامل المبلغ المدفوع.\n\n' +
-    'الاستشارة المجانية توجيه أولي هاتفي لمدة محدودة، ولا تتضمن رأيًا مكتوبًا أو صياغة مستندات.\n\n' +
+    'الاستشارة المجانية توجيه أولي هاتفي لمدة محدودة، ولا تتضمن اختيار الوقت أو مراجعة المستندات أو رأيًا مكتوبًا أو صياغة مستندات أو متابعة بعد المكالمة.\n\n' +
+    'خصم مبلغ الاستشارة من الأتعاب: يُخصم مبلغ الاستشارة الموسعة من أتعاب المكتب إذا وقّع العميل عقد التوكيل مع المكتب في موضوع الاستشارة نفسه خلال 30 يومًا من تاريخ الاستشارة. ولا يُصرف المبلغ نقدًا، ولا يُنقل إلى موضوع آخر أو شخص آخر.\n\n' +
     'العميل مسؤول عن صحة البيانات والمستندات المقدّمة، والرأي المكتوب للاستخدام الشخصي للعميل في الموضوع المحدد.',
 
   // التكاملات
@@ -173,9 +184,27 @@ function mask(v) {
   return s.length <= 8 ? '••••' : `${s.slice(0, 4)}••••${s.slice(-4)}`;
 }
 
+// ---------- الباقات المدفوعة ----------
+// الموسعة والشاملة كلاهما حجز مدفوع (kind = 'paid')، ويُميّزهما عمود package في قاعدة البيانات.
+const PACKAGES = {
+  extended: { key: 'extended', name: 'الاستشارة الموسعة', short: 'موسعة', refPrefix: 'P', priceKey: 'paid_price_halalas', durationKey: 'paid_duration_min' },
+  comprehensive: { key: 'comprehensive', name: 'الاستشارة الشاملة', short: 'شاملة', refPrefix: 'C', priceKey: 'comp_price_halalas', durationKey: 'comp_duration_min' },
+};
+const ATTENDANCE = { video: 'مكالمة مرئية', in_person: 'حضوريًا في مقر المكتب' };
+function pkgOf(key) {
+  return PACKAGES[key] || PACKAGES.extended;
+}
+function pkgDuration(s, key) {
+  return s[pkgOf(key).durationKey];
+}
+/** آخر يوم يُعرض للحجز: الشاملة لها أولوية اليوم أو الغد فقط */
+function pkgDaysAhead(s, key) {
+  return pkgOf(key).key === 'comprehensive' ? Math.min(Number(s.comp_days_ahead) || 0, s.paid_days_ahead) : s.paid_days_ahead;
+}
+
 // ---------- السعر والضريبة ----------
-function priceBreakdown(s = load()) {
-  const price = s.paid_price_halalas;
+function priceBreakdown(s = load(), pkg = 'extended') {
+  const price = s[pkgOf(pkg).priceKey];
   if (!Number.isInteger(price) || price <= 0) return null;
   if (!s.vat_registered) return { subtotal: price, vat: 0, total: price, vatRate: 0 };
   const r = Number(s.vat_rate) / 100;
@@ -223,7 +252,10 @@ function readiness() {
     { key: 'notifications', label: 'وسيلة إرسال التأكيدات والتذكيرات (SMS/بريد)', ok: !!(smsConfigured(s) || s.smtp_host), required: false, hint: 'اختياري: بدونها لا تُرسل رسائل، ويبقى رابط الحجز ظاهرًا للعميل.' },
   ];
   const paidReady = checks.filter((c) => c.required).every((c) => c.ok);
-  return { checks, paidReady, paidOpen: paidReady && !!s.paid_enabled, mode: paymentMode(s) };
+  const paidOpen = paidReady && !!s.paid_enabled;
+  // الشاملة تعمل بالإعداد نفسه (الدفع والاجتماعات والمستشارين) مع سعرها الخاص
+  const compOpen = paidOpen && !!s.comp_enabled && !!priceBreakdown(s, 'comprehensive');
+  return { checks, paidReady, paidOpen, compOpen, mode: paymentMode(s) };
 }
 function smsConfigured(s = load()) {
   if (s.sms_provider === 'taqnyat') return !!(s.taqnyat_token && s.taqnyat_sender);
@@ -255,5 +287,6 @@ function siteUrl(req) {
 module.exports = {
   DEFAULTS, SECRET_KEYS, getAll, getSetting, setMany, resetCache, mask,
   priceBreakdown, fmtSAR, readiness, paymentMode, smsConfigured, instantPossible, siteUrl,
+  PACKAGES, ATTENDANCE, pkgOf, pkgDuration, pkgDaysAhead,
   whatsappConfigured, officeAlertsConfigured, listOf,
 };

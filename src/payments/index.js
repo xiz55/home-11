@@ -15,7 +15,7 @@ async function startCheckout({ bookingId, paymentId, baseUrl }) {
   try {
     const inv = await moyasar.createInvoice(s.moyasar_secret_key, {
       amount: p.amount_halalas,
-      description: `استشارة قانونية موسعة ${b.ref}`,
+      description: `${b.package === 'comprehensive' ? 'استشارة قانونية شاملة' : 'استشارة قانونية موسعة'} ${b.ref}`,
       successUrl: `${baseUrl}/pay/return?p=${p.id}`,
       backUrl: `${baseUrl}/pay/return?p=${p.id}&back=1`,
       callbackUrl: `${baseUrl}/webhooks/moyasar/callback`,

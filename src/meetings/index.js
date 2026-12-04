@@ -12,12 +12,13 @@ function joinWindow(b) {
   return { opensAt: b.start_at - OPEN_BEFORE_MS, closesAt: b.end_at + CLOSE_AFTER_MS };
 }
 function canJoinNow(b) {
-  if (b.kind !== 'paid' || !['confirmed', 'in_progress'].includes(b.status)) return false;
+  if (b.kind !== 'paid' || b.attendance === 'in_person' || !['confirmed', 'in_progress'].includes(b.status)) return false;
   const w = joinWindow(b);
   const t = time.now();
   return t >= w.opensAt && t <= w.closesAt;
 }
 function meetingReady(b) {
+  if (b.attendance === 'in_person') return false;
   if (b.meeting_provider === 'daily') return !!b.meeting_room;
   if (b.meeting_provider === 'manual') return !!b.meeting_url;
   return false;
@@ -26,7 +27,7 @@ function meetingReady(b) {
 /** إنشاء/تحديث غرفة الاجتماع الخاصة بالحجز (Daily). في الوضع اليدوي يُدخل المكتب الرابط. */
 async function ensureRoom(bookingId) {
   const b = B.byId(bookingId);
-  if (!b || b.kind !== 'paid' || !['confirmed', 'in_progress'].includes(b.status)) return null;
+  if (!b || b.kind !== 'paid' || b.attendance === 'in_person' || !['confirmed', 'in_progress'].includes(b.status)) return null;
   const s = S.getAll();
   const provider = b.meeting_provider || s.meeting_provider;
   if (provider !== 'daily') {

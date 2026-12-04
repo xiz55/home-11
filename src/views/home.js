@@ -8,6 +8,7 @@ const files = require('../files');
 const config = require('../config');
 
 const ICON_PHONE = raw('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.9.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>');
+const ICON_BRIEFCASE = raw('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="7" width="19" height="13" rx="2"/><path d="M8.5 7V5.5a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2V7"/><path d="M2.5 12.5h19"/><path d="M10.5 12.5v1.5h3v-1.5"/></svg>');
 const ICON_VIDEO = raw('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="m15 10 6-3.5v11L15 14"/><path d="M5.5 10h6M5.5 13h4"/></svg>');
 
 function priceHtml(pb, s) {
@@ -16,10 +17,11 @@ function priceHtml(pb, s) {
 }
 
 // قائمة الميزات بأسلوب بطاقات التجربة الافتتاحية: رقم ذهبي لكل ميزة
-function features(items, excluded = []) {
+function features(items, excluded = [], highlighted = []) {
   const two = (n) => String(n).padStart(2, '0');
   return html`<ol class="tile-features">
     ${items.map((t, i) => html`<li><span class="fnum" aria-hidden="true">${two(i + 1)}</span><span>${t}</span></li>`)}
+    ${highlighted.map((t, i) => html`<li class="hl"><span class="fnum" aria-hidden="true">${two(items.length + i + 1)}</span><span><span class="hl-check" aria-hidden="true">✓</span>${t}</span></li>`)}
     ${excluded.map((t) => html`<li class="no"><span class="fnum" aria-hidden="true">—</span><span>${t}</span></li>`)}
   </ol>`;
 }
@@ -116,10 +118,12 @@ function clientFields(prefix, s, prefill = {}, { email = false, upgrade = null }
 function renderHome({ upgrade } = {}) {
   const s = S.getAll();
   const pb = S.priceBreakdown(s);
+  const pbComp = S.priceBreakdown(s, 'comprehensive');
   const rd = S.readiness();
   const instantFeature = S.instantPossible(s);
   const fd = s.free_duration_min;
   const pd = s.paid_duration_min;
+  const cd = s.comp_duration_min;
 
   const body = html`
 ${rd.paidOpen && rd.mode === 'test' ? html`<div class="test-banner">بوابة الدفع في وضع الاختبار — لا تُقبل مدفوعات حقيقية حاليًا.</div>` : ''}
@@ -128,8 +132,8 @@ ${siteHeader({ cta: false })}
   <section class="choose" id="choose">
     <div class="wrap">
       <h1 class="choose-title" data-fx>استشارتك القانونية تبدأ بخطوة واضحة</h1>
-      <p class="choose-sub" data-fx>${ar.minutes(fd)} لتحديد الاتجاه، و${ar.minutes(pd)} لدراسة التفاصيل.</p>
-      <div class="tiles">
+      <p class="choose-sub" data-fx>${ar.minutes(fd)} لتحديد الاتجاه، و${ar.minutes(pd)} لدراسة التفاصيل${s.comp_enabled ? `، و${ar.minutes(cd)} لحل متكامل` : ''}.</p>
+      <div class="tiles${s.comp_enabled ? ' tiles-3' : ''}">
         <article class="tile" id="free-card" aria-labelledby="free-title" data-fx="right">
           <span class="tile-num" aria-hidden="true">01</span>
           <p class="tile-eyebrow">لمن يحتاج توجيهًا أوليًا سريعًا</p>
@@ -141,16 +145,20 @@ ${siteHeader({ cta: false })}
             'اتصال هاتفي من المكتب',
             `المدة ${ar.minutes(fd)}`,
             'موضوع واحد وسؤال أساسي',
-            'اطلاع أولي على المستندات بقدر وقت المكالمة',
-            s.free_days_ahead === 1 ? 'الحجز لنفس اليوم: صباحًا أو مساءً' : 'تختار الفترة: صباحًا أو مساءً',
-            'نتصل بك بحسب ترتيب الحجوزات',
-          ], ['لا تشمل رأيًا مكتوبًا أو صياغة مستندات'])}
+            'نتصل بك حسب ترتيب الحجوزات',
+          ], [
+            'لا تشمل اختيار الوقت',
+            'لا تشمل مراجعة المستندات',
+            'لا تشمل رأيًا مكتوبًا أو صياغة مستندات',
+            'لا تشمل المتابعة بعد المكالمة',
+          ])}
           ${s.free_enabled
             ? html`<button type="button" class="btn btn-outline" data-open="free">احجز استشارة مجانية</button>`
             : html`<button type="button" class="btn btn-outline" disabled>متوقفة مؤقتًا</button>`}
         </article>
 
-        <article class="tile tile-paid" id="paid-card" aria-labelledby="paid-title" data-fx="left">
+        <article class="tile tile-paid tile-featured" id="paid-card" aria-labelledby="paid-title" data-fx>
+          <p class="tile-ribbon">الأكثر طلبًا</p>
           <span class="tile-num" aria-hidden="true">02</span>
           <p class="tile-eyebrow">لمن يحتاج دراسة أعمق وخطوات واضحة</p>
           <div class="tile-icon">${ICON_VIDEO}</div>
@@ -159,20 +167,43 @@ ${siteHeader({ cta: false })}
           ${priceHtml(pb, s)}
           ${features([
             `المدة ${ar.minutes(pd)}`,
-            'تختار التاريخ والوقت',
+            'تختار التاريخ والوقت المناسب لك',
             'مكالمة مرئية، ويمكن مشاركة أكثر من مختص',
             'مراجعة تفصيلية للمستندات',
-            `رأي قانوني مكتوب خلال ${ar.workDays(s.opinion_business_days)}`,
+            `ملخص مكتوب بالرأي القانوني والخطوات العملية خلال ${ar.workDays(s.opinion_business_days)}`,
             `سؤال توضيحي خلال ${ar.hours(s.followup_hours)}`,
             'رابط آمن لاستشارتك ومستنداتك',
             'تأكيد فوري للحجز بعد الدفع',
             ...(instantFeature ? ['«استشر الآن» عند توفر مختص فعليًا'] : []),
-          ])}
+          ], [], ['يُخصم مبلغ الاستشارة من الأتعاب عند توكيل المكتب في القضية'])}
           ${rd.paidOpen
             ? html`<button type="button" class="btn btn-gold" data-open="paid">اختر موعدك واحجز الاستشارة</button>`
             : html`<button type="button" class="btn btn-gold" disabled>الحجز الإلكتروني قيد التفعيل</button>
                <p class="tile-foot">${s.office_phone ? html`للحجز حاليًا: <span class="ltr">${s.office_phone}</span>` : 'سيُتاح الحجز والدفع الإلكتروني قريبًا.'}</p>`}
         </article>
+
+        ${s.comp_enabled ? html`<article class="tile tile-comp" id="comp-card" aria-labelledby="comp-title" data-fx="left">
+          <span class="tile-num" aria-hidden="true">03</span>
+          <p class="tile-eyebrow">لمن يحتاج حلًّا متكاملًا وأولوية في التنفيذ</p>
+          <div class="tile-icon">${ICON_BRIEFCASE}</div>
+          <h2 id="comp-title">الاستشارة الشاملة</h2>
+          <p class="tile-sub">حضوري أو مرئي — ${ar.minutes(cd)}</p>
+          ${priceHtml(pbComp, s)}
+          ${features([
+            `المدة ${ar.minutes(cd)}`,
+            'حضوريًا في المكتب أو مكالمة مرئية',
+            s.comp_days_ahead > 0 ? 'أولوية الحجز: نفس اليوم أو اليوم التالي' : 'أولوية الحجز: في نفس اليوم',
+            'مراجعة جميع المستندات دون حد',
+            `مذكرة رأي قانوني تفصيلية موقّعة خلال ${ar.workDays(s.opinion_business_days)}`,
+            'صياغة مستند واحد (إنذار، خطاب، أو رد)',
+            `متابعة واستفسارات لمدة ${ar.days(s.comp_followup_days)}`,
+            'رابط آمن لاستشارتك ومستنداتك',
+          ])}
+          ${rd.compOpen
+            ? html`<button type="button" class="btn btn-outline" data-open="comp">اطلب الاستشارة الشاملة</button>`
+            : html`<button type="button" class="btn btn-outline" disabled>الحجز الإلكتروني قيد التفعيل</button>
+               <p class="tile-foot">${s.office_phone ? html`للحجز حاليًا: <span class="ltr">${s.office_phone}</span>` : 'سيُتاح الحجز والدفع الإلكتروني قريبًا.'}</p>`}
+        </article>` : ''}
       </div>
       <div class="tiles-cta" data-fx>
         <p>طلب استشارتك قد يحميك من أخطاء مكلفة وقرارات يصعب التراجع عنها.</p>
@@ -215,9 +246,10 @@ ${siteHeader({ cta: false })}
 
       <!-- نموذج الاستشارة الموسعة -->
       ${rd.paidOpen ? html`
-      <form class="panel" id="paid-form" novalidate hidden>
+      <form class="panel" id="paid-form" data-pkg="extended" novalidate hidden>
         <div class="panel-head">
-          <div><h2>حجز الاستشارة القانونية الموسعة</h2><p>${ar.minutes(pd)} — مكالمة مرئية ومراجعة تفصيلية ورأي مكتوب.</p></div>
+          <div data-pkg-show="extended"><h2>حجز الاستشارة القانونية الموسعة</h2><p>${ar.minutes(pd)} — مكالمة مرئية ومراجعة تفصيلية وملخص مكتوب بالرأي القانوني.</p></div>
+          <div data-pkg-show="comprehensive"><h2>حجز الاستشارة الشاملة</h2><p>${ar.minutes(cd)} — حضوريًا في المكتب أو مكالمة مرئية، بأولوية حجز اليوم أو غدًا.</p></div>
           <button type="button" class="back-link" data-back>تغيير نوع الاستشارة</button>
         </div>
         ${upgrade ? html`<div class="alert alert-info">حجزك المجاني <strong>${upgrade.ref}</strong> يبقى قائمًا، ولن يُلغى إلا بعد نجاح الدفع وتأكيد الاستشارة الموسعة.</div>` : ''}
@@ -229,6 +261,18 @@ ${siteHeader({ cta: false })}
         </div>
 
         <div data-step="2" hidden>
+          <div class="field" data-pkg-show="comprehensive">
+            <span class="label" id="p-att-label">طريقة الاستشارة</span>
+            <div class="attend-buttons" role="group" aria-labelledby="p-att-label">
+              <button type="button" class="period-btn" data-attendance="in_person" aria-pressed="false"><strong>حضوري</strong><span>في مقر المكتب</span></button>
+              <button type="button" class="period-btn" data-attendance="video" aria-pressed="false"><strong>مرئي</strong><span>مكالمة عبر رابط خاص</span></button>
+            </div>
+            <div class="attend-map" id="p-att-map" hidden>
+              <p>تُعقد الاستشارة في مقر المكتب${s.office_address ? html`: ${s.office_address}` : ''}.</p>
+              ${s.office_map_url ? html`<a class="map-link" href="${s.office_map_url}" target="_blank" rel="noopener noreferrer">${ICON_PIN}<span>موقع مكتبنا على الخريطة</span></a>` : ''}
+            </div>
+          </div>
+          <p class="hint" data-pkg-show="comprehensive">أولوية الحجز: تظهر مواعيد اليوم والغد المتاحة فعليًا فقط.</p>
           <div id="p-options"><p class="muted"><span class="spinner"></span> جارٍ التحقق من المواعيد المتاحة فعليًا…</p></div>
           <div id="p-pick" hidden>
             <div class="field"><span class="label">اختر التاريخ</span><div class="chips" id="p-days"></div></div>
@@ -244,14 +288,14 @@ ${siteHeader({ cta: false })}
         <div data-step="3" hidden>
           <h3>مراجعة الحجز</h3>
           <dl class="kv summary" id="p-review"></dl>
-          <div class="box">
+          ${[['extended', pb], ['comprehensive', pbComp]].map(([k, p]) => html`<div class="box" data-pkg-show="${k}">
             <h2>المبلغ</h2>
             <table class="price-table">
-              ${s.vat_registered ? html`<tr><td>قيمة الخدمة</td><td>${S.fmtSAR(pb?.subtotal)}</td></tr>
-              <tr><td>ضريبة القيمة المضافة (${pb?.vatRate}%)</td><td>${S.fmtSAR(pb?.vat)}</td></tr>` : ''}
-              <tr class="total"><td>الإجمالي المستحق</td><td>${S.fmtSAR(pb?.total)}</td></tr>
+              ${s.vat_registered ? html`<tr><td>قيمة الخدمة</td><td>${S.fmtSAR(p?.subtotal)}</td></tr>
+              <tr><td>ضريبة القيمة المضافة (${p?.vatRate}%)</td><td>${S.fmtSAR(p?.vat)}</td></tr>` : ''}
+              <tr class="total"><td>الإجمالي المستحق</td><td>${S.fmtSAR(p?.total)}</td></tr>
             </table>
-          </div>
+          </div>`)}
           <details class="policy"><summary>نطاق الاستشارة</summary><div class="policy-body">${paragraphs(s.scope_text)}</div></details>
           <details class="policy"><summary>سياسة الإلغاء والاسترداد</summary><div class="policy-body">${paragraphs(s.cancellation_text)}</div></details>
           <ul class="notes notes-single">
@@ -273,7 +317,7 @@ ${siteHeader({ cta: false })}
           <div class="alert alert-error" id="p-error" role="alert" hidden></div>
           <div class="form-actions">
             <button type="button" class="btn btn-quiet" data-prev="3">السابق</button>
-            <button type="submit" class="btn btn-gold" id="p-submit">الانتقال للدفع الآمن — ${S.fmtSAR(pb?.total)}</button>
+            <button type="submit" class="btn btn-gold" id="p-submit"><span data-pkg-show="extended">الانتقال للدفع الآمن — ${S.fmtSAR(pb?.total)}</span><span data-pkg-show="comprehensive">الانتقال للدفع الآمن — ${S.fmtSAR(pbComp?.total)}</span></button>
           </div>
         </div>
       </form>` : ''}
@@ -298,7 +342,13 @@ ${jsonScript('app-config', {
   holdLabel: ar.minutes(s.hold_minutes),
   opinionDaysLabel: ar.workDays(s.opinion_business_days),
   paidOpen: rd.paidOpen,
+  compOpen: rd.compOpen,
   priceLabel: pb ? S.fmtSAR(pb.total) : null,
+  comp: {
+    durationLabel: ar.minutes(cd),
+    followupLabel: ar.days(s.comp_followup_days),
+    priceLabel: pbComp ? S.fmtSAR(pbComp.total) : null,
+  },
   idLabels: ID_LABELS,
   upgradeIdLast4: upgrade?.hasId ? upgrade.idLast4 : null,
   upgradeToken: upgrade?.token || null,
@@ -308,7 +358,7 @@ ${jsonScript('app-config', {
     title: '',
     description: 'احجز استشارة قانونية هاتفية مجانية أو استشارة موسعة بموعد محدد ورأي قانوني مكتوب.',
     body,
-    scripts: ['/js/home.js?v=1'],
+    scripts: ['/js/home.js?v=2'],
     noindex: !!upgrade,
     night: true,
   });

@@ -86,6 +86,33 @@ h1, h2, h3, h4 { color: var(--ink); }
 }
 .tile-features li.no, .tile-features li.no .fnum { color: var(--muted); }
 
+/* البند المميز (خصم مبلغ الاستشارة من الأتعاب) */
+.tile-features li.hl {
+  color: var(--gold-200); font-weight: 600; background: rgba(205, 176, 122, .09);
+  border: 1px solid rgba(205, 176, 122, .32); border-radius: 10px; padding: 6px 8px; margin-inline: -8px;
+}
+.hl-check { color: var(--gold-400); font-weight: 700; margin-inline-end: 6px; }
+
+/* ---------- ثلاث بطاقات: المجانية يمينًا، الموسعة (الأكثر طلبًا) في المنتصف، الشاملة يسارًا ---------- */
+.choose { overflow-x: clip; }
+.tiles-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 1180px; gap: 24px; padding-top: 20px; }
+.tile { overflow: visible; }
+.tile-featured {
+  /* أكبر قليلًا من جهة الأعلى والجانبين، وأسفلها ثابت فتبقى الأزرار في مستوى واحد */
+  scale: 1.05; transform-origin: 50% 100%; z-index: 1; padding-top: 30px;
+  border: 2px solid var(--gold-400);
+  box-shadow: 0 0 0 1px rgba(205, 176, 122, .22), 0 26px 70px rgba(0, 0, 0, .55), 0 0 80px rgba(205, 176, 122, .16);
+}
+.tile-ribbon {
+  position: absolute; top: 0; left: 50%; translate: -50% -50%; margin: 0; z-index: 2;
+  padding: 4px 18px; border-radius: 999px; white-space: nowrap;
+  background: linear-gradient(135deg, #e2c78f, var(--gold-500)); color: var(--olive-950);
+  font-size: 13.5px; font-weight: 700; line-height: 1.6;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .4), 0 0 24px rgba(205, 176, 122, .3);
+}
+.tile-comp { background: linear-gradient(150deg, var(--card-b) 0%, var(--card-c) 100%); border-color: rgba(205, 176, 122, .55); box-shadow: 0 18px 50px rgba(0, 0, 0, .45); }
+.tile-comp .tile-price { color: var(--gold-400); }
+
 .tiles-cta p { color: var(--ink-2); }
 .tiles-cta-strong { color: #fff !important; border-bottom-color: var(--gold-500); text-shadow: 0 0 28px rgba(205, 176, 122, .35); }
 
@@ -138,6 +165,8 @@ h1, h2, h3, h4 { color: var(--ink); }
 .steps li.current { border-color: var(--gold-400); color: #fff; }
 .summary { background: rgba(205, 176, 122, .06); border-color: var(--line-2); }
 .summary strong { color: var(--gold-200); }
+.attend-map { background: rgba(205, 176, 122, .07); border-color: var(--line-2); color: var(--ink); }
+.attend-map p { color: inherit; }
 .price-table tr.total td { border-top-color: var(--line-2); color: var(--gold-400); }
 .consent { background: rgba(205, 176, 122, .08); border-color: rgba(205, 176, 122, .35); color: var(--ink); }
 .consent input { accent-color: var(--gold-500); }
@@ -206,8 +235,29 @@ details.policy .policy-body { color: var(--ink-2); }
   .panel [data-step]:not([hidden]) { animation: vfade .45s ease both; }
 }
 
+/* ---------- الجهاز اللوحي والجوال: البطاقات تحت بعض، الموسعة أولًا ثم الشاملة ثم المجانية ---------- */
+@media (max-width: 1000px) {
+  .tiles-3 { grid-template-columns: minmax(0, 1fr); max-width: 560px; gap: 30px; }
+  .tiles-3 .tile-featured { order: -2; scale: 1; }
+  .tiles-3 .tile-comp { order: -1; }
+}
+
 /* ---------- الجوال ---------- */
 @media (max-width: 600px) {
+  .tiles-3 .tile { padding: 22px 18px 20px; border-radius: 20px; }
+  .tiles-3 .tile-featured { padding-top: 30px; }
+  .tiles-3 .tile-num { top: 12px; left: 16px; font-size: 13px; }
+  .tiles-3 .tile-eyebrow { font-size: 13px; padding: 0 30px; margin-bottom: 12px; }
+  .tiles-3 .tile-icon { width: 64px; height: 64px; }
+  .tiles-3 .tile-icon svg { width: 30px; height: 30px; }
+  .tiles-3 .tile h2 { font-size: 21px; }
+  .tiles-3 .tile-sub { font-size: 14.5px; }
+  .tiles-3 .tile-price { font-size: 26px; }
+  .tiles-3 .tile-price small { font-size: 12.5px; }
+  .tiles-3 .tile-features li { font-size: 15px; line-height: 1.6; margin-bottom: 9px; gap: 10px; }
+  .tiles-3 .fnum { font-size: 12.5px; }
+  .tiles-3 .tile .btn { font-size: 16px; min-height: 52px; padding: 10px 14px; }
+  .attend-buttons { gap: 10px; }
   .choose { padding: 26px 0 34px; }
   .tile { padding: 16px 11px 14px; border-radius: 16px; }
   .tile-num { top: 9px; left: 11px; font-size: 12px; }

@@ -618,7 +618,7 @@ test('سير عمل الإدارة: الصفحات والإعدادات والف
   const pb = S.priceBreakdown();
   assert.deepEqual(pb, { subtotal: 40000, vat: 6000, total: 46000, vatRate: 15 });
   assert.equal(S.getSetting('opinion_business_days'), 5);
-  assert.equal(S.getSetting('policy_version'), '1', 'المسافة الزائدة لا تعد تعديلًا بعد التنظيف');
+  assert.equal(S.getSetting('policy_version'), s0.policy_version, 'المسافة الزائدة لا تعد تعديلًا بعد التنظيف');
   const home = await (await fetch(`${base}/`)).text();
   assert.match(home, /460 ريال/);
   assert.match(home, /خلال 5 أيام عمل/);
@@ -1070,7 +1070,7 @@ test('الحجز المجاني لنفس اليوم فقط (الإعداد ال�
   assert.equal((await bookFree({ phone: '0563000002', period: 'evening' })).json.status, 'confirmed');
   const home = await (await fetch(`${base}/`)).text();
   assert.match(home, /الاستشارة المجانية تُحجز لنفس اليوم فقط/);
-  assert.match(home, /الحجز لنفس اليوم: صباحًا أو مساءً/);
+  assert.match(home, /نتصل بك حسب ترتيب الحجوزات/);
   // بعد انتهاء فترات اليوم لا يوجد ما يُحجز حتى يوم العمل التالي
   time.setNowForTests(at(DAY, '18:55'));
   assert.equal((await (await fetch(`${base}/api/free/days`)).json()).days.length, 0);
@@ -1255,7 +1255,8 @@ test('الواجهة العامة بألوان التجربة الافتتاحي
   assert.match(home, /<meta name="theme-color" content="#0d120c">/);
   assert.match(home, /\/img\/emblem-light\.png/);
   assert.match(home, /id="free-card"[^>]*data-fx="right"/);
-  assert.match(home, /id="paid-card"[^>]*data-fx="left"/);
+  assert.match(home, /id="paid-card"[^>]*data-fx[ >]/);
+  assert.match(home, /id="comp-card"[^>]*data-fx="left"/);
   assert.match(home, /<span class="fnum" aria-hidden="true">01<\/span><span>اتصال هاتفي من المكتب<\/span>/);
   assert.match(home, /<li class="no"><span class="fnum" aria-hidden="true">—<\/span><span>لا تشمل رأيًا مكتوبًا أو صياغة مستندات<\/span>/);
   assert.doesNotMatch(home, /style=/, 'لا أنماط مضمّنة (CSP)');
@@ -1280,4 +1281,223 @@ test('التجربة الافتتاحية ثلاثية الأبعاد بالتم
   const code = await js.text();
   assert.ok(code.length > 100000, 'Three.js مضمّن في الملف المبني');
   assert.match(code, /ScrollTrigger/, 'GSAP ScrollTrigger مضمّن');
+});
+
+test('الصفحة الرئيسية: ثلاث بطاقات — المجانية ثم الموسعة المميزة «الأكثر طلبًا» في الوسط ثم الشاملة', async () => {
+  H.addUser({ name: 'م', email: 'a@x.sa', freeMorning: 1, freeEvening: 1 });
+  H.enablePaid(base, { paid_price_halalas: 30000, vat_registered: false });
+  const home = await (await fetch(`${base}/`)).text();
+  assert.match(home, /10 دقائق لتحديد الاتجاه، و60 دقيقة لدراسة التفاصيل، و90 دقيقة لحل متكامل\./);
+  assert.match(home, /class="tiles tiles-3"/);
+  // ترتيب DOM (RTL): المجانية يمينًا، الموسعة في الوسط، الشاملة يسارًا
+  const iFree = home.indexOf('id="free-card"');
+  const iPaid = home.indexOf('id="paid-card"');
+  const iComp = home.indexOf('id="comp-card"');
+  assert.ok(iFree > 0 && iFree < iPaid && iPaid < iComp, 'ترتيب البطاقات');
+  assert.match(home, /class="tile tile-paid tile-featured" id="paid-card"[^>]*>\s*<p class="tile-ribbon">الأكثر طلبًا<\/p>/);
+  assert.equal((home.match(/tile-ribbon/g) || []).length, 1, 'شارة واحدة فقط');
+  // نصوص البطاقات
+  for (const t of ['لمن يحتاج توجيهًا أوليًا سريعًا', 'اتصال هاتفي — 10 دقائق', 'توجيه أولي لتحديد الخطوة التالية', 'لا تشمل المتابعة بعد المكالمة', 'احجز استشارة مجانية',
+    'لمن يحتاج دراسة أعمق وخطوات واضحة', 'مكالمة مرئية — 60 دقيقة', 'ملخص مكتوب بالرأي القانوني والخطوات العملية خلال 3 أيام عمل', 'اختر موعدك واحجز الاستشارة',
+    'لمن يحتاج حلًّا متكاملًا وأولوية في التنفيذ', 'حضوري أو مرئي — 90 دقيقة', '900 ريال', 'أولوية الحجز: نفس اليوم أو اليوم التالي', 'صياغة مستند واحد (إنذار، خطاب، أو رد)',
+    'متابعة واستفسارات لمدة 14 يومًا', 'مذكرة رأي قانوني تفصيلية موقّعة خلال 3 أيام عمل', 'اطلب الاستشارة الشاملة']) {
+    assert.ok(home.includes(t), t);
+  }
+  assert.match(home, /<li class="hl">[\s\S]{0,200}✓[\s\S]{0,40}يُخصم مبلغ الاستشارة من الأتعاب عند توكيل المكتب في القضية/);
+  // الزر الممتلئ للوسطى فقط، والمحددان للبقية
+  assert.match(home, /class="btn btn-gold" data-open="paid"/);
+  assert.match(home, /class="btn btn-outline" data-open="free"/);
+  assert.match(home, /class="btn btn-outline" data-open="comp"/);
+  // ترتيب الجوال: الموسعة ثم الشاملة ثم المجانية
+  const css = await (await fetch(`${base}/css/night.css`)).text();
+  assert.match(css, /\.tiles-3\s*\.tile-featured\s*\{[^}]*order:\s*-2/);
+  assert.match(css, /\.tiles-3\s*\.tile-comp\s*\{[^}]*order:\s*-1/);
+  // نموذج الحجز: اختيار الحضور أو المرئي ورابط الخريطة
+  assert.match(home, /data-attendance="in_person"/);
+  assert.match(home, /data-attendance="video"/);
+  assert.match(home, /id="p-att-map"[^>]*hidden/);
+  // تعطيل الشاملة من الإعدادات يخفي بطاقتها ويعيد شبكة البطاقتين
+  S.setMany({ comp_enabled: false });
+  const home2 = await (await fetch(`${base}/`)).text();
+  assert.ok(!home2.includes('id="comp-card"'));
+  assert.ok(!home2.includes('90 دقيقة لحل متكامل'));
+});
+
+test('الاستشارة الشاملة: 900 ريال و90 دقيقة، مواعيد اليوم والغد فقط، اختيار الحضور، ومتابعة متعددة لمدة 14 يومًا', async () => {
+  H.addUser({ name: 'المستشار', email: 'a@x.sa', phone: '966500000001', role: 'admin' });
+  H.enablePaid(base, { paid_price_halalas: 30000, vat_registered: false, office_address: 'الرياض — حي النرجس', office_map_url: 'https://maps.app.goo.gl/test123' });
+  const notify = H.mod('notify');
+  const integration = H.mod('integration');
+
+  // الخيارات: أولوية — اليوم (الأحد) والغد فقط، ولا «استشر الآن»
+  const o = await (await fetch(`${base}/api/paid/options?pkg=comprehensive`)).json();
+  assert.equal(o.pkg, 'comprehensive');
+  assert.equal(o.priority, true);
+  assert.equal(o.instant.available, false);
+  assert.deepEqual(o.days.map((d) => d.date), [DAY, '2026-12-07']);
+  const ext = await (await fetch(`${base}/api/paid/options`)).json();
+  assert.ok(ext.days.length > 2, 'الموسعة تُحجز لأيام قادمة أكثر');
+  assert.equal((await (await fetch(`${base}/api/paid/slots?date=2026-12-08&pkg=comprehensive`)).json()).slots.length, 0);
+  assert.ok((await (await fetch(`${base}/api/paid/slots?date=2026-12-08`)).json()).slots.length > 0);
+  // مدة الموعد 90 دقيقة ويقع داخل الدوام
+  const slots = A.paidSlotsForDate(DAY, S.getAll(), time.now(), 'comprehensive');
+  assert.ok(slots.length > 0);
+  for (const x of slots) assert.equal(x.endMs - x.startMs, 90 * 60000);
+  assert.ok(!slots.some((x) => x.startMs === at(DAY, '13:00')), 'لا يتجاوز نهاية الفترة الأولى (2 م)');
+  assert.ok(slots.some((x) => x.startMs === at(DAY, '12:30')));
+
+  // طريقة الاستشارة إلزامية للشاملة
+  const noAtt = await bookPaid({ pkg: 'comprehensive', start: at(DAY, '16:00') });
+  assert.equal(noAtt.status, 400);
+  assert.equal(noAtt.json.code, 'attendance_required');
+  // موعد بعد الغد مرفوض للشاملة
+  const late = await bookPaid({ pkg: 'comprehensive', attendance: 'video', start: at('2026-12-08', '16:00') });
+  assert.equal(late.status, 400);
+  assert.equal(late.json.code, 'slot_taken');
+
+  // حجز حضوري ودفع 900 ريال عبر بوابة الدفع نفسها
+  const r = await bookPaid({ pkg: 'comprehensive', attendance: 'in_person', mode: 'instant', start: at(DAY, '16:00') });
+  assert.equal(r.status, 200, r.text);
+  assert.match(r.json.ref, /^C-\d{6}$/);
+  const p = db.get('SELECT * FROM payments');
+  assert.equal(p.amount_halalas, 90000);
+  const b0 = B.byId(p.booking_id);
+  assert.equal(b0.package, 'comprehensive');
+  assert.equal(b0.attendance, 'in_person');
+  assert.equal(b0.mode, 'scheduled', 'الشاملة لا تكون فورية');
+  assert.equal(b0.end_at - b0.start_at, 90 * 60000);
+  assert.equal(b0.total_halalas, 90000);
+  const call = H.moyasar.calls.find((c) => c.method === 'POST' && c.url === '/invoices');
+  assert.match(call.body.description, /استشارة قانونية شاملة/);
+  const pay = H.simulatePay(p.provider_invoice_id, { method: 'mada' });
+  assert.equal((await webhook(paidEvent('evt_c1', pay))).json.result, 'confirmed');
+  const b1 = B.byId(b0.id);
+  assert.equal(b1.status, 'confirmed');
+  assert.equal(b1.meeting_room, null, 'الحضوري لا يحتاج غرفة اجتماع');
+  assert.equal(H.mod('meetings').meetingReady(b1), false);
+
+  // الموعد محجوز 90 دقيقة + الفاصل: لا يظهر 5:00 م للموسعة
+  const ts = (await (await fetch(`${base}/api/paid/slots?date=${DAY}`)).json()).slots.map((x) => x.time);
+  assert.ok(!ts.includes('5:00 م') && !ts.includes('5:30 م') && ts.includes('6:00 م'));
+
+  // صفحة العميل: العنوان ورابط الخريطة بدل رابط الاجتماع، ومستحقات الباقة
+  const token = B.accessToken(b1);
+  const page1 = await (await fetch(`${base}/b/${token}`)).text();
+  assert.match(page1, /تأكيد حجز استشارتك الشاملة حضوريًا في مقر المكتب/);
+  assert.match(page1, /<h2>مكان الاستشارة<\/h2>/);
+  assert.match(page1, /href="https:\/\/maps\.app\.goo\.gl\/test123"[^>]*>موقع مكتبنا على الخريطة/);
+  assert.ok(!page1.includes('الاجتماع المرئي'));
+  assert.match(page1, /الاستشارة الشاملة \(90 دقيقة\)/);
+  assert.match(page1, /صياغة مستند واحد \(إنذار، خطاب، أو رد\)/);
+  assert.match(page1, /تبدأ بعد موعد الاستشارة وتستمر 14 يومًا/);
+
+  // الرسائل: الحضوري يتضمن العنوان والخريطة
+  const msg = notify.messageFor('paid_confirmed', b1);
+  assert.match(msg.subject, /تأكيد حجز الاستشارة الشاملة C-/);
+  assert.match(msg.body, /حضوريًا في مقر المكتب \(الرياض — حي النرجس\)/);
+  assert.match(msg.body, /موقع مكتبنا على الخريطة: https:\/\/maps\.app\.goo\.gl\/test123/);
+  assert.match(notify.messageFor('paid_reminder', b1).body, /تذكير بموعد استشارتك الشاملة/);
+  assert.match(notify.messageFor('opinion_delivered', b1).body, /مذكرة الرأي القانوني الموقّعة[\s\S]*حتى /);
+  const om = notify.officeMessage('paid_confirmed', b1);
+  assert.match(om.subject, /حجز استشارة شاملة مدفوعة جديد/);
+  assert.match(om.body, /الباقة: الاستشارة الشاملة/);
+  assert.match(om.body, /طريقة الاستشارة: حضوريًا في مقر المكتب/);
+
+  // المتابعة: لا تبدأ قبل الموعد
+  const ask = (q) => fetch(`${base}/b/${token}/followup`, { method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ question: q }) });
+  await ask('سؤال قبل موعد الاستشارة عن تفاصيل القضية');
+  assert.equal(B.followups(b1.id).length, 0);
+  // بعد الاستشارة: سؤال، ثم لا يُقبل آخر حتى الرد، ثم سؤال ثانٍ (دون انتظار الرأي المكتوب)
+  time.setNowForTests(at(DAY, '18:00'));
+  await ask('ما المهلة النظامية لرفع الدعوى في موضوعي؟');
+  assert.equal(B.followups(b1.id).length, 1);
+  await ask('سؤال ثانٍ قبل الرد على الأول يجب ألا يُقبل');
+  assert.equal(B.followups(b1.id).length, 1);
+  assert.equal(B.followupWindow(B.byId(b1.id)).reason, 'pending');
+  B.answerFollowup(b1.id, 'المهلة ثلاثون يومًا من تاريخ التبليغ.', db.get('SELECT id FROM users').id);
+  time.setNowForTests(at('2026-12-10', '10:00'));
+  await ask('هل يلزم إرفاق أصل العقد مع الإنذار؟');
+  const fus = B.followups(b1.id);
+  assert.equal(fus.length, 2);
+  assert.equal(fus[0].answer, 'المهلة ثلاثون يومًا من تاريخ التبليغ.');
+  const page2 = await (await fetch(`${base}/b/${token}`)).text();
+  assert.match(page2, /المتابعة والاستفسارات/);
+  assert.match(page2, /استفسارك \(1\)[\s\S]*رد المكتب[\s\S]*استفسارك \(2\)/);
+  B.answerFollowup(b1.id, 'نعم، يُرفق نسخة منه.', db.get('SELECT id FROM users').id);
+  // تنتهي المتابعة بعد 14 يومًا من الاستشارة
+  time.setNowForTests(at(DAY, '17:30') + 14 * time.DAY_MS + 60000);
+  assert.equal(B.followupWindow(B.byId(b1.id)).reason, 'expired');
+
+  // لوحة الإدارة: النوع والتصفية والتفاصيل والإجابة
+  const { cookie } = await login('a@x.sa');
+  const list = await adminGet(cookie, '/admin/bookings?kind=comprehensive');
+  assert.match(list.text, /<td>شاملة — حضوري<\/td>/);
+  assert.ok(!(await adminGet(cookie, '/admin/bookings?kind=paid')).text.includes(b1.ref), 'تصفية «موسعة» لا تشمل الشاملة');
+  const det = await adminGet(cookie, `/admin/bookings/${b1.id}`);
+  assert.match(det.text, /<dt>الباقة<\/dt><dd>الاستشارة الشاملة<\/dd>/);
+  assert.match(det.text, /مستحقات الاستشارة الشاملة/);
+  assert.match(det.text, /<h2>مكان الاستشارة<\/h2>/);
+  assert.match(det.text, /المتابعة والاستفسارات \(2\)/);
+
+  // تكامل برنامج المكتب
+  const v = integration.bookingView(B.byId(b1.id), base);
+  assert.equal(v.method, 'in_person');
+  assert.equal(v.package, 'comprehensive');
+  assert.equal(v.attendance, 'in_person');
+  assert.match(v.title, /^استشارة شاملة \(حضوري\) — C-/);
+  assert.equal(v.followups.length, 2);
+  assert.equal(v.schedule.durationMin, 90);
+  assert.equal(v.fee.amountHalalas, 90000);
+});
+
+test('الشاملة المرئية تُنشئ غرفة اجتماع، وإعداداتها تُحفظ من لوحة الإدارة', async () => {
+  H.addUser({ name: 'المدير', email: 'admin@x.sa', role: 'admin' });
+  H.enablePaid(base, { paid_price_halalas: 30000, vat_registered: false });
+  const r = await bookPaid({ pkg: 'comprehensive', attendance: 'video', start: at('2026-12-07', '09:00') });
+  assert.equal(r.status, 200, r.text);
+  const p = db.get('SELECT * FROM payments');
+  await webhook(paidEvent('evt_v1', H.simulatePay(p.provider_invoice_id)));
+  const b = B.byId(p.booking_id);
+  assert.equal(b.status, 'confirmed');
+  assert.ok(b.meeting_room, 'غرفة اجتماع خاصة للمرئية');
+  assert.equal(H.mod('integration').bookingView(b, base).method, 'video');
+
+  const { cookie } = await login('admin@x.sa');
+  const sp = await adminGet(cookie, '/admin/settings');
+  assert.match(sp.text, /<h2>الاستشارة الشاملة<\/h2>/);
+  assert.match(sp.text, /name="comp_price"[^>]*value="900"/);
+  const csrf = csrfOf(sp.text);
+  const s0 = S.getAll();
+  const fields = {
+    _csrf: csrf, paid_enabled: '1', price: '300', vat_rate: '15', vat_number: '',
+    paid_duration_min: '60', paid_buffer_min: '15', paid_slot_step_min: '30', paid_min_notice_min: '180', paid_days_ahead: '30',
+    hold_minutes: '15', opinion_business_days: '3', followup_hours: '48', reminder_hours: '24,1',
+    office_name: s0.office_name, office_phone: '', office_email: '', office_address: '', office_license: '',
+    categories: s0.categories.join('\n'), scope_text: s0.scope_text, cancellation_text: s0.cancellation_text,
+    privacy_text: s0.privacy_text, terms_text: s0.terms_text, policies_reviewed: '1',
+    comp_form: '1', comp_enabled: '1', comp_price: '1000', comp_duration_min: '120', comp_days_ahead: '0', comp_followup_days: '7', comp_max_followups: '5',
+  };
+  const res = await fetch(`${base}/admin/settings`, { method: 'POST', redirect: 'manual', headers: { Cookie: cookie, 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(fields) });
+  assert.equal(res.status, 303);
+  const s1 = S.getAll();
+  assert.equal(s1.comp_price_halalas, 100000);
+  assert.equal(s1.comp_duration_min, 120);
+  assert.equal(s1.comp_days_ahead, 0);
+  assert.equal(s1.comp_followup_days, 7);
+  assert.equal(s1.comp_max_followups, 5);
+  const o = await (await fetch(`${base}/api/paid/options?pkg=comprehensive`)).json();
+  assert.deepEqual(o.days.map((d) => d.date), [DAY], 'الأولوية 0 = اليوم فقط');
+  // إيقاف الشاملة
+  await fetch(`${base}/admin/settings`, { method: 'POST', redirect: 'manual', headers: { Cookie: cookie, 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ ...fields, comp_enabled: '' }) });
+  assert.equal(S.getAll().comp_enabled, false);
+  assert.ok((await (await fetch(`${base}/api/paid/options?pkg=comprehensive`)).json()).error);
+  const off = await bookPaid({ pkg: 'comprehensive', attendance: 'video', start: at(DAY, '16:00'), phone: '0551110000' });
+  assert.equal(off.status, 400);
+});
+
+test('السياسات: شروط إلغاء الشاملة وخصم مبلغ الاستشارة من الأتعاب عند التوكيل خلال 30 يومًا', async () => {
+  const home = await (await fetch(`${base}/`)).text();
+  assert.match(home, /الاستشارة الشاملة: [^<]*قبل 6 ساعات على الأقل من الموعد، ويُسترد المبلغ كاملًا/);
+  assert.match(home, /خلال الساعات الست السابقة للموعد يُسترد 50% من المبلغ/);
+  assert.match(home, /خصم مبلغ الاستشارة من الأتعاب: [^<]*خلال 30 يومًا من تاريخ الاستشارة/);
 });

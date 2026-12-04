@@ -176,7 +176,8 @@ CREATE TABLE IF NOT EXISTS opinions (
 );
 
 CREATE TABLE IF NOT EXISTS followups (
-  booking_id INTEGER PRIMARY KEY REFERENCES bookings(id) ON DELETE CASCADE,
+  id INTEGER PRIMARY KEY,
+  booking_id INTEGER NOT NULL REFERENCES bookings(id) ON DELETE CASCADE,
   question TEXT NOT NULL,
   asked_at INTEGER NOT NULL,
   answer TEXT,
@@ -254,7 +255,25 @@ ensureColumns('bookings', {
   client_id_hash: 'TEXT', // بصمة للبحث ومراجعة التعارض دون كشف الرقم
   client_id_last4: 'TEXT',
   sync_seq: 'INTEGER', // تسلسل التغييرات لبرنامج إدارة المكتب
+  package: 'TEXT', // للحجز المدفوع: extended (الموسعة) | comprehensive (الشاملة)
+  attendance: 'TEXT', // للحجز المدفوع: video | in_person
 });
+// الاستفسارات: كانت سؤالًا واحدًا لكل حجز، وأصبحت تسمح بعدة أسئلة (متابعة الاستشارة الشاملة)
+if (!db.prepare('PRAGMA table_info(followups)').all().some((c) => c.name === 'id')) {
+  db.exec(`BEGIN;
+    DROP TRIGGER IF EXISTS trg_sync_fu_ins; DROP TRIGGER IF EXISTS trg_sync_fu_upd;
+    ALTER TABLE followups RENAME TO followups_v1;
+    CREATE TABLE followups (
+      id INTEGER PRIMARY KEY,
+      booking_id INTEGER NOT NULL REFERENCES bookings(id) ON DELETE CASCADE,
+      question TEXT NOT NULL, asked_at INTEGER NOT NULL, answer TEXT, answered_at INTEGER, answered_by INTEGER REFERENCES users(id)
+    );
+    INSERT INTO followups (booking_id, question, asked_at, answer, answered_at, answered_by)
+      SELECT booking_id, question, asked_at, answer, answered_at, answered_by FROM followups_v1 ORDER BY asked_at;
+    DROP TABLE followups_v1;
+  COMMIT;`);
+}
+db.exec('CREATE INDEX IF NOT EXISTS idx_followups_booking ON followups (booking_id)');
 db.exec('CREATE INDEX IF NOT EXISTS idx_bookings_idhash ON bookings (client_id_hash)');
 ensureColumns('users', {
   permissions: 'TEXT', // JSON: صلاحيات المستشار (فارغ = الافتراضي)

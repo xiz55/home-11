@@ -87,13 +87,23 @@ function bookingView(b, base, s = S.getAll()) {
   const fu = b.kind === 'paid' ? B.followup(b.id) : null;
   const paidStates = ['paid', 'refund_pending', 'partially_refunded', 'refunded'];
   const local = `0${String(b.client_phone).slice(3)}`;
+  const paid = b.kind === 'paid';
+  const comp = B.isComp(b);
+  const inPerson = paid && b.attendance === 'in_person';
   return {
     id: String(b.id),
     ref: b.ref,
     seq: b.sync_seq,
     kind: b.kind,
-    title: b.kind === 'free' ? `استشارة هاتفية مجانية — ${b.ref}` : `${b.mode === 'instant' ? 'استشارة موسعة فورية' : 'استشارة موسعة'} — ${b.ref}`,
-    method: b.kind === 'free' ? 'phone' : 'video',
+    title: b.kind === 'free' ? `استشارة هاتفية مجانية — ${b.ref}`
+      : comp ? `استشارة شاملة${inPerson ? ' (حضوري)' : ''} — ${b.ref}`
+        : `${b.mode === 'instant' ? 'استشارة موسعة فورية' : 'استشارة موسعة'} — ${b.ref}`,
+    // phone: المجانية، video: مكالمة مرئية، in_person: حضوري في مقر المكتب (الشاملة فقط)
+    method: b.kind === 'free' ? 'phone' : inPerson ? 'in_person' : 'video',
+    // الباقة: free | extended (الموسعة 300) | comprehensive (الشاملة 900)
+    package: paid ? (b.package || 'extended') : 'free',
+    packageLabel: paid ? B.pkgName(b) : 'الاستشارة المجانية',
+    attendance: paid ? (b.attendance || 'video') : 'phone',
     status: b.status,
     statusLabel: B.STATUS_LABEL[b.status],
     appStatus: APP_STATUS[b.status] || 'pending',
@@ -129,6 +139,13 @@ function bookingView(b, base, s = S.getAll()) {
     callAttempts: b.call_attempts,
     opinion: op ? { deliveredAt: op.delivered_at ? new Date(op.delivered_at).toISOString() : null, summary: op.summary || null } : null,
     followup: fu ? { question: fu.question, askedAt: new Date(fu.asked_at).toISOString(), answer: fu.answer || null } : null,
+    // جميع أسئلة المتابعة (الشاملة تسمح بعدة استفسارات خلال مدة المتابعة)
+    followups: paid ? B.followups(b.id).map((f) => ({
+      question: f.question,
+      askedAt: new Date(f.asked_at).toISOString(),
+      answer: f.answer || null,
+      answeredAt: f.answered_at ? new Date(f.answered_at).toISOString() : null,
+    })) : [],
     documents: all('SELECT id, kind, original_name, mime, size, sha256, created_at FROM documents WHERE booking_id = ? ORDER BY id', b.id).map((d) => ({
       id: String(d.id),
       kind: d.kind,

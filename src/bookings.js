@@ -90,8 +90,8 @@ function update(id, fields) {
   if (!keys.length) return;
   run(`UPDATE bookings SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`, ...keys.map((k) => fields[k]), Date.now(), id);
 }
-function setRef(id, kind) {
-  const ref = `${kind === 'free' ? 'F' : 'P'}-${String(id).padStart(6, '0')}`;
+function setRef(id, kind, pkg) {
+  const ref = `${kind === 'free' ? 'F' : S.pkgOf(pkg).refPrefix}-${String(id).padStart(6, '0')}`;
   run('UPDATE bookings SET ref = ? WHERE id = ?', ref, id);
   return ref;
 }
@@ -240,17 +240,23 @@ function recordCallAttempt(bookingId, userId, outcome, note) {
 
 // ===================== المدفوعة =====================
 
-function createPaidBooking({ client, mode, start, upgradeToken }, validatedFiles = []) {
+function createPaidBooking({ client, mode, start, upgradeToken, pkg = 'extended', attendance = 'video' }, validatedFiles = []) {
   const s = S.getAll();
   const rd = S.readiness();
+  if (!S.PACKAGES[pkg]) throw userError('نوع الاستشارة غير معروف');
+  const comp = pkg === 'comprehensive';
   if (!rd.paidOpen) throw userError('الحجز الإلكتروني للاستشارة الموسعة غير متاح حاليًا.', 'paid_unavailable');
-  const price = S.priceBreakdown(s);
+  if (comp && !rd.compOpen) throw userError('حجز الاستشارة الشاملة غير متاح حاليًا.', 'paid_unavailable');
+  if (comp && !S.ATTENDANCE[attendance]) throw userError('اختر طريقة الاستشارة: حضوريًا في المكتب أو مكالمة مرئية', 'attendance_required');
+  const att = comp ? attendance : 'video';
+  const price = S.priceBreakdown(s, pkg);
   return tx(() => {
     const nowMs = time.now();
     let startMs;
     let endMs;
     let leadId;
-    const m = mode === 'instant' ? 'instant' : 'scheduled';
+    // الاستشارة الفورية للموسعة فقط؛ الشاملة بموعد محدد اليوم أو غدًا
+    const m = mode === 'instant' && !comp ? 'instant' : 'scheduled';
     if (m === 'instant') {
       const inst = A.instantStatus(s, nowMs);
       if (!inst.available) {
@@ -265,10 +271,10 @@ function createPaidBooking({ client, mode, start, upgradeToken }, validatedFiles
     } else {
       startMs = Number(start);
       if (!Number.isSafeInteger(startMs)) throw userError('اختر الموعد');
-      const slot = A.paidSlotsForDate(time.dateStr(startMs), s, nowMs).find((x) => x.startMs === startMs);
+      const slot = A.paidSlotsForDate(time.dateStr(startMs), s, nowMs, pkg).find((x) => x.startMs === startMs);
       if (!slot) {
         const e = userError('الموعد المختار لم يعد متاحًا، اختر موعدًا آخر.', 'slot_taken');
-        const ea = A.earliestPaidSlot(s, nowMs);
+        const ea = A.earliestPaidSlot(s, nowMs, pkg);
         e.extra = { earliest: ea ? { start: ea.startMs, label: time.fmtDateTime(ea.startMs) } : null };
         throw e;
       }
@@ -292,15 +298,16 @@ function createPaidBooking({ client, mode, start, upgradeToken }, validatedFiles
       `INSERT INTO bookings (kind, status, access_hash, access_enc, client_name, client_phone, client_email, client_city,
         client_id_type, client_id_enc, client_id_hash, client_id_last4, category, description, other_party,
         mode, start_at, end_at, hold_expires_at, price_halalas, vat_halalas, total_halalas, vat_rate, opinion_days, upgraded_from_id,
-        meeting_provider, consent_at, policy_version, created_at, updated_at)
-       VALUES ('paid', 'pending_payment', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        meeting_provider, consent_at, policy_version, created_at, updated_at, package, attendance)
+       VALUES ('paid', 'pending_payment', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       acc.hash, acc.enc, client.name, client.phone, client.email, client.city,
       idc.type, idc.enc, idc.hash, idc.last4, client.category, client.description, client.otherParty,
       m, startMs, endMs, holdExp, price.subtotal, price.vat, price.total, price.vatRate, s.opinion_business_days, upgradedFrom,
-      s.meeting_provider || null, nowMs, s.policy_version, nowMs, nowMs,
+      // الحضوري لا يحتاج غرفة اجتماع مرئي
+      att === 'in_person' ? null : s.meeting_provider || null, nowMs, s.policy_version, nowMs, nowMs, pkg, att,
     );
     const id = Number(r.lastInsertRowid);
-    const ref = setRef(id, 'paid');
+    const ref = setRef(id, 'paid', pkg);
     run('INSERT INTO booking_members (booking_id, user_id, is_lead) VALUES (?, ?, 1)', id, leadId);
     const pr = run(
       `INSERT INTO payments (booking_id, provider, live, amount_halalas, vat_halalas, currency, status, created_at, updated_at)
@@ -308,7 +315,7 @@ function createPaidBooking({ client, mode, start, upgradeToken }, validatedFiles
       id, rd.mode === 'live' ? 1 : 0, price.total, price.vat, nowMs, nowMs,
     );
     files.storeFiles(id, validatedFiles);
-    audit(id, null, 'paid_hold_created', { mode: m, start: startMs, holdUntil: holdExp });
+    audit(id, null, 'paid_hold_created', { mode: m, start: startMs, holdUntil: holdExp, package: pkg, attendance: att });
     return { id, ref, token: acc.token, paymentId: Number(pr.lastInsertRowid), holdExp };
   });
 }
@@ -501,7 +508,7 @@ function reschedule(bookingId, startMs, userId) {
     if (!['confirmed'].includes(b.status) && !reactivate) throw userError('لا يمكن تعديل موعد هذا الحجز');
     const s = S.getAll();
     if (!Number.isSafeInteger(startMs) || startMs < time.now()) throw userError('اختر موعدًا مستقبليًا');
-    const endMs = startMs + s.paid_duration_min * 60000;
+    const endMs = startMs + S.pkgDuration(s, b.package) * 60000;
     const team = members(b.id);
     const busy = team.filter((u) => !A.userCanTake(u, startMs, endMs, s, { excludeId: b.id, checkSchedule: false }));
     if (busy.length) throw userError(`يتعارض الموعد مع حجوزات أو مناوبات: ${busy.map((u) => u.name).join('، ')}`);
@@ -579,10 +586,31 @@ function saveOpinion(bookingId, { summary, documentId, deliver }, userId) {
     return { newlyDelivered: !!deliver && !cur?.delivered_at };
   });
 }
+/** آخر استفسار (للتوافق مع العرض المختصر) */
 function followup(bookingId) {
-  return get('SELECT * FROM followups WHERE booking_id = ?', bookingId) || null;
+  return get('SELECT * FROM followups WHERE booking_id = ? ORDER BY id DESC LIMIT 1', bookingId) || null;
+}
+function followups(bookingId) {
+  return all('SELECT * FROM followups WHERE booking_id = ? ORDER BY id', bookingId);
+}
+/** اسم الباقة وطريقة الاستشارة للحجز المدفوع */
+function pkgName(b) {
+  return b.kind === 'free' ? 'الاستشارة الهاتفية المجانية' : S.pkgOf(b.package).name;
+}
+function isComp(b) {
+  return b.kind === 'paid' && b.package === 'comprehensive';
 }
 function followupWindow(b, s = S.getAll()) {
+  if (isComp(b)) {
+    // الشاملة: متابعة واستفسارات لعدة أيام بعد الاستشارة، سؤال واحد بانتظار الرد في كل مرة
+    if (!['confirmed', 'in_progress', 'completed'].includes(b.status) || !b.start_at || time.now() < b.start_at) return { open: false, reason: 'not_started', multi: true };
+    const closesAt = b.end_at + s.comp_followup_days * 86400000;
+    if (time.now() > closesAt) return { open: false, reason: 'expired', closesAt, multi: true };
+    const list = followups(b.id);
+    if (list.some((f) => !f.answer)) return { open: false, reason: 'pending', closesAt, multi: true };
+    if (list.length >= s.comp_max_followups) return { open: false, reason: 'limit', closesAt, multi: true };
+    return { open: true, closesAt, multi: true };
+  }
   const op = opinion(b.id);
   if (!op?.delivered_at) return { open: false, reason: 'not_delivered' };
   const closesAt = op.delivered_at + s.followup_hours * 3600000;
@@ -596,7 +624,15 @@ function askFollowup(b, question) {
   if (q.length > 1500) throw userError('السؤال طويل جدًا (الحد 1500 حرف)');
   return tx(() => {
     const w = followupWindow(byId(b.id));
-    if (!w.open) throw userError(w.reason === 'used' ? 'تم إرسال السؤال التوضيحي مسبقًا' : 'انتهت مدة إرسال السؤال التوضيحي');
+    if (!w.open) {
+      throw userError({
+        used: 'تم إرسال السؤال التوضيحي مسبقًا',
+        pending: 'سؤالك السابق بانتظار الرد، ويمكنك إرسال سؤال جديد بعد الرد عليه',
+        limit: 'بلغت الحد الأقصى لعدد الاستفسارات في مدة المتابعة',
+        not_started: 'تبدأ المتابعة بعد موعد الاستشارة',
+        not_delivered: 'يُتاح السؤال التوضيحي بعد تسليم الرأي المكتوب',
+      }[w.reason] || 'انتهت مدة المتابعة والاستفسارات');
+    }
     run('INSERT INTO followups (booking_id, question, asked_at) VALUES (?, ?, ?)', b.id, q, time.now());
     update(b.id, { needs_attention: 'سؤال توضيحي من العميل بانتظار الرد' });
     audit(b.id, null, 'followup_asked', null);
@@ -606,8 +642,10 @@ function answerFollowup(bookingId, answer, userId) {
   const a = String(answer || '').trim();
   if (a.length < 2) throw userError('اكتب الرد');
   tx(() => {
-    if (!followup(bookingId)) throw userError('لا يوجد سؤال');
-    run('UPDATE followups SET answer = ?, answered_at = ?, answered_by = ? WHERE booking_id = ?', a.slice(0, 5000), time.now(), userId, bookingId);
+    // الرد على أقدم سؤال لم يُرد عليه بعد
+    const q = get('SELECT id FROM followups WHERE booking_id = ? AND answer IS NULL ORDER BY id LIMIT 1', bookingId);
+    if (!q) throw userError('لا يوجد سؤال بانتظار الرد');
+    run('UPDATE followups SET answer = ?, answered_at = ?, answered_by = ? WHERE id = ?', a.slice(0, 5000), time.now(), userId, q.id);
     const b = byId(bookingId);
     if (b.needs_attention && b.needs_attention.startsWith('سؤال توضيحي')) update(bookingId, { needs_attention: null });
     audit(bookingId, userId, 'followup_answered', null);
@@ -629,5 +667,6 @@ module.exports = {
   createFreeBooking, promoteWaitlist, afterFreeSeatReleased, recordCallAttempt,
   createPaidBooking, applyPaymentSuccess, cancelByClient,
   setStatus, setConflict, reschedule, addMember, removeMember,
-  opinion, saveOpinion, followup, followupWindow, askFollowup, answerFollowup, canAccess,
+  opinion, saveOpinion, followup, followups, followupWindow, askFollowup, answerFollowup, canAccess,
+  pkgName, isComp,
 };

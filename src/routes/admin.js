@@ -207,7 +207,7 @@ router.post('/instant', act((req) => {
 // ---------- الحجوزات ----------
 router.get('/bookings', (req, res) => {
   const f = {
-    kind: ['free', 'paid'].includes(req.query.kind) ? req.query.kind : '',
+    kind: ['free', 'paid', 'comprehensive'].includes(req.query.kind) ? req.query.kind : '',
     status: B.STATUS_LABEL[req.query.status] ? req.query.status : '',
     from: time.isValidDate(req.query.from) ? req.query.from : '',
     to: time.isValidDate(req.query.to) ? req.query.to : '',
@@ -215,7 +215,9 @@ router.get('/bookings', (req, res) => {
   };
   const where = [];
   const args = [];
-  if (f.kind) { where.push('b.kind = ?'); args.push(f.kind); }
+  // «موسعة» = الحجز المدفوع بباقة الموسعة، «شاملة» = الحجز المدفوع بالباقة الشاملة
+  if (f.kind === 'free') where.push("b.kind = 'free'");
+  else if (f.kind) { where.push("b.kind = 'paid' AND COALESCE(b.package, 'extended') = ?"); args.push(f.kind === 'paid' ? 'extended' : 'comprehensive'); }
   if (f.status) { where.push('b.status = ?'); args.push(f.status); }
   if (f.from) { where.push("COALESCE(b.free_date, strftime('%Y-%m-%d', (b.start_at / 1000) + 10800, 'unixepoch')) >= ?"); args.push(f.from); }
   if (f.to) { where.push("COALESCE(b.free_date, strftime('%Y-%m-%d', (b.start_at / 1000) + 10800, 'unixepoch')) <= ?"); args.push(f.to); }
@@ -270,7 +272,7 @@ router.get('/bookings/:id', (req, res) => {
     docs,
     opinion: op,
     opinionDoc: op?.document_id ? docs.find((d) => d.id === op.document_id) : null,
-    followup: B.followup(b.id),
+    followups: B.followups(b.id),
     similar,
     idNumber: B.clientIdNumber(b),
     audit: all('SELECT l.*, u.name user_name FROM audit_log l LEFT JOIN users u ON u.id = l.user_id WHERE l.booking_id = ? ORDER BY l.id DESC LIMIT 60', b.id),
@@ -746,6 +748,25 @@ router.post('/settings', adminOnly, act((req) => {
   }
   if (b.oh1_start !== undefined && !officeHours.length) throw files.userError('حدد الدوام الرسمي (فترة واحدة على الأقل)');
   if (officeHours.length === 2 && time.hmToMin(officeHours[1].start) < time.hmToMin(officeHours[0].end)) throw files.userError('الفترة الثانية من الدوام يجب أن تبدأ بعد انتهاء الأولى');
+  // الاستشارة الشاملة: تُقرأ فقط إذا أُرسلت بطاقتها في النموذج
+  const comp = {};
+  if (b.comp_form === '1') {
+    const raw = V.toLatinDigits(String(b.comp_price || '').trim());
+    let cp = null;
+    if (raw) {
+      if (!/^\d+(\.\d{1,2})?$/.test(raw)) throw files.userError('سعر الاستشارة الشاملة غير صحيح');
+      cp = Math.round(Number(raw) * 100);
+      if (cp <= 0 || cp > 10000000) throw files.userError('سعر الاستشارة الشاملة غير صحيح');
+    }
+    Object.assign(comp, {
+      comp_enabled: bool(b.comp_enabled),
+      comp_price_halalas: cp,
+      comp_duration_min: int(b.comp_duration_min, 30, 240, 'مدة الاستشارة الشاملة'),
+      comp_days_ahead: int(b.comp_days_ahead, 0, 7, 'أولوية الحجز'),
+      comp_followup_days: int(b.comp_followup_days, 1, 60, 'مدة المتابعة'),
+      comp_max_followups: int(b.comp_max_followups, 1, 50, 'عدد أسئلة المتابعة'),
+    });
+  }
   const reminders = String(b.reminder_hours || '').split(',').map((x) => Number(x.trim())).filter((x) => Number.isFinite(x) && x > 0 && x <= 168);
   const texts = {};
   let textsChanged = false;
@@ -772,6 +793,7 @@ router.post('/settings', adminOnly, act((req) => {
     opinion_business_days: int(b.opinion_business_days, 1, 30, 'مدة التسليم'),
     followup_hours: int(b.followup_hours, 1, 336, 'مدة السؤال'),
     instant_enabled: bool(b.instant_enabled),
+    ...comp,
     reminder_hours: [...new Set(reminders)].sort((x, y) => y - x),
     office_name: V.text(b.office_name, { min: 3, max: 150, label: 'اسم المكتب' }),
     office_phone: String(b.office_phone || '').trim().slice(0, 30),

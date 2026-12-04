@@ -12,5 +12,6 @@ const minutes = (n) => count(n, { one: 'دقيقة واحدة', two: 'دقيقت
 const workDays = (n) => count(n, { one: 'يوم عمل واحد', two: 'يومَي عمل', few: 'أيام عمل', many: 'يوم عمل' });
 const hours = (n) => count(n, { one: 'ساعة واحدة', two: 'ساعتين', few: 'ساعات', many: 'ساعة' });
 const times = (n) => count(n, { one: 'مرة واحدة', two: 'مرتين', few: 'مرات', many: 'مرة' });
+const days = (n) => count(n, { one: 'يوم واحد', two: 'يومين', few: 'أيام', many: 'يومًا' });
 
-module.exports = { count, minutes, workDays, hours, times };
+module.exports = { count, minutes, workDays, hours, times, days };

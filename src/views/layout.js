@@ -18,8 +18,8 @@ ${noindex ? raw('<meta name="robots" content="noindex, nofollow">') : ''}
 <link rel="icon" type="image/png" href="/img/favicon.png">
 <link rel="preload" href="/fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/ibm-plex-sans-arabic-arabic-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/site.css?v=2">
-${night ? raw('<link rel="stylesheet" href="/css/night.css?v=1">\n<script src="/js/fx.js?v=1"></script>') : ''}
+<link rel="stylesheet" href="/css/site.css?v=3">
+${night ? raw('<link rel="stylesheet" href="/css/night.css?v=2">\n<script src="/js/fx.js?v=1"></script>') : ''}
 ${styles.map((h) => html`<link rel="stylesheet" href="${h}">`)}
 </head>
 <body class="${bodyClass}">

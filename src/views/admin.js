@@ -36,6 +36,11 @@ const when = (b) =>
     ? `${time.fmtDate(b.free_date, { year: false })} — ${A.PERIOD_LABEL[b.free_period]}`
     : b.start_at ? `${time.fmtDate(time.dateStr(b.start_at), { year: false })} ${time.fmtTime(b.start_at)}` : '';
 const sar = (h) => (h == null ? '' : (h / 100).toFixed(2).replace(/\.00$/, ''));
+// نوع الحجز مختصرًا: مجانية / موسعة / موسعة فورية / شاملة (— حضوري)
+const typeLabel = (b) => (b.kind === 'free' ? 'مجانية'
+  : B.isComp(b) ? `شاملة${b.attendance === 'in_person' ? ' — حضوري' : ''}`
+    : b.mode === 'instant' ? 'موسعة فورية' : 'موسعة');
+const pkgTags = (b) => html`${b.mode === 'instant' ? html` <span class="tag gold">فورية</span>` : ''}${B.isComp(b) ? html` <span class="tag gold">شاملة</span>` : ''}${b.attendance === 'in_person' ? html` <span class="tag">حضوري</span>` : ''}`;
 
 function layout(ctx, title, body, { refresh = false } = {}) {
   const isAdmin = ctx.user.role === 'admin';
@@ -145,13 +150,13 @@ function dashboard(ctx, d) {
       </table></div>` : html`<p class="muted">لا توجد اتصالات معلقة في هذه الفترة.</p>`}
     </div>`)}
     </div>
-    <div class="cardx"><h2>الاستشارات الموسعة اليوم</h2>
+    <div class="cardx"><h2>الاستشارات المدفوعة اليوم <span class="muted small">(الموسعة والشاملة)</span></h2>
       ${d.paidToday.length ? html`<div class="table-wrap"><table class="t">
         <tr><th>الوقت</th><th>الحجز</th><th>العميل</th><th>الفريق</th><th>الحالة</th><th></th></tr>
-        ${d.paidToday.map((b) => html`<tr><td class="nowrap">${time.fmtTime(b.start_at)} – ${time.fmtTime(b.end_at)}</td><td>${b.masked ? html`<span class="muted">محجوز</span>` : html`<a href="/admin/bookings/${b.id}">${b.ref}</a>`}${b.mode === 'instant' ? html` <span class="tag gold">فورية</span>` : ''}</td>
+        ${d.paidToday.map((b) => html`<tr><td class="nowrap">${time.fmtTime(b.start_at)} – ${time.fmtTime(b.end_at)}</td><td>${b.masked ? html`<span class="muted">محجوز</span>` : html`<a href="/admin/bookings/${b.id}">${b.ref}</a>`}${pkgTags(b)}</td>
           <td>${b.masked ? '—' : b.client_name}</td><td>${b.team}</td><td>${statusTag(b.status)}</td>
           <td>${b.isMember ? html`<a class="btn btn-gold btn-sm" href="/admin/bookings/${b.id}/join">دخول الاجتماع</a>` : ''}</td></tr>`)}
-      </table></div>` : html`<p class="muted">لا توجد استشارات موسعة اليوم.</p>`}
+      </table></div>` : html`<p class="muted">لا توجد استشارات مدفوعة اليوم.</p>`}
     </div>
     <div class="cols">
       <div class="cardx"><h2>آراء مكتوبة مستحقة</h2>
@@ -169,7 +174,7 @@ function bookingsList(ctx, { rows, f }) {
   const opt = (v, label, cur) => html`<option value="${v}" ${cur === v ? 'selected' : ''}>${label}</option>`;
   return layout(ctx, 'الحجوزات', html`<h1>الحجوزات</h1>
   <form class="cardx form-grid" method="get" action="/admin/bookings">
-    <div class="field"><label>النوع</label><select class="select input-sm" name="kind">${opt('', 'الكل', f.kind)}${opt('free', 'مجانية', f.kind)}${opt('paid', 'موسعة', f.kind)}</select></div>
+    <div class="field"><label>النوع</label><select class="select input-sm" name="kind">${opt('', 'الكل', f.kind)}${opt('free', 'مجانية', f.kind)}${opt('paid', 'موسعة', f.kind)}${opt('comprehensive', 'شاملة', f.kind)}</select></div>
     <div class="field"><label>الحالة</label><select class="select input-sm" name="status">${opt('', 'الكل', f.status)}${Object.entries(B.STATUS_LABEL).map(([k, v]) => opt(k, v, f.status))}</select></div>
     <div class="field"><label>من تاريخ</label><input class="input input-sm" type="date" name="from" value="${f.from}"></div>
     <div class="field"><label>إلى تاريخ</label><input class="input input-sm" type="date" name="to" value="${f.to}"></div>
@@ -180,7 +185,7 @@ function bookingsList(ctx, { rows, f }) {
     <tr><th>الحجز</th><th>النوع</th><th>العميل</th><th>الموعد</th><th>الحالة</th><th>التعارض</th><th>الدفع</th></tr>
     ${rows.length ? rows.map((b) => html`<tr>
       <td><a href="/admin/bookings/${b.id}">${b.ref}</a>${b.needs_attention ? html` <span class="tag s-unreachable" title="${b.needs_attention}">!</span>` : ''}</td>
-      <td>${b.kind === 'free' ? 'مجانية' : b.mode === 'instant' ? 'موسعة فورية' : 'موسعة'}</td>
+      <td>${typeLabel(b)}</td>
       <td>${b.client_name}<div class="muted small ltr">${V.displayPhone(b.client_phone)}</div></td>
       <td class="nowrap">${when(b)}</td><td>${statusTag(b.status)}</td><td>${conflictTag(b.conflict_status)}</td>
       <td>${b.pay_status ? html`<span class="tag">${B.PAYMENT_STATUS_LABEL[b.pay_status]}</span>` : ''}</td></tr>`) : html`<tr><td colspan="7" class="muted">لا توجد نتائج.</td></tr>`}
@@ -206,6 +211,8 @@ function bookingDetail(ctx, d) {
         ${b.client_city ? html`<dt>المدينة</dt><dd>${b.client_city}</dd>` : ''}
         ${b.client_id_type ? html`<dt>${V.ID_TYPES[b.client_id_type]}</dt><dd class="ltr">${d.idNumber || '—'}</dd>` : ''}
         ${b.client_email ? html`<dt>البريد</dt><dd class="ltr">${b.client_email}</dd>` : ''}
+        ${b.kind === 'paid' ? html`<dt>الباقة</dt><dd>${B.pkgName(b)}${b.mode === 'instant' ? ' (فورية)' : ''}</dd>
+        <dt>طريقة الاستشارة</dt><dd>${b.attendance === 'in_person' ? S.ATTENDANCE.in_person : S.ATTENDANCE.video}</dd>` : ''}
         <dt>التصنيف</dt><dd>${b.category}</dd>
         <dt>الطرف الآخر</dt><dd>${b.other_party || '—'}</dd>
         <dt>تاريخ الطلب</dt><dd>${time.fmtDateTime(b.created_at)}</dd>
@@ -234,7 +241,15 @@ function bookingDetail(ctx, d) {
       ${d.queue?.type === 'queue' ? html` — ترتيب الانتظار الحالي: <strong>${d.queue.position}</strong>` : ''}${d.queue?.type === 'waitlist' ? html` — ترتيب قائمة الانتظار: <strong>${d.queue.position}</strong>` : ''}</p>`
       : html`<p>الموعد: ${b.start_at ? `${time.fmtDateTime(b.start_at)} — ${time.fmtTime(b.end_at)}` : '—'} ${b.mode === 'instant' ? html`<span class="tag gold">فورية</span>` : ''}
       ${b.status === 'pending_payment' ? html` — حجز مؤقت حتى ${time.fmtTime(b.hold_expires_at)}` : ''}</p>
-      ${b.opinion_due_date ? html`<p>موعد تسليم الرأي المكتوب: ${time.fmtDate(b.opinion_due_date)} (${ar.workDays(b.opinion_days)})</p>` : ''}`}
+      ${b.opinion_due_date ? html`<p>موعد تسليم ${B.isComp(b) ? 'مذكرة الرأي القانوني الموقّعة' : 'الرأي المكتوب'}: ${time.fmtDate(b.opinion_due_date)} (${ar.workDays(b.opinion_days)})</p>` : ''}
+      ${B.isComp(b) ? html`<div class="alert alert-info"><strong>مستحقات الاستشارة الشاملة:</strong>
+        <ul>
+          <li>${b.attendance === 'in_person' ? html`الاستشارة حضوريًا في مقر المكتب${s.office_address ? ` (${s.office_address})` : ''}.` : 'الاستشارة بمكالمة مرئية عبر رابط الحجز.'}</li>
+          <li>مراجعة جميع المستندات دون حد.</li>
+          <li>مذكرة رأي قانوني تفصيلية موقّعة — تُرفع من قسم «الرأي القانوني المكتوب».</li>
+          <li>صياغة مستند واحد (إنذار، خطاب، أو رد) — يُرفع من قسم «المستندات» كمستند من المكتب.</li>
+          <li>متابعة واستفسارات ${b.end_at ? html`حتى ${time.fmtDate(time.dateStr(b.end_at + s.comp_followup_days * 86400000))}` : html`لمدة ${ar.days(s.comp_followup_days)}`} — الحد الأعلى للأسئلة: ${s.comp_max_followups}.</li>
+        </ul></div>` : ''}`}
     ${b.cancel_reason ? html`<p>سبب الإلغاء: ${B.CANCEL_REASONS[b.cancel_reason] || b.cancel_reason}</p>` : ''}
     ${transitions.length ? html`<form method="post" action="/admin/bookings/${b.id}/status" class="inline-form">${csrf(ctx)}
       ${transitions.filter((t) => t !== 'cancelled').map((t) => html`<button class="btn btn-quiet btn-sm" name="status" value="${t}">نقل إلى: ${B.STATUS_LABEL[t]}</button>`)}
@@ -267,7 +282,12 @@ function bookingDetail(ctx, d) {
         <button class="btn btn-primary btn-sm">إضافة عضو</button></form>
         <p class="muted small">يُمنع إضافة عضو لديه حجز أو مناوبة تتعارض مع الموعد. الأعضاء المعيّنون فقط يمكنهم دخول الاجتماع.</p>` : ''}
     </div>
-    <div class="cardx"><h2>الاجتماع المرئي</h2>
+    ${b.attendance === 'in_person' ? html`<div class="cardx"><h2>مكان الاستشارة</h2>
+      <p><strong>حضوريًا في مقر المكتب</strong> — لا يلزم اجتماع مرئي لهذا الحجز.</p>
+      ${s.office_address ? html`<p>${s.office_address}</p>` : ''}
+      ${s.office_map_url ? html`<p><a class="btn btn-quiet btn-sm" href="${s.office_map_url}" target="_blank" rel="noopener">موقع المكتب على الخريطة</a></p>` : ''}
+      <p class="muted small">أُرسل للعميل العنوان ورابط الخريطة مع تأكيد الحجز والتذكير.</p>
+    </div>` : html`<div class="cardx"><h2>الاجتماع المرئي</h2>
       <p>المزوّد: ${b.meeting_provider === 'daily' ? 'Daily (غرفة خاصة بالحجز)' : b.meeting_provider === 'manual' ? 'رابط يدوي' : 'غير محدد'}</p>
       ${b.meeting_error ? html`<div class="alert alert-error">${b.meeting_error}</div>` : ''}
       ${b.meeting_provider === 'daily' && b.meeting_room ? html`<p class="small">الغرفة جاهزة (خاصة — الدخول برمز شخصي فقط).</p>` : ''}
@@ -279,7 +299,7 @@ function bookingDetail(ctx, d) {
             <input class="input input-sm ltr" name="url" type="url" placeholder="https://..." value="${b.meeting_provider === 'manual' ? b.meeting_url || '' : ''}">
             <button class="btn btn-quiet btn-sm">حفظ رابط يدوي</button></form>
         </div><p class="muted small">في الوضع اليدوي تأكد أن إعدادات المنصة تسمح بالدخول للمعيّنين فقط (غرفة انتظار/كلمة مرور).</p>` : ''}` : ''}
-    </div>
+    </div>`}
   </div>
   ${ctx.can('bookings_manage') && (b.status === 'confirmed' || (b.status === 'cancelled' && p?.status === 'paid')) ? html`<div class="cardx"><h2>${b.status === 'cancelled' ? 'إعادة التفعيل بموعد بديل' : 'تعديل الموعد'}</h2>
     <form method="post" action="/admin/bookings/${b.id}/reschedule" class="inline-form">${csrf(ctx)}
@@ -310,7 +330,7 @@ function bookingDetail(ctx, d) {
     </div>` : ''}` : html`<p class="muted">${b.kind === 'free' ? 'استشارة مجانية — لا يوجد دفع.' : 'لا توجد عملية دفع.'}</p>`}
   </div>
 
-  <div class="cardx"><h2>الرأي القانوني المكتوب</h2>
+  <div class="cardx"><h2>الرأي القانوني المكتوب${B.isComp(b) ? ' — مذكرة موقّعة' : ''}</h2>
     ${d.opinion?.delivered_at ? html`<div class="alert alert-success">سُلّم للعميل في ${time.fmtDateTime(d.opinion.delivered_at)}.</div>` : ''}
     ${['confirmed', 'in_progress', 'completed'].includes(b.status) && ctx.can('opinions') ? html`<form method="post" action="/admin/bookings/${b.id}/opinion?_csrf=${ctx.csrf}" enctype="multipart/form-data">
       <div class="field"><label>ملخص الاستشارة (يظهر للعميل): ملخص الوقائع، الرأي، الخيارات، الخطوات المقترحة</label>
@@ -321,9 +341,12 @@ function bookingDetail(ctx, d) {
       <div class="actions"><button class="btn btn-quiet btn-sm" name="deliver" value="0">حفظ كمسودة</button>
         ${d.opinion?.delivered_at ? '' : html`<button class="btn btn-primary btn-sm" name="deliver" value="1">حفظ وتسليم للعميل</button>`}</div>
     </form>` : html`<p class="muted">${b.kind === 'free' ? 'الاستشارة المجانية لا تتضمن رأيًا مكتوبًا.' : 'يتاح بعد تأكيد الحجز.'}</p>`}
-    ${d.followup ? html`<h3>السؤال التوضيحي من العميل</h3>${paragraphs(d.followup.question)}<p class="muted small">${time.fmtDateTime(d.followup.asked_at)}</p>
-      ${d.followup.answer ? html`<h3>الرد</h3>${paragraphs(d.followup.answer)}` : !ctx.can('opinions') ? '' : html`<form method="post" action="/admin/bookings/${b.id}/followup">${csrf(ctx)}
-        <div class="field"><textarea class="textarea" name="answer" required></textarea></div><button class="btn btn-primary btn-sm">إرسال الرد</button></form>`}` : ''}
+    ${d.followups.length ? html`<h3>${B.isComp(b) ? `المتابعة والاستفسارات (${d.followups.length})` : 'السؤال التوضيحي من العميل'}</h3>
+      ${d.followups.map((f, i) => html`<div class="fu-item">
+        ${d.followups.length > 1 ? html`<p class="muted small">السؤال ${i + 1}</p>` : ''}${paragraphs(f.question)}<p class="muted small">${time.fmtDateTime(f.asked_at)}</p>
+        ${f.answer ? html`<h3>الرد</h3>${paragraphs(f.answer)}<p class="muted small">${time.fmtDateTime(f.answered_at)}</p>` : ''}</div>`)}
+      ${d.followups.some((f) => !f.answer) && ctx.can('opinions') ? html`<form method="post" action="/admin/bookings/${b.id}/followup">${csrf(ctx)}
+        <div class="field"><textarea class="textarea" name="answer" required></textarea></div><button class="btn btn-primary btn-sm">إرسال الرد</button></form>` : ''}` : ''}
   </div>
 
   <div class="cardx"><h2>المستندات</h2>
@@ -361,8 +384,8 @@ function calendar(ctx, { days, weekStart }) {
     <h3><span>${time.fmtDate(d.date)}</span><span class="muted small">${d.holiday ? `إجازة: ${d.holiday}` : d.open ? '' : 'ليس يوم عمل'}</span></h3>
     ${d.open ? html`<p class="small">${d.periods.map((p) => html`المجانية ${A.PERIOD_LABEL[p.period]} (${p.label}): ${p.open ? `${p.booked}/${p.capacity}` : 'مغلقة'}${p.waitlist ? ` + انتظار ${p.waitlist}` : ''} &nbsp; `)}</p>` : ''}
     ${d.paid.length ? html`<div class="table-wrap"><table class="t">${d.paid.map((b) => html`<tr>
-      <td class="nowrap">${time.fmtTime(b.start_at)} – ${time.fmtTime(b.end_at)}</td><td>${b.masked ? html`<span class="muted">محجوز</span>` : html`<a href="/admin/bookings/${b.id}">${b.ref}</a>`}</td>
-      <td>${b.masked ? '—' : b.client_name}</td><td>${b.team}</td><td>${statusTag(b.status)}</td></tr>`)}</table></div>` : d.open ? html`<p class="muted small">لا توجد استشارات موسعة.</p>` : ''}
+      <td class="nowrap">${time.fmtTime(b.start_at)} – ${time.fmtTime(b.end_at)}</td><td>${b.masked ? html`<span class="muted">محجوز</span>` : html`<a href="/admin/bookings/${b.id}">${b.ref}</a>`}${pkgTags(b)}</td>
+      <td>${b.masked ? '—' : b.client_name}</td><td>${b.team}</td><td>${statusTag(b.status)}</td></tr>`)}</table></div>` : d.open ? html`<p class="muted small">لا توجد استشارات مدفوعة.</p>` : ''}
   </div>`)}`);
 }
 
@@ -531,6 +554,7 @@ function paymentsPage(ctx, { rows, totals, f }) {
 
 function settingsPage(ctx, { s }) {
   const pb = S.priceBreakdown(s);
+  const pbComp = S.priceBreakdown(s, 'comprehensive');
   const ta = (name, label) => html`<div class="field"><label>${label}</label><textarea class="textarea" name="${name}" rows="6">${s[name]}</textarea></div>`;
   return layout(ctx, 'الأسعار والنصوص', html`<h1>الأسعار والمدد والنصوص</h1>
   <form method="post" action="/admin/settings">${csrf(ctx)}
@@ -557,6 +581,19 @@ function settingsPage(ctx, { s }) {
     <label class="check"><input type="checkbox" name="price_includes_vat" value="1" ${s.price_includes_vat ? 'checked' : ''}> السعر المدخل شامل للضريبة</label>
     <label class="check"><input type="checkbox" name="instant_enabled" value="1" ${s.instant_enabled ? 'checked' : ''}> إتاحة «استشر الآن» عند وجود مختص متاح فعليًا</label>
     ${pb ? html`<div class="alert alert-info">ما سيراه العميل قبل الدفع: ${s.vat_registered ? `قيمة الخدمة ${S.fmtSAR(pb.subtotal)} + ضريبة ${S.fmtSAR(pb.vat)} = ` : ''}الإجمالي ${S.fmtSAR(pb.total)}</div>` : html`<div class="alert alert-warn">لم يُحدَّد سعر بعد؛ تظهر البطاقة بعبارة «يُعلن السعر قريبًا» ولا يُقبل الدفع.</div>`}
+  </div>
+  <div class="cardx"><h2>الاستشارة الشاملة</h2>
+    <input type="hidden" name="comp_form" value="1">
+    <label class="check"><input type="checkbox" name="comp_enabled" value="1" ${s.comp_enabled ? 'checked' : ''}> إظهار بطاقة الاستشارة الشاملة وقبول حجزها <span class="muted small">(تعمل مع تفعيل الحجز المدفوع أعلاه)</span></label>
+    <div class="form-grid">
+      <div class="field"><label>السعر (ريال)</label><input class="input input-sm" name="comp_price" inputmode="decimal" value="${s.comp_price_halalas ? sar(s.comp_price_halalas) : ''}" placeholder="مثال: 900"></div>
+      <div class="field"><label>مدة الاستشارة (دقيقة)</label><input class="input input-sm" type="number" min="30" max="240" name="comp_duration_min" value="${s.comp_duration_min}"></div>
+      <div class="field"><label>أولوية الحجز: عرض مواعيد اليوم و… (يوم بعده)</label><input class="input input-sm" type="number" min="0" max="7" name="comp_days_ahead" value="${s.comp_days_ahead}"></div>
+      <div class="field"><label>مدة المتابعة والاستفسارات بعد الاستشارة (يوم)</label><input class="input input-sm" type="number" min="1" max="60" name="comp_followup_days" value="${s.comp_followup_days}"></div>
+      <div class="field"><label>الحد الأعلى لأسئلة المتابعة</label><input class="input input-sm" type="number" min="1" max="50" name="comp_max_followups" value="${s.comp_max_followups}"></div>
+    </div>
+    <p class="muted small">تستخدم الشاملة الدوام الرسمي والفاصل وخطوة المواعيد وأقل مهلة وبوابة الدفع وإعدادات الضريبة نفسها المحددة في الاستشارة الموسعة. القيمة 1 في الأولوية تعني «اليوم أو اليوم التالي». يختار العميل الحضور في المكتب أو المكالمة المرئية، ويظهر له رابط موقع المكتب على الخريطة عند اختيار الحضور.</p>
+    ${pbComp ? html`<div class="alert alert-info">ما سيراه العميل قبل الدفع: ${s.vat_registered ? `قيمة الخدمة ${S.fmtSAR(pbComp.subtotal)} + ضريبة ${S.fmtSAR(pbComp.vat)} = ` : ''}الإجمالي ${S.fmtSAR(pbComp.total)}</div>` : html`<div class="alert alert-warn">لم يُحدَّد سعر للاستشارة الشاملة؛ لا يُقبل حجزها.</div>`}
   </div>
   <div class="cardx"><h2>بيانات المكتب</h2>
     <div class="form-grid">

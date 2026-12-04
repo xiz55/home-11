@@ -122,6 +122,13 @@ function messageFor(template, b, s = S.getAll()) {
   const linkLine = link ? `\nرابط حجزك الخاص: ${link}` : '';
   const period = b.free_period ? A.PERIOD_NAME[b.free_period] : '';
   const when = b.start_at ? time.fmtDateTime(b.start_at) : '';
+  const comp = B.isComp(b);
+  const svc = comp ? 'الاستشارة الشاملة' : 'الاستشارة الموسعة';
+  const yourSvc = comp ? 'استشارتك الشاملة' : 'استشارتك الموسعة';
+  // الحضوري: العنوان ورابط الخريطة بدل رابط الاجتماع
+  const place = b.attendance === 'in_person'
+    ? ` حضوريًا في مقر المكتب${s.office_address ? ` (${s.office_address})` : ''}.${s.office_map_url ? `\nموقع مكتبنا على الخريطة: ${s.office_map_url}` : ''}`
+    : null;
   switch (template) {
     case 'free_confirmed':
       return {
@@ -145,31 +152,39 @@ function messageFor(template, b, s = S.getAll()) {
       };
     case 'paid_confirmed':
       return {
-        subject: `تأكيد حجز الاستشارة الموسعة ${b.ref}`,
+        subject: `تأكيد حجز ${svc} ${b.ref}`,
         body:
           b.mode === 'instant'
             ? `${sign(s)}: تم الدفع وتأكيد استشارتك الفورية (${b.ref}). ادخل إلى المكالمة الآن من رابط حجزك.${linkLine}`
-            : `${sign(s)}: تم الدفع وتأكيد استشارتك الموسعة (${b.ref}) يوم ${when}. يظهر رابط الاجتماع في صفحة حجزك قبل الموعد.${linkLine}`,
+            : place
+              ? `${sign(s)}: تم الدفع وتأكيد ${yourSvc} (${b.ref}) يوم ${when}${place}${linkLine}`
+              : `${sign(s)}: تم الدفع وتأكيد ${yourSvc} (${b.ref}) يوم ${when}. يظهر رابط الاجتماع في صفحة حجزك قبل الموعد.${linkLine}`,
       };
     case 'paid_reminder':
       return {
         subject: `تذكير بموعد الاستشارة ${b.ref}`,
-        body: `${sign(s)}: تذكير بموعد استشارتك الموسعة (${b.ref}) يوم ${when}. الدخول للاجتماع من رابط حجزك.${linkLine}`,
+        body: place
+          ? `${sign(s)}: تذكير بموعد ${yourSvc} (${b.ref}) يوم ${when}${place}${linkLine}`
+          : `${sign(s)}: تذكير بموعد ${yourSvc} (${b.ref}) يوم ${when}. الدخول للاجتماع من رابط حجزك.${linkLine}`,
       };
     case 'opinion_delivered':
       return {
-        subject: `الرأي القانوني المكتوب ${b.ref}`,
-        body: `${sign(s)}: أصبح الرأي القانوني المكتوب لاستشارتك (${b.ref}) متاحًا في صفحة حجزك. يمكنك إرسال سؤال توضيحي واحد خلال ${ar.hours(s.followup_hours)}.${linkLine}`,
+        subject: `${comp ? 'مذكرة الرأي القانوني' : 'الرأي القانوني المكتوب'} ${b.ref}`,
+        body: comp
+          ? `${sign(s)}: أصبحت مذكرة الرأي القانوني الموقّعة لاستشارتك (${b.ref}) متاحة في صفحة حجزك. يمكنك إرسال استفساراتك من الصفحة نفسها حتى ${time.fmtDate(time.dateStr(b.end_at + s.comp_followup_days * 86400000))}.${linkLine}`
+          : `${sign(s)}: أصبح الرأي القانوني المكتوب لاستشارتك (${b.ref}) متاحًا في صفحة حجزك. يمكنك إرسال سؤال توضيحي واحد خلال ${ar.hours(s.followup_hours)}.${linkLine}`,
       };
     case 'followup_answered':
-      return { subject: `الرد على سؤالك ${b.ref}`, body: `${sign(s)}: تم الرد على سؤالك التوضيحي (${b.ref}).${linkLine}` };
+      return { subject: `الرد على سؤالك ${b.ref}`, body: `${sign(s)}: تم الرد على ${comp ? 'استفسارك' : 'سؤالك التوضيحي'} (${b.ref}).${linkLine}` };
     case 'payment_issue':
       return {
         subject: `بخصوص حجزك ${b.ref}`,
         body: `${sign(s)}: تم استلام دفعتك للحجز (${b.ref})، لكن الموعد لم يعد متاحًا. سيتواصل معك المكتب لتحديد موعد بديل أو استرداد المبلغ كاملًا.${linkLine}`,
       };
     case 'staff_paid':
-      return { subject: `حجز موسع جديد ${b.ref}`, body: `حجز استشارة موسعة مؤكد ${b.ref} — ${when}. التفاصيل في لوحة الإدارة.` };
+      return comp
+        ? { subject: `حجز شامل جديد ${b.ref}`, body: `حجز استشارة شاملة مؤكد ${b.ref} — ${when}${b.attendance === 'in_person' ? ' — حضوريًا في المكتب' : ' — مكالمة مرئية'}. التفاصيل في لوحة الإدارة.` }
+        : { subject: `حجز موسع جديد ${b.ref}`, body: `حجز استشارة موسعة مؤكد ${b.ref} — ${when}. التفاصيل في لوحة الإدارة.` };
     case 'staff_instant':
       return { subject: `استشارة فورية ${b.ref}`, body: `استشارة فورية مدفوعة ${b.ref}: العميل بانتظارك الآن. ادخل من لوحة الإدارة.` };
     default:
@@ -262,8 +277,15 @@ function whenText(b, s) {
 }
 
 /** نص تنبيه المكتب (لا يتضمن رقم الهوية) */
+// نصوص بديلة لأحداث الاستشارة الشاملة
+const OFFICE_EVENTS_COMP = {
+  paid_confirmed: 'حجز استشارة شاملة مدفوعة جديد',
+  cancel_requested: 'طلب إلغاء استشارة شاملة',
+  followup: 'استفسار متابعة جديد من العميل (الاستشارة الشاملة)',
+};
+
 function officeMessage(event, b, s = S.getAll()) {
-  const label = OFFICE_EVENTS[event];
+  const label = (B.isComp(b) && OFFICE_EVENTS_COMP[event]) || OFFICE_EVENTS[event];
   const link = `${S.siteUrl()}/admin/bookings/${b.id}`;
   const phone = V.displayPhone(b.client_phone);
   const when = whenText(b, s);
@@ -277,6 +299,8 @@ function officeMessage(event, b, s = S.getAll()) {
     `الجوال: ${phone}`,
     b.client_city ? `المدينة: ${b.client_city}` : null,
     `الموعد: ${when}`,
+    b.kind === 'paid' ? `الباقة: ${B.pkgName(b)}` : null,
+    b.kind === 'paid' ? `طريقة الاستشارة: ${S.ATTENDANCE[b.attendance] || S.ATTENDANCE.video}` : null,
     `التصنيف: ${b.category}`,
     `المبلغ: ${fee}`,
     `المستندات: ${docs ? `${docs} ملف` : 'لا يوجد'}`,

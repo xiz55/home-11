@@ -131,6 +131,10 @@ function paidView(b, ctx) {
   const s = ctx.s;
   const p = ctx.payment;
   const isInstant = b.mode === 'instant';
+  const comp = B.isComp(b);
+  const inPerson = b.attendance === 'in_person';
+  const durMin = b.start_at && b.end_at ? Math.round((b.end_at - b.start_at) / 60000) : S.pkgDuration(s, b.package);
+  const mapLink = s.office_map_url ? html`<a href="${s.office_map_url}" target="_blank" rel="noopener">موقع مكتبنا على الخريطة</a>` : '';
   const when = isInstant && b.status === 'pending_payment' ? 'فورًا بعد تأكيد الدفع' : `${time.fmtDateTime(b.start_at)} (بتوقيت السعودية)`;
   let hero;
   let extra = '';
@@ -148,7 +152,7 @@ function paidView(b, ctx) {
       ${cancelBox(ctx, 'إلغاء الحجز وتحرير الموعد', 'لن يُخصم أي مبلغ، وسيُتاح الموعد لغيرك.')}`;
   } else if (b.status === 'confirmed' || b.status === 'in_progress') {
     hero = html`<div class="status-hero"><div class="icon ok">✓</div><h1>تم تأكيد حجزك</h1></div>
-      <p class="confirm-msg">${isInstant ? 'تم الدفع وتأكيد الحجز فورًا. يمكنك بدء الاستشارة الآن عبر زر الدخول للمكالمة.' : `تم الدفع وتأكيد حجز استشارتك الموسعة يوم ${time.fmtDateTime(b.start_at)} بتوقيت السعودية.`}</p>`;
+      <p class="confirm-msg">${isInstant ? 'تم الدفع وتأكيد الحجز فورًا. يمكنك بدء الاستشارة الآن عبر زر الدخول للمكالمة.' : `تم الدفع وتأكيد حجز ${comp ? 'استشارتك الشاملة' : 'استشارتك الموسعة'}${inPerson ? ' حضوريًا في مقر المكتب' : ''} يوم ${time.fmtDateTime(b.start_at)} بتوقيت السعودية.`}</p>`;
   } else if (b.status === 'completed') {
     hero = html`<div class="status-hero"><div class="icon ok">✓</div><h1>اكتملت الاستشارة</h1></div>`;
   } else {
@@ -161,6 +165,12 @@ function paidView(b, ctx) {
 
   const meetingBlock = (() => {
     if (!['confirmed', 'in_progress'].includes(b.status)) return '';
+    if (inPerson) {
+      return html`<div class="box"><h2>مكان الاستشارة</h2>
+        <p>حضوريًا في مقر المكتب${s.office_address ? ` — ${s.office_address}` : ''}، يوم ${time.fmtDateTime(b.start_at)} بتوقيت السعودية.</p>
+        ${s.office_map_url ? html`<a class="btn btn-gold btn-block" href="${s.office_map_url}" target="_blank" rel="noopener">موقع مكتبنا على الخريطة</a>` : ''}
+        <p class="hint">يمكنك إحضار أصول المستندات المتعلقة بالموضوع، وللتواصل مع المكتب استخدم رقم الهاتف أسفل الصفحة.</p></div>`;
+    }
     const m = ctx.meeting;
     let inner;
     if (!m.ready) {
@@ -182,17 +192,19 @@ function paidView(b, ctx) {
   const opinionBlock = (() => {
     if (!['confirmed', 'in_progress', 'completed'].includes(b.status)) return '';
     if (!op?.delivered_at) {
-      return html`<div class="box"><h2>الرأي القانوني المكتوب</h2>
-        <p>يُرسل خلال ${ar.workDays(b.opinion_days)} من تاريخ الاستشارة${b.opinion_due_date ? html` — الموعد المتوقع: <strong>${time.fmtDate(b.opinion_due_date)}</strong>` : ''}، ويظهر هنا عند تسليمه.</p></div>`;
+      return html`<div class="box"><h2>${comp ? 'مذكرة الرأي القانوني' : 'الرأي القانوني المكتوب'}</h2>
+        <p>${comp ? 'تُرسل مذكرة رأي قانوني تفصيلية موقّعة' : 'يُرسل'} خلال ${ar.workDays(b.opinion_days)} من تاريخ الاستشارة${b.opinion_due_date ? html` — الموعد المتوقع: <strong>${time.fmtDate(b.opinion_due_date)}</strong>` : ''}، ويظهر هنا عند تسليمه.</p></div>`;
     }
     const opDoc = ctx.docs.find((d) => d.id === op.document_id);
     const fu = ctx.followup;
     const fw = ctx.followupWindow;
-    return html`<div class="box"><h2>الرأي القانوني المكتوب</h2>
+    const opBox = html`<div class="box"><h2>${comp ? 'مذكرة الرأي القانوني' : 'الرأي القانوني المكتوب'}</h2>
       <p class="small muted">سُلّم في ${time.fmtDateTime(op.delivered_at)}</p>
       ${op.summary ? html`<div class="summary">${paragraphs(op.summary)}</div>` : ''}
-      ${opDoc ? html`<a class="btn btn-primary" href="${opDoc.url}" target="_blank" rel="noopener">فتح الرأي المكتوب (${opDoc.original_name})</a>` : ''}
-    </div>
+      ${opDoc ? html`<a class="btn btn-primary" href="${opDoc.url}" target="_blank" rel="noopener">${comp ? 'فتح المذكرة' : 'فتح الرأي المكتوب'} (${opDoc.original_name})</a>` : ''}
+    </div>`;
+    if (comp) return opBox;
+    return html`${opBox}
     <div class="box"><h2>السؤال التوضيحي</h2>
       ${fu ? html`<p><strong>سؤالك:</strong></p>${paragraphs(fu.question)}
           ${fu.answer ? html`<p><strong>رد المكتب:</strong></p>${paragraphs(fu.answer)}` : html`<p class="muted">تم استلام سؤالك، وسيظهر الرد هنا.</p>`}`
@@ -205,6 +217,29 @@ function paidView(b, ctx) {
     </div>`;
   })();
 
+  // الشاملة: متابعة واستفسارات متعددة بعد الاستشارة (سؤال واحد بانتظار الرد في كل مرة)
+  const compFollowups = (() => {
+    if (!comp || !['confirmed', 'in_progress', 'completed'].includes(b.status)) return '';
+    const fw = ctx.followupWindow || {};
+    const list = ctx.followups || [];
+    if (fw.reason === 'not_started') {
+      return html`<div class="box"><h2>المتابعة والاستفسارات</h2>
+        <p class="muted">تبدأ بعد موعد الاستشارة وتستمر ${ar.days(s.comp_followup_days)}، ويمكنك خلالها إرسال استفساراتك المتعلقة بالموضوع والاطلاع على ردود المكتب هنا.</p></div>`;
+    }
+    return html`<div class="box"><h2>المتابعة والاستفسارات</h2>
+      ${list.map((f, i) => html`<div class="fu-item"><p><strong>استفسارك${list.length > 1 ? ` (${i + 1})` : ''}:</strong></p>${paragraphs(f.question)}
+        ${f.answer ? html`<p><strong>رد المكتب:</strong></p>${paragraphs(f.answer)}` : html`<p class="muted">تم استلام استفسارك، وسيظهر الرد هنا.</p>`}</div>`)}
+      ${fw.open ? html`<form method="post" action="/b/${ctx.token}/followup">
+          <div class="field"><label for="fu-q">${list.length ? 'استفسار جديد' : 'أرسل استفسارك'} متعلق بموضوع الاستشارة</label>
+          <textarea class="textarea" id="fu-q" name="question" required minlength="10" maxlength="1500"></textarea>
+          <p class="hint">المتابعة متاحة حتى ${time.fmtDateTime(fw.closesAt)}. يُرسل استفسار واحد في كل مرة، ويمكنك إرسال استفسار جديد بعد الرد.</p></div>
+          <button class="btn btn-primary" type="submit">إرسال الاستفسار</button></form>`
+        : fw.reason === 'pending' ? html`<p class="hint">يمكنك إرسال استفسار جديد بعد الرد على استفسارك الحالي (المتابعة متاحة حتى ${time.fmtDateTime(fw.closesAt)}).</p>`
+          : fw.reason === 'limit' ? html`<p class="muted">بلغت الحد الأعلى لعدد الاستفسارات في مدة المتابعة.</p>`
+            : html`<p class="muted">انتهت مدة المتابعة والاستفسارات.</p>`}
+    </div>`;
+  })();
+
   const team = ctx.members.filter((m) => m.name);
   return html`
   ${hero}
@@ -214,9 +249,11 @@ function paidView(b, ctx) {
   <div class="box">
     <div class="stat-row"><div class="stat"><span class="k">رقم الحجز</span><span class="v ltr">${b.ref}</span></div></div>
     <dl class="kv">
-      <dt>الخدمة</dt><dd>الاستشارة القانونية الموسعة (${ar.minutes(s.paid_duration_min)})</dd>
+      <dt>الخدمة</dt><dd>${comp ? 'الاستشارة الشاملة' : 'الاستشارة القانونية الموسعة'} (${ar.minutes(durMin)})</dd>
       <dt>الموعد</dt><dd>${when}</dd>
-      <dt>وسيلة التواصل</dt><dd>مكالمة مرئية عبر رابط خاص بحجزك</dd>
+      ${comp ? html`<dt>طريقة الاستشارة</dt><dd>${inPerson ? html`حضوريًا في مقر المكتب${s.office_address ? ` — ${s.office_address}` : ''}${mapLink ? html` — ${mapLink}` : ''}` : 'مكالمة مرئية عبر رابط خاص بحجزك'}</dd>
+      <dt>تشمل الباقة</dt><dd>مراجعة جميع المستندات، مذكرة رأي قانوني تفصيلية موقّعة، صياغة مستند واحد (إنذار، خطاب، أو رد)، ومتابعة واستفسارات لمدة ${ar.days(s.comp_followup_days)}</dd>`
+        : html`<dt>وسيلة التواصل</dt><dd>مكالمة مرئية عبر رابط خاص بحجزك</dd>`}
       ${['confirmed', 'in_progress', 'completed'].includes(b.status) && team.length ? html`<dt>من المكتب</dt><dd>${team.map((m) => m.name + (m.title ? ` (${m.title})` : '')).join('، ')}</dd>` : ''}
       ${b.client_city ? html`<dt>المدينة</dt><dd>${b.client_city}</dd>` : ''}
       ${b.client_id_type ? html`<dt>إثبات الهوية</dt><dd>${idMasked(b)}</dd>` : ''}
@@ -227,6 +264,7 @@ function paidView(b, ctx) {
   </div>
   ${['confirmed', 'in_progress', 'completed'].includes(b.status) ? bookingSocial(s) : ''}
   ${opinionBlock}
+  ${compFollowups}
   ${docsBox(ctx, { allowUpload: ['pending_payment', 'confirmed', 'in_progress'].includes(b.status) })}
   ${linkBox(ctx)}
   ${b.status === 'confirmed' ? (b.cancel_requested_at

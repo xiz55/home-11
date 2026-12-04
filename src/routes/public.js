@@ -132,15 +132,23 @@ router.post('/api/free/book', bookLimiter, uploadMw('json'), (req, res) => {
 function dayInfo(date) {
   return { date, dayLabel: time.relativeDayLabel(date), shortLabel: time.fmtDate(date, { year: false, weekday: false }) };
 }
+function pkgParam(req) {
+  return req.query.pkg === 'comprehensive' || req.body?.pkg === 'comprehensive' ? 'comprehensive' : 'extended';
+}
 router.get('/api/paid/options', apiLimiter, (req, res) => {
   const rd = S.readiness();
+  const pkg = pkgParam(req);
   res.set('Cache-Control', 'no-store');
   if (!rd.paidOpen) return res.json({ error: 'الحجز الإلكتروني للاستشارة الموسعة غير متاح حاليًا.' });
+  if (pkg === 'comprehensive' && !rd.compOpen) return res.json({ error: 'حجز الاستشارة الشاملة غير متاح حاليًا.' });
   const s = S.getAll();
   const nowMs = time.now();
-  const inst = A.instantStatus(s, nowMs);
-  const ea = A.earliestPaidSlot(s, nowMs);
+  // الاستشارة الفورية للموسعة فقط
+  const inst = pkg === 'extended' ? A.instantStatus(s, nowMs) : { available: false };
+  const ea = A.earliestPaidSlot(s, nowMs, pkg);
   res.json({
+    pkg,
+    priority: pkg === 'comprehensive',
     instant: {
       available: inst.available,
       opinionDue: inst.available ? time.fmtDate(A.addBusinessDays(time.dateStr(nowMs), s.opinion_business_days, s)) : null,
@@ -148,7 +156,7 @@ router.get('/api/paid/options', apiLimiter, (req, res) => {
     earliest: ea
       ? { start: ea.startMs, label: time.fmtDateTime(ea.startMs), opinionDue: time.fmtDate(A.addBusinessDays(time.dateStr(ea.startMs), s.opinion_business_days, s)) }
       : null,
-    days: A.paidDays(s, nowMs).map((d) => dayInfo(d.date)),
+    days: A.paidDays(s, nowMs, pkg).map((d) => dayInfo(d.date)),
   });
 });
 
@@ -158,7 +166,9 @@ router.get('/api/paid/slots', apiLimiter, (req, res) => {
   if (!S.readiness().paidOpen) return res.json({ error: 'غير متاح', slots: [] });
   if (!time.isValidDate(date)) return res.status(400).json({ error: 'تاريخ غير صحيح', slots: [] });
   const s = S.getAll();
-  const slots = A.paidSlotsForDate(date, s).map((x) => ({ start: x.startMs, time: time.fmtTime(x.startMs), label: time.fmtDateTime(x.startMs) }));
+  const pkg = pkgParam(req);
+  if (pkg === 'comprehensive' && !S.readiness().compOpen) return res.json({ error: 'غير متاح', slots: [] });
+  const slots = A.paidSlotsForDate(date, s, time.now(), pkg).map((x) => ({ start: x.startMs, time: time.fmtTime(x.startMs), label: time.fmtDateTime(x.startMs) }));
   res.json({ slots, opinionDue: time.fmtDate(A.addBusinessDays(date, s.opinion_business_days, s)) });
 });
 
@@ -175,7 +185,7 @@ router.post('/api/paid/book', bookLimiter, uploadMw('json'), async (req, res) =>
       throw files.userError('ارفع المستندات المتعلقة بموضوعك (ملف واحد على الأقل) لإكمال الحجز', 'files_required');
     }
     const r = B.createPaidBooking(
-      { client, mode: String(req.body.mode || ''), start: req.body.start, upgradeToken },
+      { client, mode: String(req.body.mode || ''), start: req.body.start, upgradeToken, pkg: pkgParam(req), attendance: String(req.body.attendance || '') },
       validated,
     );
     const url = await payments.startCheckout({ bookingId: r.id, paymentId: r.paymentId, baseUrl: S.siteUrl(req) });
@@ -265,6 +275,7 @@ router.get('/b/:token', tokenLimiter, async (req, res) => {
     members: b.kind === 'paid' ? B.members(b.id) : [],
     nearest: b.status === 'waitlist' ? B.publicPeriod(A.nearestFree(null, null, st.s)) : null,
     followupWindow: b.kind === 'paid' ? B.followupWindow(b, st.s) : null,
+    followups: b.kind === 'paid' ? B.followups(b.id) : [],
     meeting: { ready: st.ready, canJoin: st.canJoin, window: b.start_at ? meetings.joinWindow(b) : null },
     paidOpen: S.readiness().paidOpen,
     from: ['pay', 'back'].includes(req.query.from) ? req.query.from : null,

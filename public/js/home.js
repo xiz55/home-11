@@ -29,15 +29,18 @@
   }
 
   // ---------- فتح النماذج ----------
+  // kind: free | paid (الموسعة) | comp (الشاملة) — الموسعة والشاملة تستخدمان نموذج الحجز المدفوع نفسه
   function openForm(kind) {
     show(book, true);
     show(freeForm, kind === 'free');
-    show(paidForm, kind === 'paid');
+    show(paidForm, kind !== 'free');
     var f = kind === 'free' ? freeForm : paidForm;
     if (!f) return;
+    if (kind !== 'free' && setPkg) setPkg(kind === 'comp' ? 'comprehensive' : 'extended');
     f.scrollIntoView({ behavior: 'smooth', block: 'start' });
     if (kind === 'free') loadFreeDays();
   }
+  var setPkg = null;
   $$('[data-open]').forEach(function (b) { b.addEventListener('click', function () { openForm(b.getAttribute('data-open')); }); });
   $$('[data-back]').forEach(function (b) {
     b.addEventListener('click', function () { show(book, false); $('#choose').scrollIntoView({ behavior: 'smooth' }); });
@@ -327,8 +330,27 @@
 
   // =================== الاستشارة الموسعة ===================
   if (!paidForm) return;
-  var paid = { step: 1, mode: null, start: null, label: null, opinionDue: null, options: null };
+  var paid = { pkg: 'extended', attendance: null, step: 1, mode: null, start: null, label: null, opinionDue: null, options: null };
   var steps = $$('#p-steps li');
+  var isComp = function () { return paid.pkg === 'comprehensive'; };
+
+  // تبديل الباقة: نصوص النموذج وسعره ومواعيده (البيانات المُدخلة تبقى كما هي)
+  setPkg = function (pkg) {
+    if (pkg === paid.pkg && paidForm.getAttribute('data-pkg') === pkg) return;
+    paid.pkg = pkg;
+    paidForm.setAttribute('data-pkg', pkg);
+    paid.mode = null; paid.start = null; paid.label = null;
+    setAttendance(null);
+    goStep(1);
+  };
+  function setAttendance(v) {
+    paid.attendance = v;
+    $$('[data-attendance]', paidForm).forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-attendance') === v)); });
+    show($('#p-att-map'), v === 'in_person');
+  }
+  $$('[data-attendance]', paidForm).forEach(function (b) {
+    b.addEventListener('click', function () { setAttendance(b.getAttribute('data-attendance')); setError($('#p-error2'), ''); });
+  });
 
   function goStep(n) {
     paid.step = n;
@@ -346,6 +368,7 @@
     b.addEventListener('click', function () {
       var n = Number(b.getAttribute('data-next'));
       if (n === 2 && !validateClient(paidForm)) return;
+      if (n === 3 && isComp() && !paid.attendance) return setError($('#p-error2'), 'اختر طريقة الاستشارة: حضوري في المكتب أو مرئي');
       if (n === 3 && !paid.mode) return setError($('#p-error2'), 'اختر الموعد أولًا');
       if (n === 4 && !paidForm.querySelector('[data-p-consent]').checked) {
         var c = paidForm.querySelector('[data-p-consent]');
@@ -371,7 +394,7 @@
     show($('#p-pick'), false);
     box.textContent = '';
     box.appendChild(el('p', { class: 'muted' }, [el('span', { class: 'spinner' }), ' جارٍ التحقق من المواعيد المتاحة فعليًا…']));
-    api('/api/paid/options').then(function (d) {
+    api('/api/paid/options?pkg=' + paid.pkg).then(function (d) {
       box.textContent = '';
       if (message) box.appendChild(el('div', { class: 'alert alert-warn', text: message }));
       if (d.error) { box.appendChild(el('div', { class: 'alert alert-error', text: d.error })); return; }
@@ -393,7 +416,7 @@
         box.appendChild(eb);
         var pb = el('button', { type: 'button', class: 'choice', 'data-mode': 'pick', 'aria-pressed': 'false' }, [
           el('strong', { text: 'اختيار تاريخ ووقت' }),
-          el('span', { text: 'اختر من المواعيد المتاحة فعليًا خلال الأيام القادمة.' }),
+          el('span', { text: isComp() ? 'اختر من مواعيد اليوم والغد المتاحة فعليًا.' : 'اختر من المواعيد المتاحة فعليًا خلال الأيام القادمة.' }),
         ]);
         pb.addEventListener('click', function () {
           paid.mode = null;
@@ -403,7 +426,16 @@
         box.appendChild(pb);
       }
       if (!d.earliest && !(d.instant && d.instant.available)) {
-        box.appendChild(el('div', { class: 'alert alert-warn', text: 'لا توجد مواعيد متاحة حاليًا خلال الفترة القادمة. يُرجى المحاولة لاحقًا أو التواصل مع المكتب.' }));
+        if (isComp()) {
+          var alt = el('button', { type: 'button', class: 'btn btn-outline btn-sm', text: 'احجز الاستشارة الموسعة بموعد في الأيام القادمة' });
+          alt.addEventListener('click', function () { openForm('paid'); });
+          box.appendChild(el('div', { class: 'alert alert-warn' }, [
+            el('p', { text: 'لا تتوفر مواعيد للاستشارة الشاملة اليوم أو غدًا حاليًا. يمكنك المحاولة لاحقًا أو التواصل مع المكتب.' }),
+            alt,
+          ]));
+        } else {
+          box.appendChild(el('div', { class: 'alert alert-warn', text: 'لا توجد مواعيد متاحة حاليًا خلال الفترة القادمة. يُرجى المحاولة لاحقًا أو التواصل مع المكتب.' }));
+        }
       }
     });
   }
@@ -427,7 +459,7 @@
     var t = $('#p-times');
     t.textContent = '';
     t.appendChild(el('span', { class: 'spinner' }));
-    api('/api/paid/slots?date=' + encodeURIComponent(date)).then(function (d) {
+    api('/api/paid/slots?date=' + encodeURIComponent(date) + '&pkg=' + paid.pkg).then(function (d) {
       t.textContent = '';
       if (d.error || !d.slots.length) { t.appendChild(el('span', { class: 'muted small', text: d.error || 'لا توجد أوقات متاحة في هذا اليوم.' })); return; }
       d.slots.forEach(function (s) {
@@ -451,20 +483,31 @@
   function renderReview() {
     var dl = $('#p-review');
     dl.textContent = '';
-    var rows = [
+    var due = ' من تاريخ الاستشارة' + (paid.opinionDue ? ' (المتوقع: ' + paid.opinionDue + ')' : '');
+    var rows = isComp() ? [
+      ['الخدمة', 'الاستشارة الشاملة'],
+      ['المدة', cfg.comp.durationLabel],
+      ['الموعد', paid.label + ' (بتوقيت السعودية)'],
+      ['طريقة الاستشارة', paid.attendance === 'in_person' ? 'حضوريًا في مقر المكتب' : 'مكالمة مرئية عبر رابط خاص بحجزك'],
+      ['الرأي المكتوب', 'مذكرة رأي قانوني تفصيلية موقّعة خلال ' + cfg.opinionDaysLabel + due],
+      ['صياغة مستند', 'مستند واحد (إنذار، خطاب، أو رد)'],
+      ['المتابعة', 'متابعة واستفسارات لمدة ' + cfg.comp.followupLabel + ' بعد الاستشارة'],
+    ] : [
       ['الخدمة', 'الاستشارة القانونية الموسعة'],
       ['المدة', cfg.paidDurationLabel],
       ['الموعد', paid.label + (paid.mode === 'instant' ? '' : ' (بتوقيت السعودية)')],
       ['وسيلة التواصل', 'مكالمة مرئية عبر رابط خاص بحجزك'],
-      ['الرأي المكتوب', 'خلال ' + cfg.opinionDaysLabel + ' من تاريخ الاستشارة' + (paid.opinionDue ? ' (المتوقع: ' + paid.opinionDue + ')' : '')],
+      ['الرأي المكتوب', 'ملخص مكتوب بالرأي القانوني والخطوات العملية خلال ' + cfg.opinionDaysLabel + due],
       ['المتابعة', 'سؤال توضيحي واحد بعد استلام الرأي المكتوب'],
+    ];
+    rows = rows.concat([
       ['الاسم', paidForm.elements.name.value.trim()],
       ['الجوال', paidForm.elements.phone.value.trim()],
       ['التصنيف', paidForm.elements.category.value],
       ['المدينة', paidForm.elements.city.value.trim()],
       ['إثبات الهوية', idSummary()],
       ['المستندات', formFiles(paidForm).length ? formFiles(paidForm).length + ' ملف' : 'مستندات الحجز المجاني'],
-    ];
+    ]);
     rows.forEach(function (r) { dl.appendChild(el('dt', { text: r[0] })); dl.appendChild(el('dd', { text: r[1] })); });
   }
   function renderHold() {
@@ -483,6 +526,8 @@
     var fd = new FormData(paidForm);
     formFiles(paidForm).forEach(function (f) { fd.append('files', f, f.name); });
     fd.set('mode', paid.mode === 'instant' ? 'instant' : 'scheduled');
+    fd.set('pkg', paid.pkg);
+    if (isComp()) fd.set('attendance', paid.attendance || '');
     if (paid.start) fd.set('start', String(paid.start));
     if (cfg.upgradeToken) fd.set('upgrade', cfg.upgradeToken);
     btn.disabled = true;
