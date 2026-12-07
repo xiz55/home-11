@@ -47,12 +47,14 @@ export async function createCloudOffice(db: Db, t: RpcTransport, input: { office
 
 /** ينضم جهاز (ببيانات فارغة) لمكتب سحابي قائم. لا يرفع بيانات محلية سابقة، ولا يدمج بالتخمين. */
 export function joinCloudOffice(db: Db, officeId: string) {
-  const hasData = SYNC_TABLES.some((tb: SyncTable) => tb !== 'settings' && tb !== 'lookups' && (db.get<{ n: number }>(`SELECT count(*) AS n FROM ${tb}`)?.n ?? 0) > 0);
+  // القوائم والإعدادات والشركاء الافتراضيون تُنشأ تلقائيًا في كل جهاز جديد؛ ليست «بيانات مكتب»
+  const hasData = SYNC_TABLES.some((tb: SyncTable) => !['settings', 'lookups', 'partners'].includes(tb) && (db.get<{ n: number }>(`SELECT count(*) AS n FROM ${tb}`)?.n ?? 0) > 0);
   if (hasData)
     throw new Error('توجد بيانات محلية على هذا الجهاز. لا تُدمج تلقائيًا مع المكتب السحابي؛ انقلها من الجهاز المعتمد أو استخدم مساحة بيانات جديدة.');
   db.tx(() => {
     // القوائم والإعدادات الافتراضية المحلية تُستبدل بنسخة المكتب
     db.run('DELETE FROM lookups');
+    db.run('DELETE FROM partners');
     db.run("DELETE FROM settings WHERE key NOT LIKE 'backup.%' AND key NOT LIKE 'integration.%'");
     setState(db, 'office_id', officeId);
     setState(db, 'mode', 'joined');
