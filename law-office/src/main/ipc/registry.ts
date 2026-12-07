@@ -4,7 +4,7 @@ import type { Ctx } from '../context';
 import type { AppCore } from '../core';
 import { AppError } from '../errors';
 import * as S from '../../shared/schemas';
-import { LOOKUP_LIST_KEYS, PRIORITY_KEYS } from '../../shared/constants';
+import { LOOKUP_LIST_KEYS, PRIORITY_KEYS, INCOME_SOURCE_KEYS } from '../../shared/constants';
 import * as auth from '../services/auth';
 import * as settings from '../services/settings';
 import * as clients from '../services/clients';
@@ -30,6 +30,7 @@ import * as messages from '../services/messages';
 import * as perf from '../services/performance';
 import * as deletion from '../services/deletion';
 import * as receipts from '../services/receipts';
+import * as partners from '../services/partners';
 import { riyadhToUtcIso } from '../../shared/dates';
 import { syncEnabled } from '../../sync/engine';
 import { getState as syncState } from '../../sync/local';
@@ -397,6 +398,12 @@ export const REGISTRY = {
   'receipts.output': def('user', z.object({ id: S.id, action: z.enum(['print', 'pdf']) }), (ctx, i) => receipts.receiptOutput(ctx, i)),
   'settings.pickLetterhead': def('owner', empty, (ctx) => receipts.pickLetterhead(ctx)),
   'settings.clearLetterhead': def('owner', empty, (ctx) => receipts.clearLetterhead(ctx)),
+  'partners.list': def('user', empty, (ctx) => partners.listPartners(ctx), { passive: true }),
+  'partners.save': def('owner', z.object({ partners: z.array(z.object({ id: S.optId, name: z.string().trim().min(1, 'اكتب الاسم').max(120), sharePct: z.number().min(0).max(100) })).min(1).max(20), includeFeePayments: z.boolean().optional() }), (ctx, i) => partners.savePartners(ctx, i)),
+  'partners.summary': def('user', z.object({ from: S.optDate, to: S.optDate }), (ctx, i) => partners.partnersSummary(ctx, i), { passive: true }),
+  'income.list': def('user', z.object({ from: S.optDate, to: S.optDate }), (ctx, i) => partners.listIncome(ctx, i), { passive: true }),
+  'income.save': def('user', z.object({ id: S.optId, date: S.reqDate('التاريخ'), source: z.enum(INCOME_SOURCE_KEYS), amount: S.amount, description: z.string().trim().max(1000).nullish() }), (ctx, i) => partners.saveIncome(ctx, i)),
+  'income.delete': def('user', byId, (ctx, i) => partners.deleteIncome(ctx, i)),
   'messages.unreadCount': def('user', empty, (ctx) => messages.unreadCount(ctx), { passive: true }),
   'notes.list': def('user', z.object({ clientId: S.id, caseId: S.optId }), (ctx, i) => notes.listNotes(ctx, i)),
   'notes.save': def('user', S.noteInput, (ctx, i) => notes.saveNote(ctx, i)),

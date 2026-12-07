@@ -820,6 +820,40 @@ CREATE INDEX idx_msgrcpt_task ON message_recipients(task_id);
 CREATE INDEX idx_tasks_assignee ON tasks(assignee_user_id, status);
 `,
   },
+  {
+    version: 7,
+    name: 'partners and daily income',
+    // الشركاء ونسبهم (بنقاط الأساس: 2500 = 25%) والدخل اليومي من المصادر المختلفة.
+    // معرّفات الشركاء الافتراضيين ثابتة حتى لا يتكرروا بين جهاز المكتب والماك.
+    sql: `
+CREATE TABLE partners (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  share_bp INTEGER NOT NULL CHECK (share_bp >= 0 AND share_bp <= 10000),
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+INSERT OR IGNORE INTO partners (id, name, share_bp, sort_order, active, created_at, updated_at) VALUES
+  ('00000000-0000-4000-8000-0000000000a1', 'محمد', 2500, 1, 1, strftime('%Y-%m-%dT%H:%M:%fZ','now'), strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  ('00000000-0000-4000-8000-0000000000a2', 'علي', 2500, 2, 1, strftime('%Y-%m-%dT%H:%M:%fZ','now'), strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  ('00000000-0000-4000-8000-0000000000a3', 'المكتب', 2500, 3, 1, strftime('%Y-%m-%dT%H:%M:%fZ','now'), strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  ('00000000-0000-4000-8000-0000000000a4', 'طرف رابع', 2500, 4, 1, strftime('%Y-%m-%dT%H:%M:%fZ','now'), strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+CREATE TABLE income_entries (
+  id TEXT PRIMARY KEY,
+  entry_date TEXT NOT NULL,
+  source TEXT NOT NULL,
+  amount INTEGER NOT NULL CHECK (amount > 0),
+  description TEXT,
+  created_by TEXT REFERENCES users(id),
+  created_at TEXT NOT NULL,
+  updated_by TEXT REFERENCES users(id),
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX idx_income_date ON income_entries(entry_date);
+`,
+  },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

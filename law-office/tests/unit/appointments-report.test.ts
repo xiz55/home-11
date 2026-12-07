@@ -429,7 +429,7 @@ describe('ترحيل قاعدة قائمة إلى بنية الاستشارات 
       ALTER TABLE fee_items DROP COLUMN item_kind; ALTER TABLE fee_items DROP COLUMN basis; DROP INDEX idx_clients_no; ALTER TABLE clients DROP COLUMN client_no;
       DELETE FROM schema_migrations WHERE version >= 3;
       DROP TABLE sync_state; DROP TABLE sync_flags; DROP TABLE sync_outbox; DROP TABLE sync_inflight; DROP TABLE sync_meta; DROP TABLE sync_conflicts;
-      DROP TABLE sync_rejected; DROP TABLE sync_blobs; DROP TABLE number_blocks; DROP TABLE message_recipients; DROP TABLE messages; DROP INDEX idx_tasks_assignee;`);
+      DROP TABLE sync_rejected; DROP TABLE sync_blobs; DROP TABLE number_blocks; DROP TABLE message_recipients; DROP TABLE messages; DROP INDEX idx_tasks_assignee; DROP TABLE income_entries; DROP TABLE partners;`);
     expect(currentSchemaVersion(db)).toBe(2);
     db.close();
     const before = fs.readdirSync(path.join(dataDir, 'backups', 'auto')).filter((f) => f.startsWith('قبل-الترقية'));

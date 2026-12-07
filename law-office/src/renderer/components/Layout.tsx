@@ -31,6 +31,8 @@ import {
   Bot,
   Mail,
   TrendingUp,
+  PieChart,
+  Coins,
 } from 'lucide-react';
 import { Button, Dropdown, Modal, Select, toast, Ltr } from './ui';
 import { api, invalidate } from '../lib/api';
@@ -61,6 +63,8 @@ const NAV = [
   { to: '/performance', label: 'الأداء الوظيفي', icon: TrendingUp },
   { to: '/documents', label: 'المستندات والمذكرات', icon: FileText },
   { to: '/fees', label: 'الأتعاب', icon: Wallet, perm: 'fees.view' as const },
+  { to: '/income', label: 'الدخل اليومي', icon: Coins, perm: 'income.manage' as const },
+  { to: '/partners', label: 'نصيب الشركاء', icon: PieChart, perm: 'partners.view' as const },
   { to: '/reports', label: 'التقارير', icon: BarChart3, perm: ['reports.export', 'reports.office'] as const },
   { to: '/assistant', label: 'وكيل ذكاء', icon: Bot, assistant: true },
   { to: '/settings', label: 'الإعدادات', icon: Settings },

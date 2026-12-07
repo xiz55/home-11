@@ -46,6 +46,8 @@ export const SYNC_TABLES = [
   'communications',
   'messages',
   'message_recipients',
+  'partners',
+  'income_entries',
   'activity_log',
 ] as const;
 export type SyncTable = (typeof SYNC_TABLES)[number];

@@ -6,10 +6,10 @@ import { confirmAsync, toast } from './ui';
 import { api, invalidate } from '../lib/api';
 import { useSession } from '../lib/session';
 
-export type DeletableType = 'client' | 'case' | 'consultation' | 'meeting' | 'task';
-const WHAT: Record<DeletableType, string> = { client: 'العميل', case: 'القضية', consultation: 'الاستشارة', meeting: 'الاجتماع', task: 'المهمة' };
+export type DeletableType = 'client' | 'case' | 'consultation' | 'meeting' | 'task' | 'income';
+const WHAT: Record<DeletableType, string> = { client: 'العميل', case: 'القضية', consultation: 'الاستشارة', meeting: 'الاجتماع', task: 'المهمة', income: 'القيد' };
 
-export function RowMenu({ type, id, name, onEdit, onDeleted }: { type: DeletableType; id: string; name: string; onEdit?: () => void; onDeleted?: () => void }) {
+export function RowMenu({ type, id, name, onEdit, onDeleted, onDelete }: { type: DeletableType; id: string; name: string; onEdit?: () => void; onDeleted?: () => void; /** حذف مخصص (يتيح الحذف لغير صاحب المكتب حسب صلاحيته) */ onDelete?: () => Promise<void> }) {
   const { isOwner } = useSession();
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
@@ -33,7 +33,8 @@ export function RowMenu({ type, id, name, onEdit, onDeleted }: { type: Deletable
       window.removeEventListener('resize', close);
     };
   }, [pos]);
-  if (!onEdit && !isOwner) return null;
+  const canDelete = isOwner || !!onDelete;
+  if (!onEdit && !canDelete) return null;
   const remove = async () => {
     setPos(null);
     const ok = await confirmAsync({
@@ -44,7 +45,8 @@ export function RowMenu({ type, id, name, onEdit, onDeleted }: { type: Deletable
     });
     if (!ok) return;
     try {
-      await api('records.delete', { type, id });
+      if (onDelete) await onDelete();
+      else await api('records.delete', { type: type as Exclude<DeletableType, 'income'>, id });
       toast.success(`حُذف ${WHAT[type]}`);
       invalidate();
       onDeleted?.();
@@ -65,7 +67,7 @@ export function RowMenu({ type, id, name, onEdit, onDeleted }: { type: Deletable
           if (pos) return setPos(null);
           const r = btn.current!.getBoundingClientRect();
           // القائمة تحت الزر، وتُرفع فوقه إن لم يتسع المكان في الأسفل
-          const h = isOwner && onEdit ? 96 : 52;
+          const h = canDelete && onEdit ? 96 : 52;
           setPos({ top: r.bottom + h + 8 > window.innerHeight ? r.top - h - 4 : r.bottom + 4, left: Math.max(8, Math.min(r.left, window.innerWidth - 168)) });
         }}
       >
@@ -79,7 +81,7 @@ export function RowMenu({ type, id, name, onEdit, onDeleted }: { type: Deletable
                 <Pencil /> تعديل
               </button>
             )}
-            {isOwner && (
+            {canDelete && (
               <button role="menuitem" className="danger" onClick={() => void remove()}>
                 <Trash2 /> حذف
               </button>

@@ -37,6 +37,8 @@ export const PERMISSIONS = {
   'consultations.viewAll': 'الاطلاع على كل الاستشارات والاجتماعات (وليس المسندة إليه فقط)',
   'reports.office': 'عرض التقرير الشامل للمكتب (ضمن الملفات المتاحة له)',
   'reports.officeExport': 'طباعة التقرير الشامل وتصديره PDF وExcel',
+  'partners.view': 'الاطلاع على نصيب الشركاء',
+  'income.manage': 'إدخال الدخل اليومي والاطلاع عليه',
 } as const;
 export type Permission = keyof typeof PERMISSIONS;
 export const PERMISSION_KEYS = Object.keys(PERMISSIONS) as [Permission, ...Permission[]];
@@ -48,6 +50,17 @@ export const CLIENT_KINDS = {
   establishment: { label: 'منشأة', tone: 'neutral' },
 } as const satisfies LabelMap<string>;
 export type ClientKind = keyof typeof CLIENT_KINDS;
+
+/** مصادر الدخل اليومي */
+export const INCOME_SOURCES = {
+  fees: { label: 'أتعاب محاماة', tone: 'neutral' },
+  ejournal: { label: 'صحيفة إلكترونية', tone: 'neutral' },
+  ejar: { label: 'منصة إيجار', tone: 'neutral' },
+  enforcement: { label: 'التنفيذ', tone: 'neutral' },
+  other: { label: 'أخرى', tone: 'neutral' },
+} as const satisfies LabelMap<string>;
+export type IncomeSource = keyof typeof INCOME_SOURCES;
+export const INCOME_SOURCE_KEYS = keys(INCOME_SOURCES);
 export const CLIENT_KIND_KEYS = keys(CLIENT_KINDS);
 
 export const CLIENT_STATUSES = {
@@ -438,6 +451,8 @@ export const DEFAULT_SETTINGS = {
   'reports.footer': '',
   'appointments.defaultConsultMinutes': 60,
   'appointments.hearingBlockMinutes': 60,
+  /** نصيب الشركاء: احتساب دفعات الأتعاب المسجلة في «الأتعاب» تلقائيًا */
+  'partners.includeFeePayments': true,
 };
 export type SettingsShape = typeof DEFAULT_SETTINGS;
 export type SettingKey = keyof SettingsShape;
