@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>المحامي يدير الذكاء الاصطناعي</title>
+<meta name="theme-color" content="#020409">
+<link rel="icon" type="image/png" href="__FAVICON__">
+<style>
+__FONTS__
+:root { color-scheme: dark; --bg: #020409; --navy: #0b1a3d; --blue: #3b82f6; --blue-2: #7cb4ff; --ice: #e6eeff; --muted: #9fb1d6; }
+* { box-sizing: border-box; }
+html { background: var(--bg); overscroll-behavior: none; }
+body { margin: 0; background: var(--bg); color: var(--ice); font-family: 'Plex Arabic', Tahoma, system-ui, sans-serif; overflow-x: clip; }
+#stage { position: fixed; inset: 0; }
+#stage canvas { display: block; width: 100% !important; height: 100% !important; cursor: pointer; }
+/* طول الرحلة: كل بند يأخذ قرابة أربع شاشات تمرير */
+.scroll-spacer { height: 2800vh; }
+
+.progress { position: fixed; inset: 0 0 auto 0; height: 3px; background: rgba(59, 130, 246, .15); z-index: 5; pointer-events: none; }
+.progress span { display: block; height: 100%; background: linear-gradient(270deg, var(--blue), var(--blue-2)); transform: scaleX(0); transform-origin: right center; }
+.brand { position: fixed; top: max(14px, env(safe-area-inset-top)); right: 16px; z-index: 5; font-size: 14px; font-weight: 600; color: var(--ice); opacity: .85; pointer-events: none; }
+.brand small { display: block; font-size: 11.5px; font-weight: 500; color: var(--blue-2); }
+
+.intro { position: fixed; inset: auto 16px 13% 16px; text-align: center; opacity: 0; pointer-events: none; }
+.intro .kick { margin: 0 0 8px; font-size: clamp(14px, 3.4vw, 17px); color: var(--blue-2); font-weight: 600; }
+.intro h1 { margin: 0 0 6px; font-size: clamp(26px, 6.4vw, 50px); font-weight: 700; color: #fff; text-shadow: 0 2px 30px rgba(0, 0, 0, .8); }
+.intro p { margin: 0; font-size: clamp(15px, 3.6vw, 20px); color: var(--muted); }
+.hint { position: fixed; inset: auto 0 4% 0; margin: 0; display: grid; justify-items: center; gap: 8px; color: rgba(230, 238, 255, .7); font-size: 14px; opacity: 0; pointer-events: none; }
+.hint i { width: 12px; height: 12px; border-inline-end: 2px solid var(--blue-2); border-bottom: 2px solid var(--blue-2); transform: rotate(45deg); animation: nudge 1.6s ease-in-out infinite; }
+@keyframes nudge { 0%, 100% { translate: 0 -3px; opacity: .5; } 50% { translate: 0 5px; opacity: 1; } }
+
+.statement { position: fixed; inset: 0; display: grid; place-content: center; padding: 24px; text-align: center; opacity: 0; pointer-events: none;
+  background: radial-gradient(ellipse at center, rgba(2, 4, 9, .85) 0%, rgba(2, 4, 9, .55) 55%, rgba(2, 4, 9, 0) 80%); }
+.statement p { margin: 0 auto; max-width: 860px; font-size: clamp(26px, 6.2vw, 54px); font-weight: 700; line-height: 1.45; color: #fff; }
+.statement b { color: var(--blue-2); }
+.statement small { display: block; margin-top: 16px; font-size: clamp(15px, 3.8vw, 22px); font-weight: 500; color: var(--muted); }
+
+/* شريط البند الحالي */
+.caption { position: fixed; inset: auto 16px calc(max(14px, env(safe-area-inset-bottom)) + 64px) 16px; display: flex; justify-content: center; opacity: 0; pointer-events: none; }
+.caption div { display: grid; gap: 2px; padding: 12px 22px; border-radius: 16px; text-align: center; background: rgba(6, 16, 40, .55); border: 1px solid rgba(124, 180, 255, .35); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.cap-num { font-size: 12.5px; color: var(--blue-2); font-weight: 600; direction: ltr; }
+.cap-name { font-size: clamp(18px, 4.4vw, 24px); font-weight: 700; color: #fff; }
+.cap-zero { font-size: clamp(14px, 3.4vw, 17px); color: var(--ice); }
+.cap-zero::before { content: "0 "; color: var(--blue-2); font-weight: 700; }
+
+/* شرائح البنود: النقر ينقل الكاميرا إلى البند */
+.nav { position: fixed; inset: auto 0 max(12px, env(safe-area-inset-bottom)) 0; z-index: 4; display: flex; gap: 8px; justify-content: safe center; padding: 0 12px; overflow-x: auto; scrollbar-width: none; opacity: 0; }
+.nav::-webkit-scrollbar { display: none; }
+.chip { flex: none; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--ice); padding: 9px 14px; border-radius: 999px; cursor: pointer;
+  background: rgba(6, 16, 40, .6); border: 1px solid rgba(124, 180, 255, .3); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: background .3s, border-color .3s; }
+.chip.on { background: var(--blue); border-color: #dbeafe; color: #fff; }
+.chip:focus-visible { outline: 2px solid var(--blue-2); outline-offset: 2px; }
+
+.finale { position: fixed; inset: 0; z-index: 6; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px 16px; text-align: center; opacity: 0; pointer-events: none;
+  background: radial-gradient(ellipse at center, rgba(2, 4, 9, .45) 0%, rgba(2, 4, 9, .9) 72%); }
+.finale.on { pointer-events: auto; }
+.finale img { width: 120px; height: auto; filter: drop-shadow(0 0 24px rgba(59, 130, 246, .45)); }
+.finale .kick { margin: 0; font-size: 15px; font-weight: 600; color: var(--blue-2); }
+.finale h2 { margin: 0; font-size: clamp(30px, 7.4vw, 60px); font-weight: 700; color: #fff; line-height: 1.25; }
+.finale h2 b { color: var(--blue-2); }
+.finale .lead { margin: 0; max-width: 600px; font-size: clamp(16px, 3.8vw, 21px); color: var(--muted); line-height: 1.7; }
+.finale .contact { margin: 4px 0 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; font-size: 15px; color: rgba(230, 238, 255, .75); }
+.replay { background: none; border: 0; color: rgba(230, 238, 255, .7); font: inherit; font-size: 14px; text-decoration: underline; cursor: pointer; padding: 8px; }
+
+.no-webgl .scroll-spacer, .reduced .scroll-spacer, .no-webgl .progress, .reduced .progress, .no-webgl .nav, .no-webgl .caption,
+.no-webgl .hint, .reduced .hint, .no-webgl .intro, .no-webgl .statement, .reduced .statement, .no-webgl .replay, .reduced .replay { display: none; }
+.no-webgl .finale { opacity: 1 !important; pointer-events: auto; }
+</style>
+</head>
+<body>
+<div id="stage" aria-hidden="true"></div>
+<div id="scroll" class="scroll-spacer" aria-hidden="true"></div>
+<div class="progress" aria-hidden="true"><span id="bar"></span></div>
+<div class="brand">الشهراني<small>للمحاماة والاستشارات القانونية</small></div>
+
+<div id="intro" class="intro">
+  <p class="kick">مكتب المحامي محمد إبراهيم الشهراني</p>
+  <h1>المحامي يدير الذكاء الاصطناعي</h1>
+  <p>لا العكس. هكذا نصل إلى صفر أخطاء في قضيتك</p>
+</div>
+<p id="hint" class="hint" aria-hidden="true"><span>مرّر أو اضغط السهم للأسفل</span><i></i></p>
+
+<div id="statement" class="statement">
+  <p>من أوائل المكاتب التي <b>تُدار بالذكاء الاصطناعي</b><small>الآلة ترصد وتحلّل وتنبّه، والمحامي يختار ويقرّر</small></p>
+</div>
+
+<div id="caption" class="caption" aria-live="polite">
+  <div><span id="cap-num" class="cap-num">01 / 06</span><span id="cap-name" class="cap-name">إدارة المواعيد</span><span id="cap-zero" class="cap-zero">تأخير في حضور الجلسات</span></div>
+</div>
+
+<nav id="nav" class="nav" aria-label="بنود العرض">
+  <button type="button" class="chip">إدارة المواعيد</button>
+  <button type="button" class="chip">إدارة الحجوزات</button>
+  <button type="button" class="chip">القضايا</button>
+  <button type="button" class="chip">العقود وحوكمتها</button>
+  <button type="button" class="chip">المهل والالتزامات</button>
+  <button type="button" class="chip">القرار القانوني</button>
+</nav>
+
+<div id="finale" class="finale">
+  <img src="__EMBLEM__" alt="شعار مكتب المحامي محمد إبراهيم الشهراني" width="120" height="103">
+  <p class="kick">مكتب المحامي محمد إبراهيم الشهراني</p>
+  <h2><b>صفر</b> أخطاء في قضيتك</h2>
+  <p class="lead">الذكاء الاصطناعي يرصد ويحلّل وينبّه، والمحامي يختار ويقرّر ويوقّع. هكذا تُدار قضيتك عندنا.</p>
+  <p class="contact"><span>[رقم التواصل]</span><span>[البريد الإلكتروني]</span><span>[المدينة]</span></p>
+  <button type="button" id="replay" class="replay">إعادة العرض من البداية</button>
+</div>
+
+<script>
+__BUNDLE__
+</script>
+</body>
+</html>
