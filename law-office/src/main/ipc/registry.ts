@@ -31,6 +31,7 @@ import * as perf from '../services/performance';
 import * as deletion from '../services/deletion';
 import * as receipts from '../services/receipts';
 import * as partners from '../services/partners';
+import * as opinionDoc from '../services/opinionDoc';
 import { riyadhToUtcIso } from '../../shared/dates';
 import { syncEnabled } from '../../sync/engine';
 import { getState as syncState } from '../../sync/local';
@@ -359,6 +360,8 @@ export const REGISTRY = {
   'opinions.create': def('user', S.opinionInput, (ctx, i) => appts.createOpinion(ctx, i)),
   'opinions.update': def('user', S.opinionUpdateInput, (ctx, i) => appts.updateOpinion(ctx, i)),
   'opinions.revision': def('user', byId, (ctx, i) => appts.getOpinionRevision(ctx, i)),
+  'opinions.preview': def('user', byId, (ctx, i) => opinionDoc.opinionOutput(ctx, { id: i.id, action: 'preview' }), { passive: true }),
+  'opinions.output': def('user', z.object({ id: S.id, action: z.enum(['print', 'pdf']) }), (ctx, i) => opinionDoc.opinionOutput(ctx, i)),
   'opinions.deliver': def('user', S.opinionDeliveryInput, (ctx, i) => appts.recordOpinionDelivery(ctx, i)),
   'meetings.list': def('user', S.apptListInput, (ctx, i) => appts.listMeetings(ctx, i)),
   'meetings.get': def('user', byId, (ctx, i) => appts.getMeeting(ctx, i)),

@@ -854,6 +854,12 @@ CREATE TABLE income_entries (
 CREATE INDEX idx_income_date ON income_entries(entry_date);
 `,
   },
+  {
+    version: 8,
+    name: 'structured written opinion',
+    // الاستشارة المكتوبة بنموذج منظم (نوع القضية، الموضوع، الوقائع، السند النظامي، الرأي، التوصيات) — JSON
+    sql: `ALTER TABLE consultation_opinions ADD COLUMN structured TEXT;`,
+  },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

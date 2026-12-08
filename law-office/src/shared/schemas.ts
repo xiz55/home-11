@@ -700,6 +700,19 @@ export const serviceTxnInput = z.object({
   reason: optText(1000),
   notes: optText(2000),
 });
+/** نموذج الاستشارة المكتوبة المنظم */
+export const structuredOpinion = z.object({
+  caseType: z.string().trim().max(120).nullish(),
+  subject: z.string().trim().max(500).nullish(),
+  facts: z.string().trim().max(50000).nullish(),
+  questions: z.string().trim().max(20000).nullish(),
+  laws: z.array(z.string().trim().max(200)).max(40).default([]),
+  legalBasis: z.string().trim().max(50000).nullish(),
+  opinion: z.string().trim().max(50000).nullish(),
+  recommendations: z.string().trim().max(20000).nullish(),
+  disclaimer: z.boolean().default(true),
+});
+export type StructuredOpinion = z.infer<typeof structuredOpinion>;
 export const opinionInput = z.object({
   consultationId: id,
   title: reqText('عنوان الاستشارة المكتوبة', 250),
@@ -708,6 +721,7 @@ export const opinionInput = z.object({
   body: longText(),
   documentId: optId,
   status: z.enum(['draft', 'review', 'approved']).default('draft'),
+  structured: structuredOpinion.nullish(),
 });
 export const opinionUpdateInput = opinionInput.omit({ consultationId: true }).extend({ id, note: optText(500), baseRevision: z.number().int().min(0) });
 export const opinionDeliveryInput = z.object({

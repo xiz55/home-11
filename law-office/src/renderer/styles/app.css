@@ -685,3 +685,4 @@ table.data td.col-menu, table.data th.col-menu { width: 52px; padding-inline: 4p
 .partner-card .label { display: flex; align-items: center; gap: 6px; }
 tr.total-row td { font-weight: 700; background: var(--head-bg); }
 .partners-edit td { padding: 6px; }
+.opinion-preview iframe { height: 3369px; margin-bottom: -1280px; }

@@ -30,6 +30,7 @@ import { reservedNumber } from './numbering';
 import { clearReminders, syncTaskReminder } from './reminders';
 import { contractTotals } from './finance';
 import { findSimilarClients, nextClientNo } from './clients';
+import type { StructuredOpinion as StructuredOpinionT } from '../../shared/schemas';
 
 // ———————————————— الصلاحيات ————————————————
 
@@ -793,6 +794,7 @@ function listOpinions(ctx: Ctx, consultationId: string) {
       authorName: o.author_name as string | null,
       status: o.status as OpinionStatus,
       body: o.body as string | null,
+      structured: o.structured ? (JSON.parse(String(o.structured)) as StructuredOpinionT) : null,
       revision: Number(o.revision),
       documentId: o.document_id as string | null,
       deliveredOn: o.delivered_on as string | null,
@@ -827,7 +829,25 @@ function validateOpinionDoc(ctx: Ctx, consultationId: string, documentId: string
   if (!d || d.consultation_id !== consultationId) throw new AppError('VALIDATION', 'المستند لا يتبع هذه الاستشارة', { [field]: 'اختر مستندًا مرفقًا بالاستشارة' });
 }
 
-export function createOpinion(ctx: Ctx, input: { consultationId: string; title: string; opinionDate: string | null; authorName: string | null; body: string | null; documentId: string | null; status: OpinionStatus }) {
+/** نص الاستشارة المنظمة (يُحفظ في «النص» ليظهر في البحث والنسخ السابقة) */
+export function composeOpinionBody(st: StructuredOpinionT): string {
+  const sec = (h: string, t: string | null | undefined) => (t && t.trim() ? `${h}:\n${t.trim()}` : '');
+  return [
+    st.caseType ? `نوع القضية: ${st.caseType}` : '',
+    sec('موضوع الاستشارة', st.subject),
+    sec('الوقائع', st.facts),
+    sec('المسائل محل الاستشارة', st.questions),
+    st.laws?.length ? `الأنظمة ذات العلاقة: ${st.laws.join('، ')}` : '',
+    sec('السند النظامي', st.legalBasis),
+    sec('الرأي القانوني', st.opinion),
+    sec('التوصيات', st.recommendations),
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+}
+
+export function createOpinion(ctx: Ctx, input: { consultationId: string; title: string; opinionDate: string | null; authorName: string | null; body: string | null; documentId: string | null; status: OpinionStatus; structured?: StructuredOpinionT | null }) {
+  if (input.structured) input = { ...input, body: composeOpinionBody(input.structured) || input.body };
   requireManage(ctx);
   const c = requireConsultation(ctx, input.consultationId);
   if (input.status === 'delivered') throw new AppError('VALIDATION', 'التسليم يُسجل بزر «تسجيل التسليم» مع التاريخ والطريقة', { status: 'اختر حالة أخرى' });
@@ -837,9 +857,9 @@ export function createOpinion(ctx: Ctx, input: { consultationId: string; title: 
   const now = ctx.now().toISOString();
   ctx.db.tx(() => {
     ctx.db.run(
-      `INSERT INTO consultation_opinions (id, consultation_id, title, opinion_date, author_name, status, body, revision, document_id, created_by, created_at, updated_by, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)`,
-      [id, input.consultationId, input.title, input.opinionDate, input.authorName, input.status, input.body, input.documentId, ctx.user!.id, now, ctx.user!.id, now],
+      `INSERT INTO consultation_opinions (id, consultation_id, title, opinion_date, author_name, status, body, revision, document_id, created_by, created_at, updated_by, updated_at, structured)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)`,
+      [id, input.consultationId, input.title, input.opinionDate, input.authorName, input.status, input.body, input.documentId, ctx.user!.id, now, ctx.user!.id, now, input.structured ? JSON.stringify(input.structured) : null],
     );
     ctx.db.run('INSERT INTO opinion_revisions (id, opinion_id, revision, status, title, body, note, saved_by, saved_at) VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?)', [uuid(), id, input.status, input.title, input.body, 'النسخة الأولى', ctx.user!.id, now]);
     logActivity(ctx, { action: 'create', entityType: 'consultation', entityId: input.consultationId, clientId: c.client_id, summary: `إضافة استشارة مكتوبة للاستشارة ${c.ref_no}: ${input.title} (${OPINION_STATUSES[input.status].label})` });
@@ -850,19 +870,20 @@ export function createOpinion(ctx: Ctx, input: { consultationId: string; title: 
 /** حفظ نسخة معدلة: النص السابق يبقى في سجل النسخ. المستشارة المسلّمة لا يُعدل نصها؛ تُضاف استشارة مكتوبة جديدة بدلًا من ذلك. */
 export function updateOpinion(
   ctx: Ctx,
-  input: { id: string; title: string; opinionDate: string | null; authorName: string | null; body: string | null; documentId: string | null; status: OpinionStatus; note: string | null; baseRevision: number },
+  input: { id: string; title: string; opinionDate: string | null; authorName: string | null; body: string | null; documentId: string | null; status: OpinionStatus; note: string | null; baseRevision: number; structured?: StructuredOpinionT | null },
 ) {
   requireManage(ctx);
   const { o, c } = requireOpinion(ctx, input.id);
   if (o.status === 'delivered') throw new AppError('CONFLICT', 'هذه الاستشارة المكتوبة سُلّمت للمستفيد، ولا يُعدل نصها. أضف نسخة معدلة جديدة كاستشارة مكتوبة مستقلة.');
   if (input.status === 'delivered') throw new AppError('VALIDATION', 'التسليم يُسجل بزر «تسجيل التسليم»', { status: 'اختر حالة أخرى' });
+  if (input.structured) input = { ...input, body: composeOpinionBody(input.structured) || input.body };
   if (o.revision !== input.baseRevision) throw new AppError('CONFLICT', 'عُدّلت هذه الاستشارة المكتوبة من مكان آخر بعد فتحها. أعد فتحها لتجنب فقد التعديلات.');
   if (!input.body && !input.documentId) throw new AppError('VALIDATION', 'اكتب نص الاستشارة أو أرفق ملفها', { body: 'أدخل النص أو أرفق ملفًا' });
   validateOpinionDoc(ctx, o.consultation_id, input.documentId, 'documentId');
   const now = ctx.now().toISOString();
   const next = o.revision + 1;
   ctx.db.tx(() => {
-    ctx.db.run('UPDATE consultation_opinions SET title = ?, opinion_date = ?, author_name = ?, body = ?, document_id = ?, status = ?, revision = ?, updated_by = ?, updated_at = ? WHERE id = ?', [
+    ctx.db.run('UPDATE consultation_opinions SET title = ?, opinion_date = ?, author_name = ?, body = ?, document_id = ?, status = ?, revision = ?, updated_by = ?, updated_at = ?, structured = coalesce(?, structured) WHERE id = ?', [
       input.title,
       input.opinionDate,
       input.authorName,
@@ -872,6 +893,7 @@ export function updateOpinion(
       next,
       ctx.user!.id,
       now,
+      input.structured ? JSON.stringify(input.structured) : null,
       input.id,
     ]);
     ctx.db.run('INSERT INTO opinion_revisions (id, opinion_id, revision, status, title, body, note, saved_by, saved_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [uuid(), input.id, next, input.status, input.title, input.body, input.note, ctx.user!.id, now]);

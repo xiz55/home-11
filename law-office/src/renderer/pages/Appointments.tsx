@@ -13,6 +13,7 @@ import { DocumentAttachForm, type DocDefaults } from '../forms/docs';
 import { ReasonForm } from '../forms/litigation';
 import { optsFrom } from '../forms/common';
 import { ConsultationForm, DeliveryForm, ItemToTaskForm, LinkCaseForm, MeetingForm, MeetingItemForm, OpinionForm, ServiceTxnForm } from '../forms/appointments';
+import { StructuredOpinionForm, OpinionPrintModal } from '../forms/opinion';
 import { APPT_METHODS, CONSULT_STATUSES, MEETING_ITEM_KINDS, MEETING_STATUSES, OPINION_STATUSES, PAY_STATUSES, SVC_TXN_KINDS, TASK_STATUSES
 , CLIENT_KINDS } from '../../shared/constants';
 import { fmtAmount } from '../../shared/money';
@@ -310,6 +311,8 @@ export function ConsultationPage() {
   const [modal, setModal] = useState<null | 'edit' | 'doc' | 'opinion' | 'pay' | 'print' | 'link' | 'meeting'>(null);
   const [attach, setAttach] = useState<DocDefaults | null>(null);
   const [opinionEdit, setOpinionEdit] = useState<MethodOutput<'consultations.get'>['opinions'][number] | null>(null);
+  const [structNew, setStructNew] = useState(false);
+  const [printOp, setPrintOp] = useState<string | null>(null);
   const [deliver, setDeliver] = useState<MethodOutput<'consultations.get'>['opinions'][number] | null>(null);
   const [voidTx, setVoidTx] = useState<string | null>(null);
   const [selDoc, setSelDoc] = useState<string | null>(null);
@@ -436,7 +439,10 @@ export function ConsultationPage() {
             <Alert tone="info">حفظ الاستشارة أو اعتمادها داخليًا لا يعني تسليمها؛ سجّل التسليم بزر «تسجيل التسليم» مع التاريخ والطريقة.</Alert>
             {manage && (
               <div>
-                <Button variant="primary" icon={<PenLine />} onClick={() => setModal('opinion')}>إضافة الاستشارة المكتوبة</Button>
+                <div className="row">
+                  <Button variant="primary" icon={<PenLine />} onClick={() => setStructNew(true)}>كتابة الاستشارة (النموذج)</Button>
+                  <Button variant="ghost" onClick={() => setModal('opinion')}>نص حر أو رفع ملف</Button>
+                </div>
               </div>
             )}
             {g.opinions.length === 0 && <Empty title="لا توجد استشارة مكتوبة بعد" />}
@@ -451,6 +457,7 @@ export function ConsultationPage() {
                   actions={
                     manage && (
                       <div className="btn-group">
+                        {o.body && <Button size="sm" variant="gold" icon={<Printer />} onClick={() => setPrintOp(o.id)}>معاينة وطباعة</Button>}
                         {o.status !== 'delivered' && <Button size="sm" icon={<Pencil />} onClick={() => setOpinionEdit(o)}>نسخة معدلة</Button>}
                         {o.status !== 'delivered' && <Button size="sm" icon={<Send />} onClick={() => setDeliver(o)}>تسجيل التسليم</Button>}
                       </div>
@@ -587,7 +594,9 @@ export function ConsultationPage() {
       </div>
       {modal === 'edit' && <ConsultationForm initial={c} onClose={() => setModal(null)} />}
       {modal === 'opinion' && <OpinionForm consultationId={c.id} refNo={c.refNo} docs={docs} onClose={() => setModal(null)} />}
-      {opinionEdit && <OpinionForm consultationId={c.id} refNo={c.refNo} initial={opinionEdit} docs={docs} onClose={() => setOpinionEdit(null)} />}
+      {opinionEdit && (opinionEdit.structured ? <StructuredOpinionForm consultation={c} initial={opinionEdit} onClose={() => setOpinionEdit(null)} /> : <OpinionForm consultationId={c.id} refNo={c.refNo} initial={opinionEdit} docs={docs} onClose={() => setOpinionEdit(null)} />)}
+      {structNew && <StructuredOpinionForm consultation={c} onClose={() => setStructNew(false)} />}
+      {printOp && <OpinionPrintModal opinionId={printOp} onClose={() => setPrintOp(null)} />}
       {deliver && <DeliveryForm opinion={deliver} consultationId={c.id} refNo={c.refNo} docs={docs} onClose={() => setDeliver(null)} />}
       {modal === 'pay' && <ServiceTxnForm consultationId={c.id} onClose={() => setModal(null)} />}
       {modal === 'print' && <SummaryPreview id={c.id} onClose={() => setModal(null)} />}

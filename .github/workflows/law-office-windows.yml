@@ -49,7 +49,7 @@ jobs:
           $env:LAWOFFICE_EXEC = "$PWD\release\win-unpacked\LawOfficeManager.exe"
           $env:LAWOFFICE_MCP_SCRIPT = "$PWD\release\win-unpacked\resources\app.asar.unpacked\dist\mcp\server.js"
           npx playwright install chromium
-          node --test --test-reporter=spec tests/e2e/journey.e2e.mjs tests/e2e/appointments.e2e.mjs tests/e2e/cloud-ui.e2e.mjs tests/e2e/hub.e2e.mjs tests/e2e/assistant.e2e.mjs tests/e2e/messages.e2e.mjs tests/e2e/rowmenu.e2e.mjs tests/e2e/receipt.e2e.mjs tests/e2e/partners.e2e.mjs
+          node --test --test-reporter=spec tests/e2e/journey.e2e.mjs tests/e2e/appointments.e2e.mjs tests/e2e/cloud-ui.e2e.mjs tests/e2e/hub.e2e.mjs tests/e2e/assistant.e2e.mjs tests/e2e/messages.e2e.mjs tests/e2e/rowmenu.e2e.mjs tests/e2e/receipt.e2e.mjs tests/e2e/partners.e2e.mjs tests/e2e/opinion.e2e.mjs
       - name: Silent install, launch check and uninstall
         shell: pwsh
         run: |
