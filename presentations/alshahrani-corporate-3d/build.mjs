@@ -22,6 +22,35 @@ for (const n of ['man1', 'man2', 'mohammed']) {
   else console.log(`ℹ︎ لا يوجد ${n} — سيُستخدم البديل`);
 }
 
+// ---- المجسّمات ثلاثية الأبعاد (اختيارية): assets/models/lawyer.glb و seated1..5.glb
+async function glbURI(file) {
+  let buf = readFileSync(file);
+  try {
+    const { NodeIO } = await import('@gltf-transform/core');
+    const { ALL_EXTENSIONS } = await import('@gltf-transform/extensions');
+    const { dedup, prune, weld, simplify, meshopt, textureCompress, resample } = await import('@gltf-transform/functions');
+    const { MeshoptEncoder, MeshoptSimplifier } = await import('meshoptimizer');
+    await MeshoptEncoder.ready;
+    const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
+    const doc = await io.readBinary(buf);
+    const ops = [dedup(), prune(), weld(), resample(), simplify({ simplifier: MeshoptSimplifier, ratio: 0.6, error: 0.0008 })];
+    try {
+      const sharp = (await import('sharp')).default;
+      ops.push(textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [1536, 1536], quality: 86 }));
+    } catch {}
+    ops.push(meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
+    await doc.transform(...ops);
+    const out = await io.writeBinary(doc);
+    console.log(`  ${file.split('/').pop()}: ${(buf.length / 1e6).toFixed(1)}MB → ${(out.length / 1e6).toFixed(1)}MB`);
+    buf = Buffer.from(out);
+  } catch (e) {
+    console.log(`  ${file.split('/').pop()}: بلا ضغط (${e.message.slice(0, 80)})`);
+  }
+  return `data:model/gltf-binary;base64,${buf.toString('base64')}`;
+}
+if (existsSync(p('assets/models/lawyer.glb'))) assets.lawyer = await glbURI(p('assets/models/lawyer.glb'));
+for (let i = 1; i <= 5; i++) if (existsSync(p(`assets/models/seated${i}.glb`))) assets[`seated${i}`] = await glbURI(p(`assets/models/seated${i}.glb`));
+
 // ---- الخطوط
 const AR_RANGE = 'U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0898-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC';
 const LAT_RANGE = 'U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD';

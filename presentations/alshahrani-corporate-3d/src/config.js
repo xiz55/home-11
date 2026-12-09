@@ -35,6 +35,10 @@ export const CONFIG = {
   // المقدّمان: الصورة من assets/img (man1.webp/png، man2.webp/png).
   // tipUV: موضع طرف الأصابع داخل الصورة (u من اليسار، v من الأسفل) — عدّله يدوياً عند تغيير الصورة.
   // إن غابت صورة man2 يظهر مكانه مجسّم هولوغرامي مؤقت.
+  // مجسّمات الأعضاء الجالسين (assets/models/seated1.glb …): هل يشمل المجسّم الكرسي؟
+  seated: { height: 1.32, includesChair: true, yawOffset: 0 },
+  // مجسّم المحامي (assets/models/lawyer.glb): تدوير إضافي إن كان وجه المجسّم لا يتجه إلى +Z
+  lawyerModel: { yawOffset: 0 },
   presenters: [
     { asset: 'man1', tipUV: [0.02, 0.742], height: 1.86 },
     { asset: 'man2', tipUV: [0.02, 0.742], height: 1.84, fallback: 'hologram' },

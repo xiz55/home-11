@@ -10,12 +10,16 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { CONFIG } from './config.js';
 import { CONTENT, PRICING } from './content.js';
 import { CH } from './chapters.js';
 import { ICONS } from './icons.js';
 import * as SC from './screens.js';
 import { digits, pad2 } from './render.js';
+import { createFurniture } from './furniture.js';
 
 const DEG = Math.PI / 180;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -558,6 +562,66 @@ export async function createStage({ canvas, assets, tier: tier0 = 1, onBoot }) {
     loadImg(assets.mohammed),
   ]);
 
+  // مجسّمات GLB (اختيارية): المحامي، والأعضاء الجالسون
+  const gltfLoader = new GLTFLoader();
+  gltfLoader.setMeshoptDecoder(MeshoptDecoder);
+  const loadGLB = async (uri) => {
+    if (!uri) return null;
+    try {
+      const buf = await (await fetch(uri)).arrayBuffer();
+      return await gltfLoader.parseAsync(buf, '');
+    } catch (e) {
+      console.warn('GLB', e);
+      return null;
+    }
+  };
+  const gLawyer = await loadGLB(assets.lawyer);
+  // الأعضاء الجالسون: تُحمَّل في الخلفية دون تأخير البداية
+  const seatedKeys = Object.keys(assets).filter((k) => /^seated\d+$/.test(k)).sort();
+  const seatedP = seatedKeys.length ? Promise.all(seatedKeys.map((k) => loadGLB(assets[k]))).then((l) => l.filter(Boolean)) : Promise.resolve([]);
+  // يُضبط المجسّم على ارتفاع محدد، والقدمان على الأرض، والمركز في الوسط
+  function normalizeModel(obj, height) {
+    obj.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(obj);
+    const sz = b.getSize(V());
+    const k = height / Math.max(0.01, sz.y);
+    const wrap = new THREE.Group();
+    obj.scale.multiplyScalar(k);
+    obj.position.set(-((b.min.x + b.max.x) / 2) * k, -b.min.y * k, -((b.min.z + b.max.z) / 2) * k);
+    wrap.add(obj);
+    obj.traverse((m) => {
+      if (!m.isMesh) return;
+      m.castShadow = true;
+      m.frustumCulled = false;
+      const ms = Array.isArray(m.material) ? m.material : [m.material];
+      ms.forEach((mt) => {
+        if (mt.map) mt.map.anisotropy = 8;
+        mt.envMapIntensity = 0.9;
+      });
+    });
+    return wrap;
+  }
+  const mixers = [];
+  function lawyerModel(cfg) {
+    const src = gLawyer.scene;
+    const obj = cloneSkinned(src);
+    const wrap = normalizeModel(obj, cfg.height);
+    if (gLawyer.animations.length) {
+      const mixer = new THREE.AnimationMixer(obj);
+      const clip = gLawyer.animations.find((a) => /idle|talk|breath/i.test(a.name)) || gLawyer.animations[0];
+      const act = mixer.clipAction(clip);
+      act.time = Math.random() * clip.duration;
+      act.play();
+      mixers.push(mixer);
+    }
+    // اليد اليمنى (للشعاع) إن وُجد هيكل عظمي
+    let hand = null;
+    obj.traverse((n) => {
+      if (!hand && n.isBone && /right.?hand|hand.?r\b|r.?hand/i.test(n.name)) hand = n;
+    });
+    return { wrap, hand };
+  }
+
   // ---------------- الإضاءة ----------------
   scene.add(new THREE.AmbientLight(0x8fa6d8, 0.35));
   scene.add(new THREE.HemisphereLight(0x3c5a9a, 0x1a1408, 0.6));
@@ -573,6 +637,22 @@ export async function createStage({ canvas, assets, tier: tier0 = 1, onBoot }) {
   const centerLight = new THREE.PointLight(0xe3c887, 6, 12, 1.5);
   centerLight.position.set(0, 4, 0);
   scene.add(centerLight);
+  // إضاءة المكتب الرقمي: بقعة دافئة فوق طاولة الاجتماعات + إضاءة ملء
+  const offSpot = new THREE.SpotLight(0xffe0b0, 0, 9, 0.75, 0.55, 1.2);
+  offSpot.position.copy(ST[2].local(0, 4.2, -0.4));
+  offSpot.target.position.copy(ST[2].local(0, 0, -0.6));
+  scene.add(offSpot, offSpot.target);
+  if (tier0 >= 2) {
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    offSpot.castShadow = true;
+    offSpot.shadow.mapSize.set(1024, 1024);
+    offSpot.shadow.bias = -0.0004;
+    offSpot.shadow.radius = 4;
+  }
+  const offFill = new THREE.PointLight(0xfff0d8, 0, 13, 1.3);
+  offFill.position.copy(ST[2].local(0, 3.2, 2.6));
+  scene.add(offFill);
 
   // ---------------- الأرضية ----------------
   const floorU = {
@@ -676,7 +756,25 @@ export async function createStage({ canvas, assets, tier: tier0 = 1, onBoot }) {
   function presenterSet(si, img, cfg, holo) {
     const s = ST[si];
     const set = { si };
-    set.presenter = makePresenter(img, cfg, holo, reflections, shadowTex);
+    if (gLawyer) {
+      // مجسّم ثلاثي الأبعاد حقيقي: يبقى في مكانه والكاميرا تدور حوله
+      const { wrap, hand } = lawyerModel(cfg);
+      const group = new THREE.Group();
+      wrap.rotation.y = CONFIG.lawyerModel.yawOffset || 0;
+      group.add(wrap);
+      const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, opacity: 0 }));
+      shadow.rotation.x = -Math.PI / 2;
+      shadow.position.y = 0.012;
+      group.add(shadow);
+      const tipNode = hand || new THREE.Object3D();
+      if (!hand) {
+        tipNode.position.set(-0.3, cfg.height * 0.6, 0.15);
+        group.add(tipNode);
+      }
+      set.presenter = { group, plane: tipNode, tipLocal: V(), shadow, uniforms: { uOpacity: { value: 0 }, uTime: { value: 0 }, uReveal: { value: 0 }, uBack: { value: 0 } }, model: wrap };
+      set.model = true;
+      holo = false;
+    } else set.presenter = makePresenter(img, cfg, holo, reflections, shadowTex);
     set.presenter.group.position.copy(s.local(PRES_L.x, 0, PRES_L.z));
     set.baseYaw = s.yaw;
     set.holo = holo;
@@ -769,60 +867,51 @@ export async function createStage({ canvas, assets, tier: tier0 = 1, onBoot }) {
     };
     const mats = roleKeys.map(() => makeHoloMat());
     o.mats = mats;
-    // ١) الاستقبال: مكتب منحني
+    const F = createFurniture({ emblemTex: emblemMat.map, shadowTex });
+    o.F = F;
+    // مقاعد يجلس عليها الأعضاء (تُستبدل بمجسّمات GLB حين تتوفر)
+    o.seats = [];
+    const seat = (x, z, ry, matIdx, chairOpts) => {
+      const c = add(F.chair(chairOpts), x, 0, z, ry);
+      o.seats.push({ x, z, ry, chair: c, matIdx });
+      return c;
+    };
+    // ١) الاستقبال: مكتب منحني بسطح رخامي وشعار المكتب
     {
       const [x, , z] = zonesLocal[0].toArray();
-      plate(x, z, 1.7);
-      const desk = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 0.95, 40, 1, true, -Math.PI / 2, Math.PI), MAT.glassDark);
-      add(desk, x, 0.475, z + 0.15);
-      const top = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.025, 6, 40, Math.PI), MAT.gold);
-      top.rotation.x = Math.PI / 2;
-      add(top, x, 0.95, z + 0.15).rotation.z = Math.PI / 2;
-      add(holoFigure(mats[0]), x, 0, z - 0.45);
+      add(F.rug(3.4, 3.4, true), x, 0, z);
+      add(F.receptionDesk(1.0), x, 0, z + 0.15);
+      seat(x, z - 0.4, 0, 0, { high: false });
+      add(F.plant(), x + 1.35, 0, z - 0.6);
     }
-    // ٢) مكتب المحامي
+    // ٢) مكتب المحامي المسؤول
     {
       const [x, , z] = zonesLocal[1].toArray();
-      plate(x, z, 1.7);
-      add(glassBox(1.7, 0.06, 0.85), x, 0.76, z);
-      add(glassBox(0.06, 0.74, 0.8, MAT.glass, MAT.edgeDim), x - 0.8, 0.37, z);
-      add(glassBox(0.06, 0.74, 0.8, MAT.glass, MAT.edgeDim), x + 0.8, 0.37, z);
-      const mon = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.48), glowMat(CONFIG.colors.holo, 0.5));
-      add(mon, x, 1.15, z - 0.25);
-      add(glassBox(0.5, 0.06, 0.5, MAT.glass, MAT.edgeDim), x, 0.46, z - 0.75);
-      add(glassBox(0.5, 0.6, 0.05, MAT.glass, MAT.edgeDim), x, 0.8, z - 1.0);
-      add(holoFigure(mats[1], true), x, 0, z - 0.72, 0);
+      add(F.rug(3.2, 2.6), x, 0, z + 0.1);
+      const { ctx, tex } = canvasTex(512, 320);
+      drawMonitor(ctx, -1);
+      tex.needsUpdate = true;
+      const desk = add(F.execDesk({ monitorTex: tex }), x, 0, z);
+      desk.rotation.y = Math.PI; // الشاشة نحو المحامي، والواجهة نحو الزائر
+      seat(x, z - 0.72, 0, 1);
+      add(F.chair({ high: false, tan: true }), x - 0.45, 0, z + 0.85, Math.PI);
+      add(F.chair({ high: false, tan: true }), x + 0.45, 0, z + 0.85, Math.PI);
+      add(F.bookshelf(2.2, 2.2, 5), x, 0, z - 1.55);
     }
-    // ٣) قاعة الاجتماعات: طاولة وكراسي وأعضاء هولوغراميون
+    // ٣) قاعة الاجتماعات: طاولة جوز بيضاوية وكراسي جلد ومصابيح معلّقة
     {
       const [x, , z] = zonesLocal[2].toArray();
-      plate(x, z, 2.6);
-      const table = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 0.06, 64), MAT.glass);
-      add(table, x, 0.76, z);
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.018, 6, 64), MAT.gold);
-      rim.rotation.x = Math.PI / 2;
-      add(rim, x, 0.79, z);
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.22, 0.74, 20), MAT.glassDark);
-      add(leg, x, 0.37, z);
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
-        const cx = x + Math.sin(a) * 1.65;
-        const cz = z + Math.cos(a) * 1.65;
-        const chair = new THREE.Group();
-        const seat = glassBox(0.48, 0.05, 0.48, MAT.glass, MAT.edgeDim);
-        seat.position.y = 0.46;
-        const back = glassBox(0.48, 0.55, 0.05, MAT.glass, MAT.edgeDim);
-        back.position.set(0, 0.76, -0.24);
-        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.44, 8), MAT.gold);
-        stem.position.y = 0.22;
-        chair.add(seat, back, stem);
-        const ry = Math.atan2(x - cx, z - cz);
-        add(chair, cx, 0, cz, ry);
-        if (i !== 1) {
-          const f = holoFigure(mats[2], true);
-          add(f, cx, 0, cz, ry);
-        }
-      }
+      add(F.rug(4.8, 3.5), x, 0, z);
+      add(F.conferenceTable(3.0, 1.3), x, 0, z);
+      const spots = [[-0.75, 1.02], [0.75, 1.02], [-0.75, -1.02], [0.75, -1.02], [-1.95, 0], [1.95, 0]];
+      spots.forEach(([dx, dz], i) => {
+        const cx = x + dx;
+        const cz = z + dz;
+        const ry = Math.atan2(x + dx * 0.4 - cx, z - cz);
+        const c = seat(cx, cz, ry, 2);
+        if (i === 1) c.userData.empty = true; // مقعد الموكّل شاغر
+      });
+      for (let k = -1; k <= 1; k++) add(F.pendant(1.2), x + k * 0.85, 2.25, z);
       // الملف ينفتح: خط زمني ومستندات طافية
       const tl = new THREE.Group();
       const tlLine = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.012, 0.012), MAT.goldBright);
@@ -842,59 +931,89 @@ export async function createStage({ canvas, assets, tier: tier0 = 1, onBoot }) {
         tl.add(doc);
         o.docs.push(doc);
       }
-      tl.position.copy(L(x, 1.35, z));
+      tl.position.copy(L(x, 1.45, z));
       tl.scale.setScalar(0.001);
       root.add(tl);
       o.timeline = tl;
     }
-    // ٤) البحث والصياغة
+    // ٤) البحث والصياغة: مكتبة قانونية ومكتب عمل
     {
       const [x, , z] = zonesLocal[3].toArray();
-      plate(x, z, 1.7);
-      add(glassBox(1.6, 0.06, 0.8), x, 0.76, z);
-      add(glassBox(0.06, 0.74, 0.75, MAT.glass, MAT.edgeDim), x - 0.75, 0.37, z);
-      add(glassBox(0.06, 0.74, 0.75, MAT.glass, MAT.edgeDim), x + 0.75, 0.37, z);
-      for (let i = 0; i < 4; i++) add(glassBox(0.32, 0.07, 0.24, MAT.goldBright, MAT.edge), x + 0.45, 0.83 + i * 0.075, z + 0.1, i * 0.15);
+      add(F.rug(3.2, 2.6), x, 0, z + 0.1);
+      add(F.bookshelf(2.4, 2.2, 5), x, 0, z - 1.3);
+      const desk = add(F.execDesk({ w: 1.6, lamp: true }), x, 0, z);
+      desk.rotation.y = Math.PI;
+      seat(x, z - 0.72, 0, 3);
       o.pages = [];
       for (let i = 0; i < 3; i++) {
         const pg = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.4), glowMat(CONFIG.colors.holo, 0.35));
-        add(pg, x - 0.4 + i * 0.32, 1.35 + i * 0.08, z - 0.1, 0);
+        add(pg, x - 0.4 + i * 0.32, 1.45 + i * 0.08, z - 0.1, 0);
         o.pages.push(pg);
       }
-      add(holoFigure(mats[3], true), x, 0, z - 0.72, 0);
     }
-    // ٥) منصة الترافع (تلميح لقاعة المحكمة)
+    // ٥) الترافع: منصة قضاء خشبية ومنبر
     {
       const [x, , z] = zonesLocal[4].toArray();
-      plate(x, z, 1.9);
-      const bench = glassBox(2.2, 1.1, 0.5, MAT.glassDark, MAT.edge);
-      add(bench, x, 0.55, z - 1.1);
+      add(F.rug(3.6, 3.2), x, 0, z);
+      add(F.judgeBench(2.4), x, 0, z - 1.1);
       const bscale = iconMesh('scale', 0.5);
-      add(bscale, x, 1.45, z - 1.05);
+      add(bscale, x, 1.65, z - 1.1);
       o.benchIcon = bscale;
-      const lect = glassBox(0.55, 1.05, 0.45);
-      add(lect, x + 0.2, 0.525, z + 0.55);
+      add(F.lectern(), x + 0.2, 0, z + 0.55, Math.PI);
       add(holoFigure(mats[4]), x + 0.2, 0, z + 1.0, Math.PI);
     }
-    // ٦) مركز المتابعة: شاشات
+    // ٦) مركز المتابعة: شاشات جدارية ومكتب
     {
       const [x, , z] = zonesLocal[5].toArray();
-      plate(x, z, 2.0);
+      add(F.rug(3.8, 2.6), x, 0, z + 0.3);
       o.monitors = [];
       for (let i = -1; i <= 1; i++) {
         const { ctx, tex } = canvasTex(512, 320);
         drawMonitor(ctx, i);
         tex.needsUpdate = true;
         const m = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.69), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
-        const pos = L(x + i * 1.18, 1.55, z - 0.4 + Math.abs(i) * 0.3);
+        const pos = L(x + i * 1.18, 1.75, z - 0.6 + Math.abs(i) * 0.3);
         m.position.copy(pos);
         m.rotation.y = -i * 0.35;
         root.add(m);
         o.monitors.push(m);
+        const bez = F.W.blackMetal;
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.75, 0.04), bez);
+        frame.position.copy(pos).add(V(0, 0, -0.03));
+        frame.rotation.y = m.rotation.y;
+        root.add(frame);
       }
-      add(glassBox(2.6, 0.06, 0.6), x, 0.85, z + 0.2);
-      add(holoFigure(mats[5]), x, 0, z + 0.85, Math.PI);
+      add(F.execDesk({ w: 2.4, lamp: false }), x, 0, z + 0.25, Math.PI);
+      seat(x, z + 0.95, Math.PI, 5);
     }
+    // الأعضاء: هولوغرام جالس على كل مقعد (عدا الشاغر)، ويُستبدل بمجسّم حقيقي إن توفر
+    o.seats.forEach((st) => {
+      if (st.chair.userData.empty) return;
+      const f = holoFigure(mats[st.matIdx], true);
+      add(f, st.x, 0.06, st.z, st.ry);
+      st.figure = f;
+    });
+    seatedP.then((list) => {
+      if (!list.length) return;
+      let n = 0;
+      o.seats.forEach((st) => {
+        if (!st.figure) return;
+        const g = list[n++ % list.length];
+        const obj = cloneSkinned(g.scene);
+        const wrap = normalizeModel(obj, CONFIG.seated.height);
+        if (g.animations.length) {
+          const mixer = new THREE.AnimationMixer(obj);
+          const act = mixer.clipAction(g.animations[0]);
+          act.time = Math.random() * g.animations[0].duration;
+          act.play();
+          mixers.push(mixer);
+        }
+        root.remove(st.figure);
+        if (CONFIG.seated.includesChair) st.chair.visible = false;
+        add(wrap, st.x, 0, st.z, st.ry + (CONFIG.seated.yawOffset || 0));
+        st.figure = wrap;
+      });
+    });
     // الملف الذهبي
     const file = new THREE.Group();
     const base = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.025, 0.25), MAT.goldBright);
@@ -1441,6 +1560,7 @@ export async function createStage({ canvas, assets, tier: tier0 = 1, onBoot }) {
 
   function update(st) {
     const { p, t, dt, loc } = st;
+    for (const m of mixers) m.update(Math.min(dt, 0.05));
     lang = st.lang;
     if (KEYS.length && keysLang !== lang) KEYS = buildKeys(narrow);
     // ----- الكاميرا -----
@@ -1650,10 +1770,18 @@ export async function createStage({ canvas, assets, tier: tier0 = 1, onBoot }) {
     const yawCam = Math.atan2(to.x, to.z);
     const phi = wrapPI(yawCam - set.baseYaw);
     const sx = set.holo ? 1 : 0.4 + 0.6 * Math.pow(Math.abs(Math.cos(phi)), 0.8);
-    pr.group.rotation.y = yawCam;
     const mir = lang === 'ar' ? 1 : -1;
-    pr.group.scale.x = sx * mir;
-    pr.uniforms.uBack.value = set.holo ? 0 : smooth(80 * DEG, 100 * DEG, Math.abs(phi));
+    if (set.model) {
+      // جسم حقيقي: يلتفت قليلاً نحو الزائر فقط، فيظهر ظهره وجانباه فعلاً مع دوران الكاميرا
+      const turn = clamp(phi, -25 * DEG, 25 * DEG) * (1 - smooth(60 * DEG, 120 * DEG, Math.abs(phi)));
+      pr.group.rotation.y = set.baseYaw + turn;
+      pr.model.visible = vis > 0.02;
+      pr.model.scale.setScalar(lerp(0.97, 1, smooth(0, 1, vis)));
+    } else {
+      pr.group.rotation.y = yawCam;
+      pr.group.scale.x = sx * mir;
+      pr.uniforms.uBack.value = set.holo ? 0 : smooth(80 * DEG, 100 * DEG, Math.abs(phi));
+    }
     // المنصة (الشاشة والبطاقات) تدور مع الزائر حول المحامي
     // تتبع اتجاه نظر الكاميرا لتبقى الشاشة موازية للعدسة (قريبة أو بعيدة)
     camera.getWorldDirection(tmpDir);
@@ -1728,6 +1856,8 @@ export async function createStage({ canvas, assets, tier: tier0 = 1, onBoot }) {
     const W = CH.byId;
     const vis = smooth(W.how.p0 - 0.004, W.how.p0 + 0.012, p) * (1 - smooth(W.team.p0 + 0.004, W.team.subSpans[0].p1, p));
     o.root.visible = vis > 0.003;
+    offSpot.intensity = vis * 38;
+    offFill.intensity = vis * 9;
     if (!o.root.visible) return;
     let step = -1;
     let stepT = 0;
@@ -1757,8 +1887,9 @@ export async function createStage({ canvas, assets, tier: tier0 = 1, onBoot }) {
     if (o.benchIcon) o.benchIcon.rotation.y = Math.sin(t * 0.5) * 0.4;
     // الملف الذهبي ينتقل بين المحطات والكاميرا تتبعه
     const Z = o.zonesLocal;
-    const deskY = [1.0, 0.82, 0.82, 0.82, 1.08, 0.91];
-    const zp = (i) => o.L(Z[i].x + (i === 2 ? 0 : 0.15), deskY[i], Z[i].z + (i === 2 ? 0 : 0.2));
+    const deskY = [1.1, 0.8, 0.82, 0.8, 1.1, 0.8];
+    const dz = [0.75, 0.1, 0, 0.1, 0.55, 0.25];
+    const zp = (i) => o.L(Z[i].x + (i === 2 || i === 4 ? (i === 4 ? 0.2 : 0) : 0.15), deskY[i], Z[i].z + dz[i]);
     let pos;
     if (step < 0) {
       pos = zp(0).add(V(0, 0.35 + Math.sin(t * 1.5) * 0.04, 0));
