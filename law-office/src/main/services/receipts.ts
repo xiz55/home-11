@@ -38,11 +38,8 @@ export function jpegFromPdf(buf: Buffer): Buffer | null {
   return best;
 }
 
-export async function pickLetterhead(ctx: Ctx) {
-  requireOwner(ctx);
-  const file = await ctx.platform.showOpenFile({ title: 'اختر ورق المكتب (PDF أو صورة)', filters: [{ name: 'ورق المكتب', extensions: ['pdf', 'jpg', 'jpeg', 'png'] }] });
-  if (!file) return { letterhead: readSetting(ctx.db, 'office.letterhead') };
-  const buf = fs.readFileSync(file);
+/** تحويل ملف ورق المكتب (PDF أو JPG أو PNG) إلى صورة data URL */
+export function letterheadUrlFrom(buf: Buffer) {
   if (buf.length > 15 * 1024 * 1024) throw new AppError('VALIDATION', 'الملف كبير جدًا. اختر ملفًا أصغر من 15 ميجابايت.');
   let url: string;
   if (buf.subarray(0, 4).toString('latin1') === '%PDF') {
@@ -53,6 +50,23 @@ export async function pickLetterhead(ctx: Ctx) {
   else if (buf.subarray(1, 4).toString('latin1') === 'PNG') url = `data:image/png;base64,${buf.toString('base64')}`;
   else throw new AppError('VALIDATION', 'صيغة غير مدعومة. اختر PDF أو JPG أو PNG.');
   if (url.length > 4 * 1024 * 1024) throw new AppError('VALIDATION', 'صورة ورق المكتب كبيرة جدًا. صدّرها بحجم أصغر ثم أعد المحاولة.');
+  return url;
+}
+
+/** رفع ورق المكتب من المتصفح (رابط الجوال): الملف يصل كبايتات */
+export function uploadLetterhead(ctx: Ctx, input: { bytes: Uint8Array }) {
+  requireOwner(ctx);
+  const url = letterheadUrlFrom(Buffer.from(input.bytes));
+  writeSetting(ctx.db, 'office.letterhead', url, ctx.now().toISOString());
+  logActivity(ctx, { action: 'update', entityType: 'settings', summary: 'تحديث ورق المكتب الرسمي (من المتصفح)' });
+  return { letterhead: url };
+}
+
+export async function pickLetterhead(ctx: Ctx) {
+  requireOwner(ctx);
+  const file = await ctx.platform.showOpenFile({ title: 'اختر ورق المكتب (PDF أو صورة)', filters: [{ name: 'ورق المكتب', extensions: ['pdf', 'jpg', 'jpeg', 'png'] }] });
+  if (!file) return { letterhead: readSetting(ctx.db, 'office.letterhead') };
+  const url = letterheadUrlFrom(fs.readFileSync(file));
   writeSetting(ctx.db, 'office.letterhead', url, ctx.now().toISOString());
   logActivity(ctx, { action: 'update', entityType: 'settings', summary: 'تحديث ورق المكتب الرسمي' });
   return { letterhead: url };

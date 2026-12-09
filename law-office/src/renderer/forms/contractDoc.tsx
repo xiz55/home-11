@@ -8,6 +8,7 @@ import { api, ApiError, invalidate } from '../lib/api';
 import { useApi } from '../lib/hooks';
 import { useSession } from '../lib/session';
 import { isWeb } from '../lib/platform';
+import { WebFileButtons } from '../lib/webfile';
 import { fmtAmount, parseAmount, amountToInput } from '../../shared/money';
 import { addDays, hijriOf, todayRiyadh } from '../../shared/dates';
 import type { ContractDoc } from '../../shared/schemas';
@@ -192,7 +193,9 @@ export function ContractPrintModal({ contractId, onClose }: { contractId: string
         onClose={onClose}
         footer={
           <>
-            {!isWeb() && (
+            {isWeb() ? (
+              <WebFileButtons disabled={!q.data} get={() => api('webFile.contract', { contractId })} />
+            ) : (
               <>
                 <Button variant="gold" icon={<Printer />} loading={busy === 'print'} disabled={!q.data} onClick={() => void run('print')}>طباعة</Button>
                 <Button icon={<FileDown />} loading={busy === 'pdf'} disabled={!q.data} onClick={() => void run('pdf')}>حفظ PDF</Button>

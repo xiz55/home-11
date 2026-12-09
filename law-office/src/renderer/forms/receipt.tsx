@@ -6,6 +6,7 @@ import { api } from '../lib/api';
 import { useApi } from '../lib/hooks';
 import { useSession } from '../lib/session';
 import { isWeb } from '../lib/platform';
+import { WebFileButtons } from '../lib/webfile';
 import { useState } from 'react';
 
 export function ReceiptModal({ paymentId, onClose }: { paymentId: string; onClose: () => void }) {
@@ -31,7 +32,9 @@ export function ReceiptModal({ paymentId, onClose }: { paymentId: string; onClos
       onClose={onClose}
       footer={
         <>
-          {!isWeb() && (
+          {isWeb() ? (
+            <WebFileButtons disabled={!q.data} get={() => api('webFile.receipt', { id: paymentId })} />
+          ) : (
             <>
               <Button variant="gold" icon={<Printer />} loading={busy === 'print'} disabled={!q.data} onClick={() => void run('print')}>طباعة (نسختان)</Button>
               <Button icon={<FileDown />} loading={busy === 'pdf'} disabled={!q.data} onClick={() => void run('pdf')}>حفظ PDF</Button>
@@ -53,7 +56,7 @@ export function ReceiptModal({ paymentId, onClose }: { paymentId: string; onClos
               {isOwner && <a href="#" onClick={(e) => (e.preventDefault(), onClose(), navigate('/settings?tab=office'))}>ارفع ورق المكتب من الإعدادات</a>}
             </Alert>
           )}
-          {isWeb() && <Alert tone="info">الطباعة متاحة من برنامج جهاز المكتب أو الماك.</Alert>}
+          {isWeb() && <Alert tone="info">«طباعة / فتح PDF» يفتح السند في صفحة جديدة: من زر المشاركة اختر «طباعة» أو «حفظ في الملفات».</Alert>}
           <div className="receipt-preview">
             <iframe title="معاينة سند الاستلام" sandbox="" srcDoc={q.data.html!} />
           </div>

@@ -34,7 +34,7 @@ const MAX_JSON = 60 * 1024 * 1024; // المرفقات حتى ~40MB بترميز
 const BLOB_TTL = 300;
 // أوامر تعمل على جهاز المكتب نفسه (نوافذ حوار، فتح ملفات، نسخ احتياطي، ربط) — غير متاحة عبر الرابط
 // الدخول نفسه عبر الرابط يمر بمسار /api/web/login (كلمة المرور + رمز البريد)، فلا تُقبل أوامر الدخول والاستعادة هنا
-const WEB_DENY = /^(system|backup|integration|cloud|hub)\.|^auth\.(setupOwner|login|recover|regenerateRecoveryCode)$|^documents\.(pickFile|open|showInFolder|export)$|^reports\.(print|savePdf|officeExport)$|^settings\.pickLetterhead$|^receipts\.output$|^opinions\.output$|^contractDoc\.output$/;
+const WEB_DENY = /^(system|backup|integration|cloud|hub)\.|^auth\.(setupOwner|login|recover|regenerateRecoveryCode)$|^documents\.(pickFile|open|showInFolder|export)$|^reports\.(print|savePdf|officeExport)$|^settings\.pickLetterhead$|^receipts\.output$|^opinions\.output$|^contractDoc\.output$/; // في المتصفح تُستبدل بـ webFile.* و settings.uploadLetterhead;
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',

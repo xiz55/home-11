@@ -47,11 +47,11 @@ async function dispatch(channel: string, payload: unknown): Promise<ApiResult> {
   return res;
 }
 
-function pickFile(): Promise<File | null> {
+function pickFile(accept = '.pdf,.doc,.docx,.jpg,.jpeg,.png,.heic,.xlsx,.txt'): Promise<File | null> {
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = '.pdf,.doc,.docx,.jpg,.jpeg,.png,.heic,.xlsx,.txt';
+    input.accept = accept;
     input.style.display = 'none';
     input.onchange = () => {
       resolve(input.files?.[0] ?? null);
@@ -84,6 +84,11 @@ window.lawApi = {
       const f = await pickFile();
       if (!f) return { ok: true, data: null };
       return dispatch('documents.stageBytes', { name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) });
+    }
+    if (channel === 'settings.pickLetterhead') {
+      const f = await pickFile('.pdf,.jpg,.jpeg,.png');
+      if (!f) return dispatch('settings.get', {}).then((r) => (r.ok ? { ok: true, data: { letterhead: ((r.data as Record<string, unknown>)['office.letterhead'] as string | null) ?? null } } : r));
+      return dispatch('settings.uploadLetterhead', { bytes: new Uint8Array(await f.arrayBuffer()) });
     }
     if (channel === 'documents.open' || channel === 'documents.showInFolder') {
       download(String(p.versionId));

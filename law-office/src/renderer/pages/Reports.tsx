@@ -7,6 +7,8 @@ import { useApi } from '../lib/hooks';
 import { useSession } from '../lib/session';
 import { addDays, todayRiyadh } from '../../shared/dates';
 import { Tabs } from '../components/ui';
+import { isWeb } from '../lib/platform';
+import { deliverWebFile } from '../lib/webfile';
 import { OfficeReportPanel } from './OfficeReport';
 
 type RType = 'case' | 'client' | 'hearings' | 'tasks' | 'fees';
@@ -62,6 +64,10 @@ function ClientReports() {
     setBusy(kind);
     try {
       if (kind === 'preview') setHtml((await api('reports.render', input())).html);
+      else if (isWeb()) {
+        // رابط الجوال: يُنشأ PDF على جهاز المكتب ويُفتح (للطباعة) أو يُنزَّل على هذا الجهاز
+        await deliverWebFile(() => api('webFile.report', input()), kind === 'print' ? 'open' : 'download');
+      }
       else if (kind === 'print') await api('reports.print', input());
       else {
         const r = await api('reports.savePdf', input());

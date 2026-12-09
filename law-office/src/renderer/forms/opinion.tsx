@@ -9,6 +9,7 @@ import type { MethodOutput } from '../../main/ipc/registry';
 import { useApi, useForm } from '../lib/hooks';
 import { useSession } from '../lib/session';
 import { isWeb } from '../lib/platform';
+import { WebFileButtons } from '../lib/webfile';
 import { todayRiyadh } from '../../shared/dates';
 
 type Consultation = MethodOutput<'consultations.get'>['consultation'];
@@ -344,7 +345,9 @@ export function OpinionPrintModal({ opinionId, onClose }: { opinionId: string; o
       onClose={onClose}
       footer={
         <>
-          {!isWeb() && (
+          {isWeb() ? (
+            <WebFileButtons disabled={!q.data} get={() => api('webFile.opinion', { id: opinionId })} />
+          ) : (
             <>
               <Button variant="gold" icon={<Printer />} loading={busy === 'print'} disabled={!q.data} onClick={() => void run('print')}>طباعة</Button>
               <Button icon={<FileDown />} loading={busy === 'pdf'} disabled={!q.data} onClick={() => void run('pdf')}>حفظ PDF</Button>
@@ -366,7 +369,7 @@ export function OpinionPrintModal({ opinionId, onClose }: { opinionId: string; o
               {isOwner && <a href="#" onClick={(e) => (e.preventDefault(), onClose(), navigate('/settings?tab=office'))}>ارفع ورق المكتب من الإعدادات</a>}
             </Alert>
           )}
-          {isWeb() && <Alert tone="info">الطباعة والحفظ PDF من برنامج جهاز المكتب أو الماك.</Alert>}
+          {isWeb() && <Alert tone="info">«طباعة / فتح PDF» يفتح الاستشارة في صفحة جديدة: من زر المشاركة اختر «طباعة» أو «حفظ في الملفات».</Alert>}
           <div className="receipt-preview opinion-preview">
             <iframe title="معاينة الاستشارة" sandbox="" srcDoc={q.data.html!} />
           </div>

@@ -3,6 +3,8 @@ import { Fragment, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FileDown, FileSpreadsheet, Play, Printer, ShieldAlert } from 'lucide-react';
 import { Alert, Badge, Button, Card, Checkbox, Collapsible, DateInput, ErrorBox, Loading, Select, TextInput, toast, Ltr } from '../components/ui';
+import { isWeb } from '../lib/platform';
+import { deliverWebFile } from '../lib/webfile';
 import { api } from '../lib/api';
 import { useApi } from '../lib/hooks';
 import { useSession } from '../lib/session';
@@ -84,7 +86,9 @@ export function OfficeReportPanel() {
         setReport(await api('reports.office', input()));
         setShowSettings(false);
       }
-      else {
+      else if (isWeb()) {
+        await deliverWebFile(() => api('webFile.officeReport', { ...input(), format: kind === 'xlsx' ? 'xlsx' : 'pdf' }), kind === 'print' ? 'open' : 'download');
+      } else {
         const r = await api('reports.officeExport', { ...input(), format: kind });
         if (r.saved && r.path) toast.success(kind === 'pdf' ? 'حُفظ التقرير PDF' : 'صُدّرت الجداول إلى Excel');
       }

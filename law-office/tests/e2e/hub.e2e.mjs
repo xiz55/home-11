@@ -101,6 +101,40 @@ describe('خادم المكتب المحلي: جهاز المكتب + الماك
     await shot(phone, 'hub-05-iphone-clients');
     const w = await phone.evaluate(() => ({ iw: innerWidth, sw: document.documentElement.scrollWidth }));
     assert.ok(w.sw <= w.iw, JSON.stringify(w));
+    // الطباعة والحفظ PDF من الجوال: يُنشأ الملف على جهاز المكتب ويُنزَّل على الجوال (لا شيء يُطبع في المكتب)
+    const k = await phone.evaluate((cid) => window.lawApi.invoke('contracts.create', { clientId: cid, kind: 'fee', title: 'أتعاب خيالية من الآيفون', scope: 'نطاق خيالي', feeType: 'fixed', fixedAmount: 300000, caseIds: [] }), c.data.id);
+    assert.equal(k.ok, true, JSON.stringify(k));
+    const pay = await phone.evaluate((kid) => window.lawApi.invoke('payments.create', { contractId: kid, amount: 100000, paidOn: '2026-12-02', method: 'نقدًا' }), k.data.id);
+    assert.equal(pay.ok, true, JSON.stringify(pay));
+    const head = (r) => (r.ok ? String.fromCharCode(...r.data.bytes.slice(0, 4)) : JSON.stringify(r));
+    const rf = await phone.evaluate((id) => window.lawApi.invoke('webFile.receipt', { id }).then((r) => (r.ok ? { ok: true, data: { name: r.data.name, bytes: Array.from(r.data.bytes.slice(0, 8)) } } : r)), pay.data.id);
+    assert.equal(head(rf), '%PDF');
+    assert.match(rf.data.name, /سند استلام/);
+    const cf = await phone.evaluate((contractId) => window.lawApi.invoke('webFile.contract', { contractId }).then((r) => (r.ok ? { ok: true, data: { bytes: Array.from(r.data.bytes.slice(0, 8)) } } : r)), k.data.id);
+    assert.equal(head(cf), '%PDF');
+    const rep = await phone.evaluate((clientId) => window.lawApi.invoke('webFile.report', { type: 'client', clientId }).then((r) => (r.ok ? { ok: true, data: { bytes: Array.from(r.data.bytes.slice(0, 8)) } } : r)), c.data.id);
+    assert.equal(head(rep), '%PDF');
+    // من الواجهة: سند الاستلام ← «تنزيل PDF»
+    await phone.goto(BASE + '/#/fees');
+    await phone.getByRole('button', { name: 'سند استلام' }).first().click();
+    await phone.locator('.receipt-preview iframe').waitFor();
+    const dl = phone.waitForEvent('download');
+    await phone.getByRole('button', { name: 'تنزيل PDF' }).click();
+    const file = await dl;
+    // متصفح الاختبار (Chromium headless) يتجاهل أسماء الملفات العربية في التنزيل، فنتحقق من المحتوى
+    assert.equal(fs.readFileSync(await file.path()).subarray(0, 4).toString('latin1'), '%PDF');
+    await shot(phone, 'hub-05b-iphone-receipt');
+    await phone.getByRole('button', { name: 'إغلاق', exact: true }).last().click();
+    // رفع ورق المكتب من الجوال (المالك)
+    const lh = path.join(OUT, 'letterhead-phone.png');
+    fs.writeFileSync(lh, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'));
+    const lhChooser = phone.waitForEvent('filechooser');
+    const lhRes = phone.evaluate(() => window.lawApi.invoke('settings.pickLetterhead', {}));
+    await (await lhChooser).setFiles(lh);
+    const lhR = await lhRes;
+    assert.equal(lhR.ok, true, JSON.stringify(lhR).slice(0, 300));
+    assert.match(lhR.data.letterhead, /^data:image\/png;base64,/);
+    assert.equal((await phone.evaluate(() => window.lawApi.invoke('settings.clearLetterhead', {}))).ok, true);
     // عمليات جهاز المكتب غير متاحة عبر الرابط
     assert.equal((await phone.evaluate(() => window.lawApi.invoke('backup.create', {}))).error.code, 'UNSUPPORTED');
     assert.deepEqual(errors, []);

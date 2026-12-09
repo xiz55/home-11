@@ -30,6 +30,7 @@ import * as messages from '../services/messages';
 import * as perf from '../services/performance';
 import * as deletion from '../services/deletion';
 import * as receipts from '../services/receipts';
+import * as webExport from '../services/webExport';
 import * as partners from '../services/partners';
 import * as opinionDoc from '../services/opinionDoc';
 import * as contractDoc from '../services/contractDoc';
@@ -405,6 +406,13 @@ export const REGISTRY = {
   'performance.summary': def('user', z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).nullish(), userId: S.optId }), (ctx, i) => perf.performanceSummary(ctx, i), { passive: true }),
   'records.delete': def('owner', z.object({ type: z.enum(['client', 'case', 'consultation', 'meeting', 'task']), id: S.id }), (ctx, i) => deletion.deleteRecord(ctx, i)),
   'receipts.preview': def('user', byId, (ctx, i) => receipts.receiptOutput(ctx, { id: i.id, action: 'preview' }), { passive: true }),
+  // ملفات للمتصفح (رابط الجوال): تُنشأ على جهاز المكتب وتُرسل للمتصفح ليفتحها أو يطبعها أو يحفظها
+  'webFile.receipt': def('user', z.object({ id: S.id }), (ctx, i) => webExport.receiptFile(ctx, i)),
+  'webFile.opinion': def('user', z.object({ id: S.id }), (ctx, i) => webExport.opinionFile(ctx, i)),
+  'webFile.contract': def('user', z.object({ contractId: S.id }), (ctx, i) => webExport.contractFile(ctx, i)),
+  'webFile.report': def('user', S.reportInput, (ctx, i) => webExport.reportFile(ctx, i)),
+  'webFile.officeReport': def('user', S.officeReportInput.and(z.object({ format: z.enum(['pdf', 'xlsx']) })), (ctx, i) => webExport.officeReportFile(ctx, i)),
+  'settings.uploadLetterhead': def('owner', z.object({ bytes: z.instanceof(Uint8Array) }), (ctx, i) => receipts.uploadLetterhead(ctx, i)),
   'receipts.output': def('user', z.object({ id: S.id, action: z.enum(['print', 'pdf']) }), (ctx, i) => receipts.receiptOutput(ctx, i)),
   'settings.pickLetterhead': def('owner', empty, (ctx) => receipts.pickLetterhead(ctx)),
   'settings.clearLetterhead': def('owner', empty, (ctx) => receipts.clearLetterhead(ctx)),
