@@ -365,3 +365,7 @@ html:not(.live) body { background: radial-gradient(120% 80% at 50% 0%, var(--nig
   body { background: #fff; color: #111; }
   .pin { position: static; min-height: 0; }
 }
+
+/* long chapters scroll naturally over the film instead of pinning */
+.ch-plans .pin, .ch-contact .pin, .ch-today .pin { position: relative; }
+.ch-plans, .ch-contact { min-height: 0; }

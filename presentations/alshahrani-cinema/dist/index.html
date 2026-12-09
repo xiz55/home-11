@@ -108,6 +108,7 @@ html[dir='rtl'] .veil { --edge: left; }
 .chapters a[aria-current] { color: var(--night); background: var(--brass); }
 .hd-actions { display: flex; align-items: center; gap: 10px; margin-inline-start: auto; }
 .chapters + .hd-actions { margin-inline-start: 0; }
+.lang { min-width: 44px; text-align: center; }
 .lang, .hd-cta {
   font: 500 15px/1 var(--kufi);
   color: var(--ivory);
@@ -381,8 +382,12 @@ html:not(.live) body { background: radial-gradient(120% 80% at 50% 0%, var(--nig
   .pin { position: static; min-height: 0; }
 }
 
+/* long chapters scroll naturally over the film instead of pinning */
+.ch-plans .pin, .ch-contact .pin, .ch-today .pin { position: relative; }
+.ch-plans, .ch-contact { min-height: 0; }
+
 html:not(.live) body::before{content:'';position:fixed;inset:0;background:url(img/poster.webp) center/cover;opacity:.25;z-index:-1}</style>
-<script>document.documentElement.classList.add('js');window.__SHOTS={"lobby":10};</script>
+<script>document.documentElement.classList.add('js');window.__SHOTS={"lobby":48,"office":48,"meeting":60,"window":48};</script>
 </head>
 <body>
 <canvas id="film" aria-hidden="true"></canvas>
