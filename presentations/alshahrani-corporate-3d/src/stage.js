@@ -89,7 +89,7 @@ void main(){
 
 // المقدّم: صورة مفرغة + إضاءة حافة زرقاء من جهة الشاشة (من حواف قناة الشفافية) + تدرج لوني
 const FS_PRESENTER = `
-uniform sampler2D map; uniform vec2 uTexel; uniform float uOpacity, uHolo, uTime, uMirror, uReveal;
+uniform sampler2D map; uniform vec2 uTexel; uniform float uOpacity, uHolo, uTime, uMirror, uReveal, uBack;
 uniform vec3 uRim;
 varying vec2 vUv;
 void main(){
@@ -103,6 +103,19 @@ void main(){
   c = mix(c, vec3(l) * vec3(0.55, 0.65, 0.95), 0.06);
   c += uRim * rim * 0.85;
   float a = t.a;
+  // المنظر الخلفي: البشت الأسود بحواف ذهبية، والشماغ على الرأس
+  if (uBack > 0.001 && uHolo < 0.5) {
+    float head = smoothstep(0.815, 0.85, vUv.y);
+    float chk = max(step(0.86, fract(vUv.x * 64.0)), step(0.86, fract(vUv.y * 110.0)));
+    vec3 shemagh = mix(vec3(0.93, 0.91, 0.88), vec3(0.62, 0.09, 0.11), chk * 0.85);
+    shemagh *= 0.8 + 0.2 * smoothstep(0.82, 0.98, vUv.y);
+    float fold = 0.5 + 0.5 * sin(vUv.x * 26.0 + sin(vUv.y * 5.0) * 1.6);
+    vec3 bisht = vec3(0.018, 0.02, 0.028) * (0.85 + 0.3 * fold) + vec3(0.03, 0.035, 0.05) * smoothstep(0.3, 0.8, vUv.y);
+    vec3 bk = mix(bisht, shemagh, head);
+    bk += vec3(0.89, 0.70, 0.36) * rim * 0.8 * (1.0 - head);
+    bk += uRim * rim * 0.22;
+    c = mix(c, bk, uBack);
+  }
   if (uHolo > 0.5) {
     float aN = (texture2D(map, vUv + vec2(uTexel.x * 5.0, 0.0)).a + texture2D(map, vUv - vec2(uTexel.x * 5.0, 0.0)).a
       + texture2D(map, vUv + vec2(0.0, uTexel.y * 5.0)).a + texture2D(map, vUv - vec2(0.0, uTexel.y * 5.0)).a) * 0.25;
@@ -329,7 +342,14 @@ function radialTex(inner = 'rgba(0,0,0,0.75)', size = 256) {
 // الشاشة الشفافة (مع إعادة إقلاع ناعمة عند تبدّل المحتوى)
 // ---------------------------------------------------------------------
 function makeScreen(w, h, reflections) {
-  const { ctx, tex } = canvasTex(SC.SW, SC.SH);
+  // دقة مضاعفة لنص واضح جداً
+  const { ctx, tex } = canvasTex(SC.SW * 2, SC.SH * 2);
+  tex.anisotropy = 8;
+  const paint = (draw) => {
+    ctx.setTransform(2, 0, 0, 2, 0, 0);
+    draw(ctx);
+    tex.needsUpdate = true;
+  };
   const uniforms = { map: { value: tex }, uBoot: { value: 0 }, uTime: { value: 0 }, uOpacity: { value: 0 }, uMirror: { value: 0 } };
   const mat = new THREE.ShaderMaterial({ uniforms, vertexShader: VS_UV, fragmentShader: FS_SCREEN, transparent: true, depthWrite: false, toneMapped: false });
   const group = new THREE.Group();
@@ -384,8 +404,7 @@ function makeScreen(w, h, reflections) {
       if (key === s.key && !s.pending) return;
       if (s.pending && s.pending.key === key) return;
       if (s.key === null || uniforms.uOpacity.value < 0.02) {
-        draw(ctx);
-        tex.needsUpdate = true;
+        paint(draw);
         s.key = key;
         s.pending = null;
         uniforms.uBoot.value = 0;
@@ -395,8 +414,7 @@ function makeScreen(w, h, reflections) {
     },
     // إعادة الرسم بلا إعادة إقلاع (لتغيّر بسيط داخل نفس الوضع)
     redraw(key, draw) {
-      draw(ctx);
-      tex.needsUpdate = true;
+      paint(draw);
       s.key = key;
     },
     update(dt, t, vis, onBoot) {
@@ -409,8 +427,7 @@ function makeScreen(w, h, reflections) {
       if (s.pending) {
         uniforms.uBoot.value = Math.max(0, uniforms.uBoot.value - dt * 3.5);
         if (uniforms.uBoot.value <= 0) {
-          s.pending.draw(ctx);
-          tex.needsUpdate = true;
+          paint(s.pending.draw);
           s.key = s.pending.key;
           s.pending = null;
           if (onBoot) onBoot();
@@ -446,6 +463,7 @@ function makePresenter(img, cfg, holo, reflections, shadowTex) {
     uTime: { value: 0 },
     uMirror: { value: 0 },
     uReveal: { value: 1.2 },
+    uBack: { value: 0 },
     uRim: { value: new THREE.Color(0.42, 0.62, 1.0) },
   };
   const mat = new THREE.ShaderMaterial({ uniforms, vertexShader: VS_UV, fragmentShader: FS_PRESENTER, transparent: true, depthWrite: false, toneMapped: false });
@@ -648,23 +666,53 @@ export async function createStage({ canvas, assets, tier: tier0 = 1, onBoot }) {
   const shadowTex = radialTex('rgba(0,0,0,0.8)');
 
   // ================= المحطتان ١ و٢: المقدّم + الشاشة =================
+  // المقدّم ثابت في مكانه، والكاميرا تدور حوله ٣٦٠°، والشاشة الهولوغرامية تلتفت للزائر
+  const PRES_L = V(0.95, 0, 0.3);
+  // موضع الشاشة نسبةً إلى المحامي في إطار يواجه الكاميرا (x يمين الكاميرا، z نحوها)
+  const SCR = { w: 3.3, h: 2.06, x: -2.45, y: 1.9, z: -0.75 };
+  const CARD_WW = 1.72;
+  const SCR_NARROW_X = -2.05;
+  const AIM = V(-1.2, 1.45, -0.35); // نقطة النظر: بين المحامي والشاشة
   function presenterSet(si, img, cfg, holo) {
     const s = ST[si];
     const set = { si };
     set.presenter = makePresenter(img, cfg, holo, reflections, shadowTex);
-    set.presenter.group.position.copy(s.local(1.45, 0, 0.25));
+    set.presenter.group.position.copy(s.local(PRES_L.x, 0, PRES_L.z));
     set.baseYaw = s.yaw;
+    set.holo = holo;
+    set.screenYaw = s.yaw;
     scene.add(set.presenter.group);
-    set.screen = makeScreen(2.72, 1.7, reflections);
-    set.screen.group.position.copy(s.local(-1.3, 1.72, 0));
-    set.screen.group.lookAt(s.local(0.2, 1.72, 6.4));
-    scene.add(set.screen.group);
+    // منصة تدور مع الزائر: الشاشة دائماً بجانب المحامي ومواجهة للعين
+    set.rig = new THREE.Group();
+    set.rig.position.copy(set.presenter.group.position);
+    set.rig.rotation.y = s.yaw;
+    set.rigYaw = s.yaw;
+    scene.add(set.rig);
+    set.screen = makeScreen(SCR.w, SCR.h, reflections);
+    set.screen.group.position.set(SCR.x, SCR.y, SCR.z);
+    set.screen.group.rotation.y = 0.12;
+    set.rig.add(set.screen.group);
     if (set.screen.mirror) {
-      set.screen.mirror.position.copy(set.screen.group.position).setY(-1.72);
-      set.screen.mirror.quaternion.copy(set.screen.group.quaternion);
+      set.screen.mirror.position.set(SCR.x, -SCR.y, SCR.z);
+      set.screen.mirror.rotation.y = 0.12;
       set.screen.mirror.scale.y = -1;
-      scene.add(set.screen.mirror);
+      set.rig.add(set.screen.mirror);
     }
+    // بطاقات النقاط التي تخرج من الشاشة مكبّرة
+    set.cards = [];
+    for (let i = 0; i < 4; i++) {
+      const { ctx, tex } = canvasTex(SC.CARD_W, SC.CARD_H);
+      tex.anisotropy = 8;
+      const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, toneMapped: false });
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(CARD_WW, (CARD_WW * SC.CARD_H) / SC.CARD_W), mat);
+      mesh.renderOrder = 7;
+      mesh.visible = false;
+      set.screen.group.add(mesh);
+      set.cards.push({ mesh, ctx, tex, mat, on: 0 });
+    }
+    set.cardsKey = null;
+    set.cardsBorn = 0;
+    set.cardsData = null;
     // حامل الأيقونة المجسّمة أمام الشاشة
     set.iconHolder = new THREE.Group();
     set.screen.group.add(set.iconHolder);
@@ -1057,11 +1105,12 @@ export async function createStage({ canvas, assets, tier: tier0 = 1, onBoot }) {
   // مسار الكاميرا: مفاتيح لكل فصل ومقطع مع منطقة ثبات للقراءة
   // =====================================================================
   let KEYS = [];
+  let keysLang = 'ar';
   function buildKeys(narrow) {
     const K = [];
     const S = (si, x, y, z) => ST[si].local(x, y, z);
     const W = CH.byId;
-    const push = (p, pos, tgt, fov = 40) => K.push({ p, pos, tgt, fov });
+    const push = (p, pos, tgt, fov = 40, piv = null) => K.push({ p, pos, tgt, fov, piv });
     // لقطة ثبات: مفتاحان داخل المقطع مع انجراف بطيء
     const hold = (span, a, b, fov = 40, k0 = 0.2, k1 = 0.8) => {
       const l = span.p1 - span.p0;
@@ -1078,12 +1127,31 @@ export async function createStage({ canvas, assets, tier: tier0 = 1, onBoot }) {
     push(lerp(en.p0, en.p1, 0.5), V(0, 3.05, -1.1), V(0, 2.9, 3), 44);
     push(lerp(en.p0, en.p1, 0.72), V(0, 2.4, 1.6), V(0, 1.7, 9), 46);
     // المحطة ١
-    hold(sub('services', 'intro'), [S(0, -0.1, 1.75, 6.7), S(0, -0.35, 1.5, 0)], [S(0, 0.2, 1.7, 6.5), S(0, -0.3, 1.5, 0)], 40, 0.35, 0.85);
-    const dx = [0.85, -0.6, 0.55, -0.85, 0.65];
-    for (let i = 0; i < 5; i++) {
-      const sp = sub('services', 's' + i);
-      hold(sp, [S(0, dx[i], 1.6 + (i % 2) * 0.12, 6.1), S(0, -0.45, 1.55, 0)], [S(0, dx[i] + 0.28, 1.66, 5.9), S(0, -0.42, 1.55, 0)]);
-    }
+    // مدار حول المحامي: deg = 0 أمام، 90 يساره، 180 خلفه، 270 يمينه
+    const PIVW = [0, 1].map((si) => S(si, PRES_L.x, 0, PRES_L.z));
+    const rot = (si, th, x, y, z) => S(si, PRES_L.x + x * Math.cos(th) + z * Math.sin(th), y, PRES_L.z - x * Math.sin(th) + z * Math.cos(th));
+    // على الجوال: الشاشة أقرب للمحامي والنظر أميل إليها
+    // الإنجليزية: تخطيط معكوس (المحامي يساراً والشاشة يميناً) لأن اللوحة على اليمين
+    const mir = lang === 'ar' ? 1 : -1;
+    keysLang = lang;
+    const aimX = (narrow ? -1.45 : AIM.x) * mir;
+    const scrX = (narrow ? SCR_NARROW_X : SCR.x) * mir + PRES_L.x;
+    const orb = (si, deg, dist, h) => {
+      const th = deg * DEG;
+      return [rot(si, th, aimX, h, AIM.z + dist), rot(si, th, aimX, AIM.y, AIM.z)];
+    };
+    const ohold = (span, si, d0, d1, dist, h, fov = 42, k0 = 0.22, k1 = 0.8) => {
+      const l = span.p1 - span.p0;
+      const A = orb(si, d0, dist, h);
+      const B = orb(si, d1, dist * 0.97, h + 0.05);
+      push(span.p0 + l * k0, A[0], A[1], fov, PIVW[si]);
+      push(span.p0 + l * k1, B[0], B[1], fov, PIVW[si]);
+    };
+    // يسار ← خلف ← يمين ← أمام، ثم لمسة أخيرة
+    const ANG = [90, 180, 270, 360, 405];
+    // المحطة ١
+    ohold(sub('services', 'intro'), 0, 0, -10, 6.4, 1.75, 42, 0.35, 0.85);
+    for (let i = 0; i < 5; i++) ohold(sub('services', 's' + i), 0, ANG[i], ANG[i] + 12, 5.7, 1.7 + (i % 2) * 0.15);
     // المشي إلى المحطة ٢
     const wk = W.walk;
     const midA = (CONFIG.stations.angles[0] + CONFIG.stations.angles[1]) / 2;
@@ -1091,12 +1159,10 @@ export async function createStage({ canvas, assets, tier: tier0 = 1, onBoot }) {
     const ahead = stationFrame(midA + 16, CONFIG.stations.radius - 2);
     push(lerp(wk.p0, wk.p1, 0.5), midF.c.clone().setY(1.85), ahead.c.clone().setY(1.5), 46);
     // المحطة ٢
-    hold(sub('why', 'open'), [S(1, 0.2, 1.7, 6.6), S(1, -0.2, 1.5, 0)], [S(1, -0.1, 1.68, 6.4), S(1, -0.25, 1.5, 0)], 40, 0.35, 0.85);
-    for (let i = 0; i < 5; i++) {
-      const sp = sub('why', 'f' + i);
-      hold(sp, [S(1, -dx[i] * 0.8, 1.62, 6.1), S(1, -0.45, 1.55, 0)], [S(1, -dx[i] * 0.8 + 0.25, 1.68, 5.9), S(1, -0.42, 1.55, 0)]);
-    }
-    hold(sub('why', 'today'), [S(1, -0.35, 1.78, 4.9), S(1, -1.0, 1.7, 0)], [S(1, -0.6, 1.75, 4.6), S(1, -1.1, 1.7, 0)], 40, 0.12, 0.9);
+    ohold(sub('why', 'open'), 1, 0, 10, 6.4, 1.75, 42, 0.35, 0.85);
+    for (let i = 0; i < 5; i++) ohold(sub('why', 'f' + i), 1, ANG[i], ANG[i] + 12, 5.7, 1.7 + (i % 2) * 0.15);
+    const tdz = narrow ? 1.25 : 0;
+    hold(sub('why', 'today'), [S(1, scrX + 0.05, 1.95, 3.9 + tdz), S(1, scrX, 1.88, -0.45)], [S(1, scrX - 0.05, 1.93, 3.6 + tdz), S(1, scrX, 1.88, -0.45)], 40, 0.12, 0.9);
     hold(sub('why', 'commit'), [S(1, 0, 2.3, 7.6), S(1, 0, 1.7, 0)], [S(1, 0, 2.8, 8.4), S(1, 0, 1.8, 0)], 42, 0.25, 0.85);
     // المحطة ٣: المكتب الرقمي
     const Z = [V(3.6, 0, 1.4), V(3.4, 0, -2.4), V(0, 0, -0.6), V(-3.4, 0, -2.4), V(-3.6, 0, 1.4), V(0, 0, -5.0)];
@@ -1169,7 +1235,27 @@ export async function createStage({ canvas, assets, tier: tier0 = 1, onBoot }) {
     const t = b.p > a.p ? easeIO(clamp((p - a.p) / (b.p - a.p))) : 0;
     const ra = Math.hypot(a.pos.x, a.pos.z);
     const rb = Math.hypot(b.pos.x, b.pos.z);
-    if (ra > 2.5 && rb > 2.5 && Math.abs(ra - rb) < 4) {
+    if (a.piv && a.piv === b.piv) {
+      // دوران حول المحامي (أقصر قوس)
+      const c = a.piv;
+      const aa = Math.atan2(a.pos.x - c.x, a.pos.z - c.z);
+      let ab = Math.atan2(b.pos.x - c.x, b.pos.z - c.z);
+      while (ab - aa > Math.PI) ab -= Math.PI * 2;
+      while (ab - aa < -Math.PI) ab += Math.PI * 2;
+      const an = lerp(aa, ab, t);
+      const r = lerp(Math.hypot(a.pos.x - c.x, a.pos.z - c.z), Math.hypot(b.pos.x - c.x, b.pos.z - c.z), t);
+      out.pos.set(c.x + Math.sin(an) * r, lerp(a.pos.y, b.pos.y, t), c.z + Math.cos(an) * r);
+      // نقطة النظر تدور معها أيضاً
+      const ta = Math.atan2(a.tgt.x - c.x, a.tgt.z - c.z);
+      let tb = Math.atan2(b.tgt.x - c.x, b.tgt.z - c.z);
+      while (tb - ta > Math.PI) tb -= Math.PI * 2;
+      while (tb - ta < -Math.PI) tb += Math.PI * 2;
+      const tan = lerp(ta, tb, t);
+      const tr = lerp(Math.hypot(a.tgt.x - c.x, a.tgt.z - c.z), Math.hypot(b.tgt.x - c.x, b.tgt.z - c.z), t);
+      out.tgt.set(c.x + Math.sin(tan) * tr, lerp(a.tgt.y, b.tgt.y, t), c.z + Math.cos(tan) * tr);
+      out.fov = lerp(a.fov, b.fov, t);
+      return out;
+    } else if (ra > 2.5 && rb > 2.5 && Math.abs(ra - rb) < 4) {
       // حركة على مسار دائري حول مركز القاعة (dolly على المسار الذهبي)
       const aa = Math.atan2(a.pos.x, a.pos.z);
       let ab = Math.atan2(b.pos.x, b.pos.z);
@@ -1260,6 +1346,12 @@ export async function createStage({ canvas, assets, tier: tier0 = 1, onBoot }) {
     }
   }
 
+  // نقطة قصيرة واضحة: بلا التفاصيل بين القوسين
+  const shortPoint = (x) => String(x).replace(/\s*[(（][^)）]*[)）]\s*/g, ' ').trim();
+  const featurePoints = (x) => {
+    const parts = String(x).split(/[،؛:.]|, |; /).map((v) => v.trim()).filter((v) => v.length > 3);
+    return parts.slice(0, 4);
+  };
   function screen1Content(loc) {
     const C = CONTENT[lang];
     const S = C.services;
@@ -1271,6 +1363,7 @@ export async function createStage({ canvas, assets, tier: tier0 = 1, onBoot }) {
         mode: 'item',
         icon: it.icon,
         draw: (ctx) => SC.drawItem(ctx, lang, { kicker: S.title, title: it.name, text: it.def, bullets: it.includes, num: pad2(i + 1, lang) }),
+        cards: it.includes.slice(0, 4).map((x, j) => ({ num: digits(j + 1, lang), text: shortPoint(x) })),
       };
     }
     const active = loc.ch === 'services' && loc.sub === 'intro' ? Math.min(4, Math.floor(clamp((loc.subT - 0.3) / 0.6) * 5)) : -1;
@@ -1278,7 +1371,10 @@ export async function createStage({ canvas, assets, tier: tier0 = 1, onBoot }) {
       key: `${lang}:list:${active}`,
       mode: 'list',
       active,
+      cards: active >= 0 ? [{ icon: S.items[active].icon, text: S.items[active].name }] : null,
+      cardLayout: 'row',
       soft: true,
+      rowY: SC.LIST.y0 + Math.max(0, active) * SC.LIST.step,
       draw: (ctx) => SC.drawList(ctx, lang, { title: S.title, sub: C.brand.name, rows: S.items.map((x) => ({ icon: x.icon, text: x.name })), active }),
     };
   }
@@ -1293,6 +1389,7 @@ export async function createStage({ canvas, assets, tier: tier0 = 1, onBoot }) {
         mode: 'item',
         icon: f.icon,
         draw: (ctx) => SC.drawItem(ctx, lang, { kicker: W.title, title: f.name, text: f.text, bullets: [], num: pad2(i + 1, lang) }),
+        cards: featurePoints(f.text).map((x, j) => ({ num: digits(j + 1, lang), text: x })),
       };
     }
     if (loc.ch === 'why' && (loc.sub === 'today' || loc.sub === 'commit')) {
@@ -1304,11 +1401,16 @@ export async function createStage({ canvas, assets, tier: tier0 = 1, onBoot }) {
         draw: (ctx) => SC.drawToday(ctx, lang, { title: W.today.title, date: todayDate(lang), cards: W.today.cards, labels: W.today.status, count: today.count, pulse: today.pulse }),
       };
     }
+    const fa = loc.ch === 'why' && loc.sub === 'open' ? Math.min(4, Math.floor(clamp((loc.subT - 0.3) / 0.6) * 5)) : -1;
     return {
-      key: `${lang}:flist`,
+      key: `${lang}:flist:${fa}`,
       mode: 'list',
-      active: -1,
-      draw: (ctx) => SC.drawList(ctx, lang, { title: W.title, sub: W.opening, rows: W.features.map((x) => ({ icon: x.icon, text: x.name })), active: -1 }),
+      active: fa,
+      cards: fa >= 0 ? [{ icon: W.features[fa].icon, text: W.features[fa].name }] : null,
+      cardLayout: 'row',
+      soft: true,
+      rowY: SC.LIST.y0 + Math.max(0, fa) * SC.LIST.step,
+      draw: (ctx) => SC.drawList(ctx, lang, { title: W.title, sub: W.opening, rows: W.features.map((x) => ({ icon: x.icon, text: x.name })), active: fa }),
     };
   }
 
@@ -1340,6 +1442,7 @@ export async function createStage({ canvas, assets, tier: tier0 = 1, onBoot }) {
   function update(st) {
     const { p, t, dt, loc } = st;
     lang = st.lang;
+    if (KEYS.length && keysLang !== lang) KEYS = buildKeys(narrow);
     // ----- الكاميرا -----
     if (st.calm) {
       const anc = calmAnchor(p);
@@ -1423,7 +1526,9 @@ export async function createStage({ canvas, assets, tier: tier0 = 1, onBoot }) {
     // ----- المحطة ١ -----
     const vis1 = smooth(lerp(W.entry.p0, W.entry.p1, 0.62), W.entry.p1, p) * (1 - smooth(W.walk.p0, lerp(W.walk.p0, W.walk.p1, 0.45), p));
     const c1 = screen1Content(loc);
-    if (c1.soft && set1.screen.key && set1.screen.key.startsWith(`${lang}:list`)) set1.screen.redraw(c1.key, c1.draw);
+    if (c1.soft && set1.screen.key && set1.screen.key.startsWith(`${lang}:list`)) {
+      if (set1.screen.key !== c1.key) set1.screen.redraw(c1.key, c1.draw);
+    }
     else set1.screen.request(c1.key, c1.draw);
     updateSet(set1, vis1, c1, st, t, dt);
 
@@ -1440,7 +1545,9 @@ export async function createStage({ canvas, assets, tier: tier0 = 1, onBoot }) {
         if (set2.screen.key === c2.key) set2.screen.redraw(c2.key, c2.draw);
       }
     } else today.count = -1;
-    set2.screen.request(c2.key, c2.draw);
+    if (c2.soft && set2.screen.key && set2.screen.key.startsWith(`${lang}:flist`)) {
+      if (set2.screen.key !== c2.key) set2.screen.redraw(c2.key, c2.draw);
+    } else set2.screen.request(c2.key, c2.draw);
     updateSet(set2, vis2, c2, st, t, dt);
 
     // الشعاع: من المقدّم النشط
@@ -1458,7 +1565,14 @@ export async function createStage({ canvas, assets, tier: tier0 = 1, onBoot }) {
         const i = Math.max(0, today.count - 1);
         tl = rowLocal(act.screen, SC.TODAY.y0 + i * SC.TODAY.step + SC.TODAY.h / 2, rtl ? 0.84 : 0.16);
       } else tl = act.iconHolder.position.clone();
-      const target = act.screen.group.localToWorld(tl);
+      let target = act.screen.group.localToWorld(tl);
+      // يشير المحامي إلى أحدث بطاقة خرجت من الشاشة
+      const shown = act.cards.filter((c) => c.mesh.visible && c.on > 0.6);
+      if (shown.length) {
+        const c = shown[shown.length - 1];
+        // الحافة الأقرب للمحامي (يمين الكاميرا)
+        target = c.mesh.localToWorld(V(CARD_WW * 0.5 * (rtl ? 1 : -1), 0, 0.01));
+      }
       const d = target.clone().sub(tip);
       beam.position.copy(tip);
       beam.lookAt(target);
@@ -1515,6 +1629,14 @@ export async function createStage({ canvas, assets, tier: tier0 = 1, onBoot }) {
     }
   }
 
+  const wrapPI = (d) => {
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    return d;
+  };
+  const tmpDir = V();
+  const easeOutBack = (x) => 1 + 2.2 * Math.pow(x - 1, 3) + 1.2 * Math.pow(x - 1, 2);
+
   function updateSet(set, vis, content, st, t, dt) {
     set.screen.update(dt, t, vis, () => st.onBoot && st.onBoot());
     const pr = set.presenter;
@@ -1523,24 +1645,82 @@ export async function createStage({ canvas, assets, tier: tier0 = 1, onBoot }) {
     pr.uniforms.uReveal.value = lerp(-0.05, 1.12, smooth(0, 0.9, vis));
     pr.shadow.material.opacity = vis * 0.85;
     pr.group.visible = vis > 0.003;
-    // يواجه الكاميرا بانحراف لا يتجاوز ±١٥°
+    // المحامي يواجه عدسة الكاميرا، ومن الخلف يظهر ظهره، ومن الجانبين يستدير
     const to = camera.position.clone().sub(pr.group.position);
     const yawCam = Math.atan2(to.x, to.z);
-    let d = yawCam - set.baseYaw;
-    while (d > Math.PI) d -= Math.PI * 2;
-    while (d < -Math.PI) d += Math.PI * 2;
-    pr.group.rotation.y = set.baseYaw + clamp(d, -15 * DEG, 15 * DEG);
+    const phi = wrapPI(yawCam - set.baseYaw);
+    const sx = set.holo ? 1 : 0.4 + 0.6 * Math.pow(Math.abs(Math.cos(phi)), 0.8);
+    pr.group.rotation.y = yawCam;
+    const mir = lang === 'ar' ? 1 : -1;
+    pr.group.scale.x = sx * mir;
+    pr.uniforms.uBack.value = set.holo ? 0 : smooth(80 * DEG, 100 * DEG, Math.abs(phi));
+    // المنصة (الشاشة والبطاقات) تدور مع الزائر حول المحامي
+    // تتبع اتجاه نظر الكاميرا لتبقى الشاشة موازية للعدسة (قريبة أو بعيدة)
+    camera.getWorldDirection(tmpDir);
+    const yawView = Math.atan2(-tmpDir.x, -tmpDir.z);
+    set.rigYaw += wrapPI(yawView - set.rigYaw) * (1 - Math.exp(-dt * 8));
+    set.rig.rotation.y = set.rigYaw;
+    const sx_ = (narrow ? SCR_NARROW_X : SCR.x) * mir;
+    set.screen.group.position.x = sx_;
+    set.screen.group.rotation.y = 0.12 * mir;
+    if (set.screen.mirror) set.screen.mirror.position.x = sx_;
     // الأيقونة المجسّمة
     const rtl = lang === 'ar';
     setIcon(set, content.mode === 'item' && vis > 0.05 && !set.screen.pending ? content.icon : null, t);
     if (set.icon) {
-      set.iconHolder.position.set((rtl ? -0.3 : 0.3) * set.screen.w, 0, 0.28);
+      set.iconHolder.position.set((rtl ? -0.3 : 0.3) * set.screen.w, 0.05, 0.28);
       const age = clamp((t - set.icon.userData.born) / 0.9);
       const s = 0.62 * easeIO(age) * vis * smooth(0.5, 1, set.screen.uniforms.uBoot.value);
       set.icon.scale.setScalar(Math.max(0.0001, s));
       set.icon.rotation.y = Math.sin(t * 0.7) * 0.45;
       set.icon.position.y = Math.sin(t * 1.1) * 0.03;
     }
+    // ----- البطاقات المكبّرة -----
+    const cards = content.cards || null;
+    const ready = vis > 0.05 && !set.screen.pending && set.screen.key === content.key && set.screen.uniforms.uBoot.value > 0.55;
+    const ckey = cards ? `${content.key}:c` : null;
+    if (ready && ckey !== set.cardsKey) {
+      // أعِد الرسم فقط بعد انسحاب البطاقات السابقة
+      if (set.cards.every((c) => c.on < 0.05)) {
+        set.cardsKey = ckey;
+        set.cardsBorn = t;
+        set.cardsData = cards ? { layout: content.cardLayout, rowY: content.rowY } : null;
+        if (cards)
+          cards.slice(0, 4).forEach((cd, i) => {
+            SC.drawCard(set.cards[i].ctx, lang, cd);
+            set.cards[i].tex.needsUpdate = true;
+          });
+        set.cards.forEach((c, i) => (c.n = cards ? (i < cards.length ? 1 : 0) : 0));
+      }
+    }
+    const live = ready && ckey === set.cardsKey && set.cardsData;
+    const W2 = set.screen.w;
+    const H2 = set.screen.h;
+    set.cards.forEach((c, i) => {
+      const go = live && c.n && t - set.cardsBorn > 0.35 + i * 0.32;
+      c.on = clamp(c.on + (go ? dt * 1.6 : -dt * 3.5));
+      const vis_ = c.on > 0.001 && vis > 0.01;
+      c.mesh.visible = vis_;
+      if (!vis_ || !set.cardsData) return;
+      const e = easeOutBack(c.on);
+      let p0, p1, s1;
+      if (set.cardsData.layout === 'row') {
+        // صف القائمة النشط يخرج من مكانه مكبّراً نحو الزائر
+        const y = (0.5 - set.cardsData.rowY / SC.SH) * H2;
+        p0 = V(0, y, 0.02);
+        p1 = V(0, y, 0.75);
+        s1 = 1.45;
+      } else {
+        const cx = (rtl ? 0.16 : -0.16) * W2;
+        p0 = V(cx, -0.55, 0.02);
+        p1 = V(cx, -0.26 - i * 0.37, 0.62 + i * 0.04);
+        s1 = 1;
+      }
+      c.mesh.position.lerpVectors(p0, p1, e);
+      c.mesh.position.y += Math.sin(t * 1.3 + i) * 0.012 * c.on;
+      c.mesh.scale.setScalar(Math.max(0.001, lerp(0.35, s1, e)));
+      c.mat.opacity = smooth(0, 0.35, c.on) * vis;
+    });
   }
 
   function updateOffice(st, p, loc, t, dt) {

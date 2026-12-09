@@ -157,29 +157,88 @@ export function drawItem(ctx, lang, { kicker, title, text, bullets = [], num }) 
   ctx.stroke();
   ctx.setLineDash([]);
 
-  let y = 84;
+  let y = 90;
   ctx.fillStyle = HOLO;
-  ctx.font = fontFor(lang, 600, 22);
+  ctx.font = fontFor(lang, 600, 26);
   ctx.fillText(`${num ? num + ' · ' : ''}${kicker || ''}`, x0, y);
-  y += 58;
+  y += 78;
+  // العنوان الأساسي: كبير وواضح على الشاشة نفسها
   ctx.fillStyle = GOLD;
-  ctx.font = serifFor(lang, 700, title.length > 22 ? 40 : 48);
-  y = para(ctx, title, x0, y, colW, 56, 2);
-  y += 4;
+  ctx.shadowColor = 'rgba(227,200,135,0.45)';
+  ctx.shadowBlur = 18;
+  ctx.font = serifFor(lang, 700, title.length > 22 ? 54 : 66);
+  y = para(ctx, title, x0, y, colW, 76, 2);
+  ctx.shadowBlur = 0;
+  y += 8;
   ctx.fillStyle = IVORY;
-  ctx.font = fontFor(lang, 500, 26);
-  y = para(ctx, text, x0, y, colW, 40, 3);
-  y += 14;
-  ctx.font = fontFor(lang, 500, 22);
-  for (const b of bullets.slice(0, 4)) {
-    if (y > SH - 40) break;
-    ctx.fillStyle = GOLD2;
-    ctx.beginPath();
-    ctx.arc(rtl ? x0 - 6 : x0 + 6, y - 8, 5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = MUTED;
-    y = para(ctx, b, rtl ? x0 - 24 : x0 + 24, y, colW - 24, 32, 2);
-    y += 6;
+  ctx.font = fontFor(lang, 600, 30);
+  y = para(ctx, text, x0, y, colW, 46, 3);
+  // النقاط لا تُكتب هنا: تخرج من الشاشة بطاقاتٍ مكبّرة
+  if (bullets.length) {
+    ctx.fillStyle = 'rgba(124,180,255,0.75)';
+    ctx.font = fontFor(lang, 600, 22);
+    ctx.fillText('▾', x0, SH - 48);
+  }
+}
+
+// ---------------------------------------------------------------------
+// بطاقة نقطة تخرج من الشاشة مكبّرة (1024×CARD_H)
+// ---------------------------------------------------------------------
+export const CARD_W = 1024;
+export const CARD_H = 200;
+export function drawCard(ctx, lang, { num, text, icon }) {
+  const W = CARD_W;
+  const H = CARD_H;
+  const rtl = lang === 'ar';
+  ctx.clearRect(0, 0, W, H);
+  ctx.direction = rtl ? 'rtl' : 'ltr';
+  roundRect(ctx, 6, 6, W - 12, H - 12, 34);
+  const g = ctx.createLinearGradient(0, 0, W, 0);
+  g.addColorStop(rtl ? 1 : 0, 'rgba(36,30,14,0.95)');
+  g.addColorStop(rtl ? 0 : 1, 'rgba(8,19,43,0.94)');
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(227,200,135,0.95)';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  // الرقم أو الأيقونة داخل دائرة ذهبية
+  const cx = rtl ? W - 100 : 100;
+  ctx.beginPath();
+  ctx.arc(cx, H / 2, 58, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(201,164,92,0.22)';
+  ctx.fill();
+  ctx.strokeStyle = GOLD;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  if (icon) drawIcon(ctx, icon, cx, H / 2, 62, GOLD, 2.2);
+  else {
+    ctx.fillStyle = GOLD;
+    ctx.font = fontFor(lang, 700, 52);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(num, cx, H / 2 + 4);
+  }
+  ctx.textAlign = 'start';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#ffffff';
+  const x0 = rtl ? W - 190 : 190;
+  const maxW = W - 230;
+  let size = 50;
+  ctx.font = fontFor(lang, 700, size);
+  // سطر واحد إن أمكن، وإلا سطران بخط أصغر
+  while (size > 36 && ctx.measureText(text).width > maxW) {
+    size -= 2;
+    ctx.font = fontFor(lang, 700, size);
+  }
+  if (ctx.measureText(text).width <= maxW) ctx.fillText(text, x0, H / 2 + size * 0.36);
+  else {
+    const lines = wrapLines(ctx, text, maxW).slice(0, 2);
+    const lh = size * 1.3;
+    let y = H / 2 - lh / 2 + size * 0.36;
+    for (const l of lines) {
+      ctx.fillText(l, x0, y);
+      y += lh;
+    }
   }
 }
 
