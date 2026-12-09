@@ -37,6 +37,9 @@ function copyAssets() {
   const fontSrc = path.join(root, 'node_modules/@fontsource/ibm-plex-sans-arabic/files');
   copyDir(fontSrc, path.join(dist, 'fonts'), (n) => /-(arabic|latin)-(400|500|600)-normal\.woff2$/.test(n));
   fs.copyFileSync(path.join(root, 'node_modules/@fontsource/ibm-plex-sans-arabic/LICENSE'), path.join(dist, 'fonts', 'OFL-LICENSE.txt'));
+  // شعار المكتب لترويسة المستندات المطبوعة (تقرؤه العملية الرئيسية)
+  fs.mkdirSync(path.join(dist, 'brand'), { recursive: true });
+  fs.copyFileSync(path.join(root, 'src/renderer/assets/brand/emblem.png'), path.join(dist, 'brand', 'emblem.png'));
   const pdfjs = path.join(root, 'node_modules/pdfjs-dist');
   for (const sub of ['cmaps', 'standard_fonts', 'wasm']) copyDir(path.join(pdfjs, sub), path.join(dist, 'renderer', 'pdfjs', sub));
   if (fs.existsSync(path.join(root, 'resources/icon.png'))) fs.copyFileSync(path.join(root, 'resources/icon.png'), path.join(dist, 'icon.png'));

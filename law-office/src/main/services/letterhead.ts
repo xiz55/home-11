@@ -3,7 +3,22 @@
 import type { Ctx } from '../context';
 import { escapeHtml as e } from '../../shared/text';
 import { readSetting } from './settings';
-import { EMBLEM_DATA_URL } from './emblemData';
+import fs from 'node:fs';
+import path from 'node:path';
+
+// الشعار يُقرأ من ملف الصورة (لا يُضمَّن نصًا في الشيفرة)
+let emblem: string | null = null;
+export function loadEmblem(file: string) {
+  try {
+    emblem = `data:image/png;base64,${fs.readFileSync(file).toString('base64')}`;
+  } catch {
+    emblem = null;
+  }
+}
+function emblemUrl(): string {
+  if (emblem === null) loadEmblem(path.join(process.cwd(), 'src', 'renderer', 'assets', 'brand', 'emblem.png'));
+  return emblem ?? '';
+}
 
 export function defaultLetterhead(ctx: Ctx) {
   const name = readSetting(ctx.db, 'office.name');
@@ -11,6 +26,7 @@ export function defaultLetterhead(ctx: Ctx) {
   const phone = readSetting(ctx.db, 'office.phone');
   const email = readSetting(ctx.db, 'office.email');
   const address = readSetting(ctx.db, 'office.address');
+  const EMBLEM_DATA_URL = emblemUrl();
   const header = `<div class="dlh-head">
   <img class="dlh-logo" src="${EMBLEM_DATA_URL}" alt="">
   <div class="dlh-title">

@@ -10,6 +10,7 @@ import type { Platform } from './context';
 import { setRuntime } from './runtime';
 import { takeDueReminders } from './services/reminders';
 import { loadReportFonts } from './services/reports';
+import { loadEmblem } from './services/letterhead';
 import { readSetting } from './services/settings';
 import { autoSnapshot } from './services/backup';
 import { CloudService, type SecretStore } from '../sync/cloudService';
@@ -620,6 +621,7 @@ app.whenReady().then(() => {
     customDataDir: !!customDir,
   });
   loadReportFonts(path.join(__dirname, '..', 'fonts'));
+  loadEmblem(path.join(__dirname, '..', 'brand', 'emblem.png'));
   try {
     core = new AppCore(dataDir, platformFor(() => mainWindow), () => new Date(), { extractWorkerFile: path.join(__dirname, 'extract-worker.mjs').replace(`app.asar${path.sep}`, `app.asar.unpacked${path.sep}`) });
     core.onLocked = (key) => {
