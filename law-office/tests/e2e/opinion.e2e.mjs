@@ -36,7 +36,7 @@ describe('الاستشارة المكتوبة بالنموذج', () => {
     const m = modal(win);
     assert.equal(await m.getByRole('textbox', { name: /^الوقائع/ }).inputValue(), 'وقائع خيالية للاختبار.');
     assert.equal(await m.getByRole('textbox', { name: /الموضوع المراد/ }).inputValue(), 'فسخ عقد إيجار');
-    await m.getByLabel('نوع القضية').selectOption('تجارية');
+    await m.getByLabel(/نوع الاستشارة/).selectOption('تجارية');
     await m.getByRole('button', { name: 'نظام المعاملات المدنية' }).click();
     await m.getByRole('button', { name: 'حفظ' }).click();
     await m.getByText('اكتب الرأي القانوني').waitFor();

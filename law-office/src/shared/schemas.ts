@@ -711,6 +711,17 @@ export const structuredOpinion = z.object({
   opinion: z.string().trim().max(50000).nullish(),
   recommendations: z.string().trim().max(20000).nullish(),
   disclaimer: z.boolean().default(true),
+  // النموذج الموسع (أقسام الاستشارة المفصلة) — كلها اختيارية؛ الأقسام الفارغة لا تُطبع
+  summary: z.string().trim().max(20000).nullish(),
+  documents: z.array(z.object({ name: z.string().trim().max(300), status: z.string().trim().max(120).nullish(), note: z.string().trim().max(1000).nullish() })).max(60).default([]),
+  issues: z.array(z.string().trim().max(2000)).max(30).default([]),
+  lawRefs: z.array(z.object({ law: z.string().trim().max(200), article: z.string().trim().max(120).nullish(), note: z.string().trim().max(2000).nullish() })).max(60).default([]),
+  analysis: z.array(z.string().trim().max(50000)).max(30).default([]),
+  risks: z.array(z.object({ risk: z.string().trim().max(1000), level: z.string().trim().max(40).nullish(), note: z.string().trim().max(2000).nullish() })).max(40).default([]),
+  alternatives: z.array(z.object({ option: z.string().trim().max(1000), pros: z.string().trim().max(2000).nullish(), cons: z.string().trim().max(2000).nullish() })).max(20).default([]),
+  plan: z.array(z.object({ step: z.string().trim().max(1000), when: z.string().trim().max(200).nullish(), owner: z.string().trim().max(200).nullish() })).max(40).default([]),
+  exposure: z.array(z.object({ item: z.string().trim().max(1000), amount: z.string().trim().max(100).nullish(), direction: z.string().trim().max(20).nullish() })).max(30).default([]),
+  reservations: z.string().trim().max(20000).nullish(),
 });
 export type StructuredOpinion = z.infer<typeof structuredOpinion>;
 export const opinionInput = z.object({

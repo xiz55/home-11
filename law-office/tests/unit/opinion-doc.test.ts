@@ -28,9 +28,35 @@ describe('الاستشارة المكتوبة بالنموذج', () => {
   it('2) المعاينة: الترويسة والرقم المرجعي والتاريخان وطالب الاستشارة والأقسام ومكان التوقيع والختم', async () => {
     const g = await call(core, s, 'consultations.get', { id: cid });
     const p = await call(core, s, 'opinions.preview', { id: g.opinions[0].id });
-    for (const t of ['استشارة قانونية مكتوبة', g.consultation.refNo, 'طالب استشارة خيالي', 'تجارية', '28 جمادى الآخرة 1448 هـ', 'الوقائع', 'المسائل محل الاستشارة', 'نظام المعاملات المدنية', 'الرأي القانوني', 'رأي معدل', 'التوصيات', 'الختم', 'المحامي / المحامي الخيالي', 'لا تُعد حكمًا قضائيًا'])
+    for (const t of ['استشارة قانونية مكتوبة', g.consultation.refNo, 'الجهة الطالبة', 'طالب استشارة خيالي', 'تجارية', '28 جمادى الآخرة 1448 هـ', 'أولًا:', 'الوقائع', 'المسائل القانونية محل الاستشارة', 'نظام المعاملات المدنية', 'الرأي القانوني', 'رأي معدل', 'التوصيات', 'الختم', 'المحامي / المحامي الخيالي', 'لا تُعد حكمًا قضائيًا'])
       expect(p.html, t).toContain(t);
     expect(p.hasLetterhead).toBe(false);
+  });
+
+  it('2b) النموذج الموسع: الملخص والمستندات والمسائل وتحليل كل مسألة والمخاطر والبدائل والخطة والتقدير المالي والتحفظات — بالترقيم', async () => {
+    const st = {
+      caseType: 'عمالية', subject: 'فصل تعسفي', summary: 'ملخص خيالي', facts: 'وقائع خيالية',
+      documents: [{ name: 'عقد العمل', status: 'صورة', note: 'غير موقّع من الطرفين' }],
+      issues: ['هل الفصل مشروع؟', 'ما التعويض المستحق؟'],
+      laws: [], lawRefs: [{ law: 'نظام العمل', article: '77', note: 'التعويض عن الإنهاء لسبب غير مشروع' }],
+      analysis: ['تحليل المسألة الأولى', 'تحليل المسألة الثانية'], opinion: 'الفصل غير مشروع.',
+      risks: [{ risk: 'ضعف إثبات الأجر', level: 'عالية', note: 'طلب كشف حساب' }],
+      alternatives: [{ option: 'التسوية الودية', pros: 'أسرع', cons: 'مبلغ أقل' }],
+      plan: [{ step: 'رفع الدعوى', when: 'خلال أسبوعين', owner: 'المكتب' }],
+      exposure: [{ item: 'تعويض المادة 77', amount: '30,000', direction: 'لصالحك' }],
+      recommendations: 'توصية خيالية', reservations: 'تحفظ خيالي', disclaimer: false,
+    };
+    const r = await call(core, s, 'opinions.create', { consultationId: cid, title: 'استشارة قانونية', opinionDate: '2026-12-08', authorName: null, body: null, documentId: null, status: 'draft', structured: st });
+    const p = await call(core, s, 'opinions.preview', { id: r.id });
+    const order = ['أولًا:</span> الملخص التنفيذي', 'ثانيًا:</span> الوقائع', 'ثالثًا:</span> المستندات محل الدراسة', 'رابعًا:</span> المسائل القانونية', 'خامسًا:</span> الإطار النظامي', 'سادسًا:</span> التحليل القانوني', 'سابعًا:</span> الرأي القانوني', 'ثامنًا:</span> المخاطر', 'تاسعًا:</span> البدائل', 'عاشرًا:</span> خطة العمل', 'حادي عشر:</span> التقدير المالي', 'ثاني عشر:</span> التوصيات', 'ثالث عشر:</span> التحفظات'];
+    let at = 0;
+    for (const t of order) {
+      const i = p.html.indexOf(t);
+      expect(i, t).toBeGreaterThan(at);
+      at = i;
+    }
+    for (const t of ['المسألة الأولى: هل الفصل مشروع؟', 'تحليل المسألة الثانية', 'class="lvl hi">عالية', '30,000', 'لصالحك', 'غير موقّع من الطرفين']) expect(p.html, t).toContain(t);
+    expect(p.html).not.toContain('لا تُعد حكمًا قضائيًا');
   });
 
   it('3) استشارة دون نص لا تُطبع', async () => {

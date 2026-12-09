@@ -686,3 +686,15 @@ table.data td.col-menu, table.data th.col-menu { width: 52px; padding-inline: 4p
 tr.total-row td { font-weight: 700; background: var(--head-bg); }
 .partners-edit td { padding: 6px; }
 .opinion-preview iframe { height: 3369px; margin-bottom: -1280px; }
+/* نموذج الاستشارة المكتوبة */
+.op-sec { border: 1px solid var(--border); border-radius: var(--r-card); background: var(--surface); }
+.op-sec > summary { cursor: pointer; padding: 10px 14px; font-weight: 700; color: var(--primary); list-style: none; display: flex; align-items: center; gap: 8px; }
+.op-sec > summary::-webkit-details-marker { display: none; }
+.op-sec[open] > summary { border-bottom: 1px solid var(--border); background: var(--head-bg); border-radius: var(--r-card) var(--r-card) 0 0; }
+.op-sec > .form-grid { padding: 12px 14px; }
+.op-n { display: inline-grid; place-items: center; min-width: 26px; height: 26px; border-radius: 13px; background: var(--primary); color: #fff; font-size: 13px; }
+.rows-table { min-width: 0; }
+.rows-table td { padding: 4px; vertical-align: top; }
+.rows-table th.wide { width: 40%; }
+.rows-table .textarea, .rows-table .select { min-height: 38px; height: auto; padding: 6px 8px; }
+.grow { flex: 1; }

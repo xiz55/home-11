@@ -832,15 +832,26 @@ function validateOpinionDoc(ctx: Ctx, consultationId: string, documentId: string
 /** نص الاستشارة المنظمة (يُحفظ في «النص» ليظهر في البحث والنسخ السابقة) */
 export function composeOpinionBody(st: StructuredOpinionT): string {
   const sec = (h: string, t: string | null | undefined) => (t && t.trim() ? `${h}:\n${t.trim()}` : '');
+  const list = (h: string, rows: string[]) => (rows.length ? `${h}:\n${rows.map((r, i) => `${i + 1}- ${r}`).join('\n')}` : '');
   return [
-    st.caseType ? `نوع القضية: ${st.caseType}` : '',
+    st.caseType ? `نوع الاستشارة: ${st.caseType}` : '',
     sec('موضوع الاستشارة', st.subject),
+    sec('الملخص التنفيذي', st.summary),
     sec('الوقائع', st.facts),
+    list('المستندات', (st.documents ?? []).filter((d) => d.name).map((d) => [d.name, d.status, d.note].filter(Boolean).join(' — '))),
+    list('المسائل القانونية', (st.issues ?? []).filter(Boolean)),
     sec('المسائل محل الاستشارة', st.questions),
     st.laws?.length ? `الأنظمة ذات العلاقة: ${st.laws.join('، ')}` : '',
+    list('الإطار النظامي', (st.lawRefs ?? []).filter((l) => l.law).map((l) => [l.law, l.article, l.note].filter(Boolean).join(' — '))),
     sec('السند النظامي', st.legalBasis),
+    list('التحليل القانوني', (st.analysis ?? []).filter(Boolean)),
     sec('الرأي القانوني', st.opinion),
+    list('المخاطر', (st.risks ?? []).filter((r) => r.risk).map((r) => [r.risk, r.level, r.note].filter(Boolean).join(' — '))),
+    list('البدائل', (st.alternatives ?? []).filter((r) => r.option).map((r) => [r.option, r.pros && `المزايا: ${r.pros}`, r.cons && `العيوب: ${r.cons}`].filter(Boolean).join(' — '))),
+    list('خطة العمل', (st.plan ?? []).filter((r) => r.step).map((r) => [r.step, r.when, r.owner].filter(Boolean).join(' — '))),
+    list('التقدير المالي للتعرض', (st.exposure ?? []).filter((r) => r.item).map((r) => [r.item, r.amount, r.direction].filter(Boolean).join(' — '))),
     sec('التوصيات', st.recommendations),
+    sec('التحفظات والافتراضات', st.reservations),
   ]
     .filter(Boolean)
     .join('\n\n');
