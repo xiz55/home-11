@@ -860,6 +860,12 @@ CREATE INDEX idx_income_date ON income_entries(entry_date);
     // الاستشارة المكتوبة بنموذج منظم (نوع القضية، الموضوع، الوقائع، السند النظامي، الرأي، التوصيات) — JSON
     sql: `ALTER TABLE consultation_opinions ADD COLUMN structured TEXT;`,
   },
+  {
+    version: 9,
+    name: 'fee contract document',
+    // نص عقد الأتعاب المطبوع (الأطراف، التمهيد، النطاق، الأقساط، البنود) — JSON
+    sql: `ALTER TABLE contracts ADD COLUMN doc TEXT;`,
+  },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

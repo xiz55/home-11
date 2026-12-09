@@ -32,6 +32,7 @@ import * as deletion from '../services/deletion';
 import * as receipts from '../services/receipts';
 import * as partners from '../services/partners';
 import * as opinionDoc from '../services/opinionDoc';
+import * as contractDoc from '../services/contractDoc';
 import { riyadhToUtcIso } from '../../shared/dates';
 import { syncEnabled } from '../../sync/engine';
 import { getState as syncState } from '../../sync/local';
@@ -325,6 +326,12 @@ export const REGISTRY = {
   'contracts.get': def('user', byId, (ctx, i) => finance.getContract(ctx, i)),
   'contracts.create': def('user', S.contractInput, (ctx, i) => finance.createContract(ctx, i)),
   'contracts.update': def('user', S.contractUpdateInput, (ctx, i) => finance.updateContract(ctx, i)),
+  'contractDoc.get': def('user', z.object({ contractId: S.id }), (ctx, i) => contractDoc.getContractDoc(ctx, i), { passive: true }),
+  'contractDoc.defaults': def('user', z.object({ clientId: S.optId }), (ctx, i) => contractDoc.contractDocDefaults(ctx, i), { passive: true }),
+  'contractDoc.save': def('user', z.object({ contractId: S.id, doc: S.contractDoc }), (ctx, i) => contractDoc.saveContractDoc(ctx, i)),
+  'contractDoc.create': def('user', z.object({ clientId: S.id, title: z.string().trim().min(1, 'اكتب عنوان العقد').max(250), caseIds: z.array(S.id).max(50).default([]), doc: S.contractDoc }), (ctx, i) => contractDoc.createContractFromDoc(ctx, i)),
+  'contractDoc.preview': def('user', z.object({ contractId: S.id }), (ctx, i) => contractDoc.contractDocOutput(ctx, { contractId: i.contractId, action: 'preview' }), { passive: true }),
+  'contractDoc.output': def('user', z.object({ contractId: S.id, action: z.enum(['print', 'pdf']) }), (ctx, i) => contractDoc.contractDocOutput(ctx, i)),
   'feeItems.save': def('user', S.feeItemInput, (ctx, i) => finance.saveFeeItem(ctx, i)),
   'payments.list': def('user', z.object({ contractId: S.optId, clientId: S.optId }).default({}), (ctx, i) => finance.listPayments(ctx, i)),
   'payments.create': def('user', S.paymentInput, (ctx, i) => finance.createPayment(ctx, i)),

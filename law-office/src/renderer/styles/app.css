@@ -698,3 +698,6 @@ tr.total-row td { font-weight: 700; background: var(--head-bg); }
 .rows-table th.wide { width: 40%; }
 .rows-table .textarea, .rows-table .select { min-height: 38px; height: auto; padding: 6px 8px; }
 .grow { flex: 1; }
+.gen-box { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; border: 1px dashed var(--border-strong); border-radius: var(--r-control); background: var(--bg); }
+.gen-box label { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
+.gen-box .input { width: 130px; height: 36px; }

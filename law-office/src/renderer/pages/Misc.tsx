@@ -16,6 +16,7 @@ import { optsFrom } from '../forms/common';
 import type { MethodOutput } from '../../main/ipc/registry';
 import { RowMenu, menuColumn } from '../components/RowMenu';
 import { ReceiptModal } from '../forms/receipt';
+import { ContractDocForm, ContractPrintModal } from '../forms/contractDoc';
 
 export function TasksPage() {
   const [sp] = useSearchParams();
@@ -210,6 +211,8 @@ export function FeesPage() {
   const expenses = useApi(() => api('expenses.list', {}), []);
   const [modal, setModal] = useState<null | 'contract' | 'payment' | 'expense'>(null);
   const [receipt, setReceipt] = useState<string | null>(null);
+  const [docNew, setDocNew] = useState(false);
+  const [docView, setDocView] = useState<string | null>(null);
   const navigate = useNavigate();
   if (office.error) return <ErrorBox error={office.error} />;
   return (
@@ -222,7 +225,8 @@ export function FeesPage() {
         {can('fees.manage') && (
           <div className="btn-group">
             <Button variant="primary" icon={<Banknote />} onClick={() => setModal('payment')}>تسجيل دفعة</Button>
-            <Button icon={<ScrollText />} onClick={() => setModal('contract')}>إضافة عقد</Button>
+            <Button variant="gold" icon={<ScrollText />} onClick={() => setDocNew(true)}>إضافة عقد أتعاب (نموذج)</Button>
+            <Button onClick={() => setModal('contract')}>تسجيل عقد دون نموذج</Button>
             <Button onClick={() => setModal('expense')}>تسجيل مصروف</Button>
           </div>
         )}
@@ -250,6 +254,7 @@ export function FeesPage() {
               { key: 'p', header: 'المدفوع', sortValue: (r) => r.totals?.paid ?? 0, render: (r) => <Ltr>{fmtAmount(r.totals?.paid ?? 0)}</Ltr> },
               { key: 'r', header: 'المتبقي', sortValue: (r) => r.totals?.remaining ?? 0, render: (r) => <Ltr>{fmtAmount(r.totals?.remaining ?? 0)}</Ltr> },
               { key: 's', header: 'الحالة', render: (r) => <StatusBadge map={CONTRACT_STATUSES} value={r.status} /> },
+              { key: 'doc', header: '', render: (r) => <Button size="sm" icon={<Printer />} onClick={(e) => { e.stopPropagation(); setDocView(r.id); }}>العقد المطبوع</Button> },
             ]}
           />
         </Card>
@@ -290,6 +295,8 @@ export function FeesPage() {
       {modal === 'payment' && <PaymentForm onClose={() => setModal(null)} />}
       {modal === 'expense' && <ExpenseForm onClose={() => setModal(null)} />}
       {receipt && <ReceiptModal paymentId={receipt} onClose={() => setReceipt(null)} />}
+      {docNew && <ContractDocForm onClose={() => setDocNew(false)} onSaved={(id) => setDocView(id)} />}
+      {docView && <ContractPrintModal contractId={docView} onClose={() => setDocView(null)} />}
     </div>
   );
 }

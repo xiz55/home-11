@@ -549,6 +549,20 @@ export const contractInput = z.object({
   caseIds: z.array(id).max(500).default([]),
 });
 export const contractUpdateInput = contractInput.extend({ id });
+/** نص عقد الأتعاب المطبوع */
+export const contractDoc = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'تاريخ غير صالح'),
+  party1: z.object({ name: z.string().trim().max(300), license: z.string().trim().max(60).nullish(), rep: z.string().trim().max(300).nullish(), mobile: z.string().trim().max(40).nullish() }),
+  party2: z.object({ name: z.string().trim().min(1, 'اسم الطرف الثاني مطلوب').max(300), nationality: z.string().trim().max(80).nullish(), idLabel: z.string().trim().max(80).nullish(), idNumber: z.string().trim().max(40).nullish(), mobile: z.string().trim().max(40).nullish(), extra: z.string().trim().max(500).nullish() }),
+  preamble: z.string().trim().max(5000).nullish(),
+  scope: z.string().trim().min(1, 'اكتب نطاق العقد').max(20000),
+  total: z.number().int().min(0).max(1e13),
+  feeType: z.string().trim().max(120).default('مبلغًا مقطوعًا'),
+  installments: z.array(z.object({ label: z.string().trim().max(120), amount: z.number().int().min(0).max(1e13), due: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish() })).max(60).default([]),
+  feeTerms: z.string().trim().max(5000).nullish(),
+  clauses: z.array(z.string().trim().max(10000)).max(30).default([]),
+});
+export type ContractDoc = z.infer<typeof contractDoc>;
 export const feeItemInput = z.object({
   id: optId,
   contractId: id,
