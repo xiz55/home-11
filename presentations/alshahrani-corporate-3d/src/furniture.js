@@ -2,6 +2,49 @@
 // كل القطع بالمتر، والواجهة الأمامية نحو +z.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+// دمج قطعة أثاث ثابتة: شبكة واحدة لكل خامة (عدد رسم أقل بكثير)
+const KEEP = new Set(['position', 'normal', 'uv']);
+function bake(group) {
+  group.updateMatrixWorld(true);
+  const inv = group.matrixWorld.clone().invert();
+  const buckets = new Map();
+  const kept = [];
+  group.traverse((m) => {
+    if (!m.isMesh) return;
+    if (m.isInstancedMesh || m.userData.keep) {
+      kept.push(m);
+      return;
+    }
+    let g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+    for (const k of Object.keys(g.attributes)) if (!KEEP.has(k)) g.deleteAttribute(k);
+    if (!g.attributes.uv) return;
+    g.applyMatrix4(inv.clone().multiply(m.matrixWorld));
+    const key = m.material.uuid;
+    if (!buckets.has(key)) buckets.set(key, { mat: m.material, list: [], cast: m.castShadow, recv: m.receiveShadow, order: m.renderOrder });
+    buckets.get(key).list.push(g);
+  });
+  const out = new THREE.Group();
+  for (const b of buckets.values()) {
+    const merged = mergeGeometries(b.list, false);
+    b.list.forEach((g) => g.dispose());
+    const mesh = new THREE.Mesh(merged, b.mat);
+    mesh.castShadow = b.cast;
+    mesh.receiveShadow = b.recv;
+    mesh.renderOrder = b.order;
+    out.add(mesh);
+  }
+  for (const m of kept) {
+    m.updateMatrixWorld(true);
+    const mm = inv.clone().multiply(m.matrixWorld);
+    m.parent.remove(m);
+    mm.decompose(m.position, m.quaternion, m.scale);
+    out.add(m);
+  }
+  out.userData = { ...group.userData };
+  return out;
+}
 
 // ---------------------------------------------------------------------
 // ضوضاء بسيطة للخامات
@@ -173,7 +216,7 @@ export function createFurniture({ emblemTex = null, shadowTex = null } = {}) {
   };
   W.walnut.map.repeat.set(1, 1);
 
-  const box = (w, h, d, mat, r = 0.012) => new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2.1, h / 2.1, d / 2.1)), mat);
+  const box = (w, h, d, mat, r = 0.012) => new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.1, h / 2.1, d / 2.1)), mat);
   const cyl = (rt, rb, h, mat, seg = 24) => new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat);
   const at = (m, x, y, z, rx = 0, ry = 0, rz = 0) => {
     m.position.set(x, y, z);
@@ -181,8 +224,13 @@ export function createFurniture({ emblemTex = null, shadowTex = null } = {}) {
     return m;
   };
   // ظل تلامس ناعم تحت القطعة
+  const contactMats = new Map();
+  const contactMat = (o) => {
+    if (!contactMats.has(o)) contactMats.set(o, new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: o, depthWrite: false }));
+    return contactMats.get(o);
+  };
   const contact = (w, d, o = 0.6) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: o, depthWrite: false }));
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), contactMat(o));
     m.rotation.x = -Math.PI / 2;
     m.position.y = 0.006;
     m.renderOrder = 1;
@@ -199,7 +247,7 @@ export function createFurniture({ emblemTex = null, shadowTex = null } = {}) {
     return s;
   };
   const slab = (shape, h, mat, bevel = 0.012) => {
-    const g = new THREE.ExtrudeGeometry(shape, { depth: h - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 40 });
+    const g = new THREE.ExtrudeGeometry(shape, { depth: h - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 24 });
     g.rotateX(-Math.PI / 2);
     g.translate(0, bevel, 0);
     // UV من الإحداثيات بالمتر
@@ -210,7 +258,21 @@ export function createFurniture({ emblemTex = null, shadowTex = null } = {}) {
   };
 
   // ------------------------------------------------- كرسي جلد تنفيذي
-  function chair({ high = true, tan = false } = {}) {
+  const chairCache = new Map();
+  function chair(opts = {}) {
+    const key = `${opts.high !== false}:${!!opts.tan}`;
+    if (!chairCache.has(key)) chairCache.set(key, bake(chairRaw(opts)));
+    const tpl = chairCache.get(key);
+    const g = new THREE.Group();
+    tpl.children.forEach((m) => {
+      const c = new THREE.Mesh(m.geometry, m.material);
+      c.castShadow = m.castShadow;
+      c.renderOrder = m.renderOrder;
+      g.add(c);
+    });
+    return g;
+  }
+  function chairRaw({ high = true, tan = false } = {}) {
     const g = new THREE.Group();
     const L = tan ? W.leatherTan : W.leather;
     // القاعدة الخماسية والعجلات
@@ -337,6 +399,7 @@ export function createFurniture({ emblemTex = null, shadowTex = null } = {}) {
     mon.add(at(box(0.62, 0.38, 0.025, W.blackMetal, 0.01), 0, 0.3, 0));
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.585, 0.345), monitorTex ? new THREE.MeshBasicMaterial({ map: monitorTex, toneMapped: false }) : W.screenOff);
     scr.position.set(0, 0.3, 0.0135);
+    scr.userData.keep = true;
     mon.add(scr);
     mon.add(at(box(0.04, 0.16, 0.03, W.chrome, 0.01), 0, 0.08, -0.03));
     mon.add(at(box(0.22, 0.012, 0.16, W.chrome, 0.005), 0, 0.006, -0.02));
@@ -370,7 +433,7 @@ export function createFurniture({ emblemTex = null, shadowTex = null } = {}) {
     for (let k = 0; k <= shelves; k++) g.add(at(box(w - 0.06, 0.03, dep - 0.02, W.walnut, 0.008), 0, 0.06 + k * step, 0));
     // الكتب: مثيلات بألوان جلدية وأشرطة ذهبية
     const cols = [0x1c2a52, 0x5a1a1f, 0x1f3a2c, 0x6b4a2a, 0x2a2a30, 0x3a2a4a];
-    const bookG = new RoundedBoxGeometry(1, 1, 1, 2, 0.06);
+    const bookG = new THREE.BoxGeometry(1, 1, 1);
     const bookM = new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.05 });
     const N = shelves * 26;
     const books = new THREE.InstancedMesh(bookG, bookM, N);
@@ -463,5 +526,19 @@ export function createFurniture({ emblemTex = null, shadowTex = null } = {}) {
     return g;
   }
 
-  return { W, chair, conferenceTable, receptionDesk, execDesk, bookshelf, judgeBench, lectern, rug, pendant, plant, contact };
+  const B = (fn) => (...a) => bake(fn(...a));
+  return {
+    W,
+    chair,
+    conferenceTable: B(conferenceTable),
+    receptionDesk: B(receptionDesk),
+    execDesk: B(execDesk),
+    bookshelf: B(bookshelf),
+    judgeBench: B(judgeBench),
+    lectern: B(lectern),
+    rug,
+    pendant: B(pendant),
+    plant: B(plant),
+    contact,
+  };
 }

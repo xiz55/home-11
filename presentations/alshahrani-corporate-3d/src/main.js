@@ -180,6 +180,7 @@ async function boot() {
   try {
     const { createStage } = await import('./stage.js');
     stage = await createStage({ canvas: $('#stage'), assets: ASSETS, tier });
+    if (/[?&]debug\b/.test(location.search)) window.__stage = stage;
   } catch (e) {
     console.error(e);
     return goStatic();

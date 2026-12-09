@@ -638,7 +638,7 @@ export async function createStage({ canvas, assets, tier: tier0 = 1, onBoot }) {
   centerLight.position.set(0, 4, 0);
   scene.add(centerLight);
   // إضاءة المكتب الرقمي: بقعة دافئة فوق طاولة الاجتماعات + إضاءة ملء
-  const offSpot = new THREE.SpotLight(0xffe0b0, 0, 9, 0.75, 0.55, 1.2);
+  const offSpot = new THREE.SpotLight(0xffe0b0, 0, 10, 0.75, 0.55, 2);
   offSpot.position.copy(ST[2].local(0, 4.2, -0.4));
   offSpot.target.position.copy(ST[2].local(0, 0, -0.6));
   scene.add(offSpot, offSpot.target);
@@ -647,10 +647,14 @@ export async function createStage({ canvas, assets, tier: tier0 = 1, onBoot }) {
     renderer.shadowMap.type = THREE.PCFShadowMap;
     offSpot.castShadow = true;
     offSpot.shadow.mapSize.set(1024, 1024);
-    offSpot.shadow.bias = -0.0004;
-    offSpot.shadow.radius = 4;
+    offSpot.shadow.bias = -0.0002;
+    offSpot.shadow.normalBias = 0.02;
+    offSpot.shadow.radius = 3;
+    offSpot.shadow.focus = 0.95;
+    // الأثاث ثابت: تُرسم خريطة الظل مرة واحدة ثم تُجمَّد
+    offSpot.shadow.autoUpdate = false;
   }
-  const offFill = new THREE.PointLight(0xfff0d8, 0, 13, 1.3);
+  const offFill = new THREE.PointLight(0xfff0d8, 0, 14, 2);
   offFill.position.copy(ST[2].local(0, 3.2, 2.6));
   scene.add(offFill);
 
@@ -1013,6 +1017,7 @@ export async function createStage({ canvas, assets, tier: tier0 = 1, onBoot }) {
         add(wrap, st.x, 0, st.z, st.ry + (CONFIG.seated.yawOffset || 0));
         st.figure = wrap;
       });
+      o.shadowDone = false;
     });
     // الملف الذهبي
     const file = new THREE.Group();
@@ -1755,6 +1760,9 @@ export async function createStage({ canvas, assets, tier: tier0 = 1, onBoot }) {
     return d;
   };
   const tmpDir = V();
+  const tmpTo = V();
+  const cP0 = V();
+  const cP1 = V();
   const easeOutBack = (x) => 1 + 2.2 * Math.pow(x - 1, 3) + 1.2 * Math.pow(x - 1, 2);
 
   function updateSet(set, vis, content, st, t, dt) {
@@ -1766,7 +1774,7 @@ export async function createStage({ canvas, assets, tier: tier0 = 1, onBoot }) {
     pr.shadow.material.opacity = vis * 0.85;
     pr.group.visible = vis > 0.003;
     // المحامي يواجه عدسة الكاميرا، ومن الخلف يظهر ظهره، ومن الجانبين يستدير
-    const to = camera.position.clone().sub(pr.group.position);
+    const to = tmpTo.copy(camera.position).sub(pr.group.position);
     const yawCam = Math.atan2(to.x, to.z);
     const phi = wrapPI(yawCam - set.baseYaw);
     const sx = set.holo ? 1 : 0.4 + 0.6 * Math.pow(Math.abs(Math.cos(phi)), 0.8);
@@ -1831,17 +1839,19 @@ export async function createStage({ canvas, assets, tier: tier0 = 1, onBoot }) {
       c.mesh.visible = vis_;
       if (!vis_ || !set.cardsData) return;
       const e = easeOutBack(c.on);
-      let p0, p1, s1;
+      const p0 = cP0;
+      const p1 = cP1;
+      let s1;
       if (set.cardsData.layout === 'row') {
         // صف القائمة النشط يخرج من مكانه مكبّراً نحو الزائر
         const y = (0.5 - set.cardsData.rowY / SC.SH) * H2;
-        p0 = V(0, y, 0.02);
-        p1 = V(0, y, 0.75);
+        p0.set(0, y, 0.02);
+        p1.set(0, y, 0.75);
         s1 = 1.45;
       } else {
         const cx = (rtl ? 0.16 : -0.16) * W2;
-        p0 = V(cx, -0.55, 0.02);
-        p1 = V(cx, -0.26 - i * 0.37, 0.62 + i * 0.04);
+        p0.set(cx, -0.55, 0.02);
+        p1.set(cx, -0.26 - i * 0.37, 0.62 + i * 0.04);
         s1 = 1;
       }
       c.mesh.position.lerpVectors(p0, p1, e);
@@ -1856,8 +1866,12 @@ export async function createStage({ canvas, assets, tier: tier0 = 1, onBoot }) {
     const W = CH.byId;
     const vis = smooth(W.how.p0 - 0.004, W.how.p0 + 0.012, p) * (1 - smooth(W.team.p0 + 0.004, W.team.subSpans[0].p1, p));
     o.root.visible = vis > 0.003;
-    offSpot.intensity = vis * 38;
-    offFill.intensity = vis * 9;
+    offSpot.intensity = vis * 150;
+    offFill.intensity = vis * 70;
+    if (vis > 0.003 && !o.shadowDone) {
+      offSpot.shadow.needsUpdate = true;
+      o.shadowDone = true;
+    }
     if (!o.root.visible) return;
     let step = -1;
     let stepT = 0;
@@ -1962,7 +1976,16 @@ export async function createStage({ canvas, assets, tier: tier0 = 1, onBoot }) {
     }
     if (!teamSet) teamSet = buildTeam();
     if (!plansSet) plansSet = buildPlans();
+    // تجميع الشيدرات مسبقاً حتى لا يتوقف العرض عند أول ظهور للمكتب
+    if (renderer.compileAsync && !precompiled) {
+      precompiled = true;
+      const vis = [office.root, teamSet.root, plansSet.root].filter(Boolean).map((r) => [r, r.visible]);
+      vis.forEach(([r]) => (r.visible = true));
+      renderer.compileAsync(scene, camera).catch(() => {});
+      vis.forEach(([r, v]) => (r.visible = v));
+    }
   }
+  let precompiled = false;
 
   function render() {
     if (composer) composer.render();
