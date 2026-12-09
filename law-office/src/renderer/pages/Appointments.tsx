@@ -1,7 +1,7 @@
 // قسم «الاستشارات والاجتماعات»: مستقل عن القضايا، بقائمة وتقويم وملف مستقل لكل استشارة واجتماع.
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Banknote, CalendarClock, CheckCircle2, FilePlus2, FileText, Link2, ListChecks, Pencil, Plus, Printer, MessagesSquare, Users, PenLine, Send, Undo2, Eye, FileDown } from 'lucide-react';
+import { Banknote, CalendarClock, CheckCircle2, FilePlus2, FileText, Link2, ListChecks, Pencil, Plus, Printer, MessagesSquare, Users, PenLine, Send, Undo2, Eye, FileDown, ScrollText } from 'lucide-react';
 import { Alert, Badge, Button, Card, DataTable, Empty, ErrorBox, KV, Loading, Modal, StatusBadge, Tabs, Checkbox, toast, Ltr } from '../components/ui';
 import { api, invalidate } from '../lib/api';
 import { useApi, useDebounced } from '../lib/hooks';
@@ -13,7 +13,7 @@ import { DocumentAttachForm, type DocDefaults } from '../forms/docs';
 import { ReasonForm } from '../forms/litigation';
 import { optsFrom } from '../forms/common';
 import { ConsultationForm, DeliveryForm, ItemToTaskForm, LinkCaseForm, MeetingForm, MeetingItemForm, OpinionForm, ServiceTxnForm } from '../forms/appointments';
-import { StructuredOpinionForm, OpinionPrintModal } from '../forms/opinion';
+import { StructuredOpinionForm, ShortOpinionForm, OpinionPrintModal, opinionVariant } from '../forms/opinion';
 import { APPT_METHODS, CONSULT_STATUSES, MEETING_ITEM_KINDS, MEETING_STATUSES, OPINION_STATUSES, PAY_STATUSES, SVC_TXN_KINDS, TASK_STATUSES
 , CLIENT_KINDS } from '../../shared/constants';
 import { fmtAmount } from '../../shared/money';
@@ -311,7 +311,7 @@ export function ConsultationPage() {
   const [modal, setModal] = useState<null | 'edit' | 'doc' | 'opinion' | 'pay' | 'print' | 'link' | 'meeting'>(null);
   const [attach, setAttach] = useState<DocDefaults | null>(null);
   const [opinionEdit, setOpinionEdit] = useState<MethodOutput<'consultations.get'>['opinions'][number] | null>(null);
-  const [structNew, setStructNew] = useState(false);
+  const [structNew, setStructNew] = useState<null | 'short' | 'detailed'>(null);
   const [printOp, setPrintOp] = useState<string | null>(null);
   const [deliver, setDeliver] = useState<MethodOutput<'consultations.get'>['opinions'][number] | null>(null);
   const [voidTx, setVoidTx] = useState<string | null>(null);
@@ -440,7 +440,8 @@ export function ConsultationPage() {
             {manage && (
               <div>
                 <div className="row">
-                  <Button variant="primary" icon={<PenLine />} onClick={() => setStructNew(true)}>كتابة الاستشارة (النموذج)</Button>
+                  <Button variant="primary" icon={<PenLine />} onClick={() => setStructNew('short')}>استشارة مختصرة</Button>
+                  <Button variant="primary" icon={<ScrollText />} onClick={() => setStructNew('detailed')}>استشارة مفصلة</Button>
                   <Button variant="ghost" onClick={() => setModal('opinion')}>نص حر أو رفع ملف</Button>
                 </div>
               </div>
@@ -594,8 +595,9 @@ export function ConsultationPage() {
       </div>
       {modal === 'edit' && <ConsultationForm initial={c} onClose={() => setModal(null)} />}
       {modal === 'opinion' && <OpinionForm consultationId={c.id} refNo={c.refNo} docs={docs} onClose={() => setModal(null)} />}
-      {opinionEdit && (opinionEdit.structured ? <StructuredOpinionForm consultation={c} initial={opinionEdit} onClose={() => setOpinionEdit(null)} /> : <OpinionForm consultationId={c.id} refNo={c.refNo} initial={opinionEdit} docs={docs} onClose={() => setOpinionEdit(null)} />)}
-      {structNew && <StructuredOpinionForm consultation={c} onClose={() => setStructNew(false)} />}
+      {opinionEdit && (opinionEdit.structured ? (opinionVariant(opinionEdit.structured) === 'detailed' ? <StructuredOpinionForm consultation={c} initial={opinionEdit} onClose={() => setOpinionEdit(null)} /> : <ShortOpinionForm consultation={c} initial={opinionEdit} onClose={() => setOpinionEdit(null)} />) : <OpinionForm consultationId={c.id} refNo={c.refNo} initial={opinionEdit} docs={docs} onClose={() => setOpinionEdit(null)} />)}
+      {structNew === 'detailed' && <StructuredOpinionForm consultation={c} onClose={() => setStructNew(null)} />}
+      {structNew === 'short' && <ShortOpinionForm consultation={c} onClose={() => setStructNew(null)} />}
       {printOp && <OpinionPrintModal opinionId={printOp} onClose={() => setPrintOp(null)} />}
       {deliver && <DeliveryForm opinion={deliver} consultationId={c.id} refNo={c.refNo} docs={docs} onClose={() => setDeliver(null)} />}
       {modal === 'pay' && <ServiceTxnForm consultationId={c.id} onClose={() => setModal(null)} />}

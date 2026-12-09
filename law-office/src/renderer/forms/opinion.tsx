@@ -31,6 +31,87 @@ export const COMMON_LAWS = [
   'نظام المحاماة',
 ];
 
+/** الاستشارة المختصرة (النموذج السابق) */
+export function ShortOpinionForm({ consultation: c, initial, onClose }: { consultation: Consultation; initial?: Opinion; onClose: () => void }) {
+  const { state, lookup } = useSession();
+  const st = initial?.structured;
+  const f = useForm({
+    title: initial?.title ?? 'استشارة قانونية مكتوبة',
+    opinionDate: initial?.opinionDate ?? todayRiyadh(),
+    authorName: initial?.authorName ?? state?.user?.displayName ?? '',
+    status: (initial && initial.status !== 'delivered' ? initial.status : 'draft') as string,
+    caseType: st?.caseType ?? c.category ?? '',
+    subject: st?.subject ?? c.title ?? '',
+    facts: st?.facts ?? c.description ?? '',
+    questions: st?.questions ?? c.questions ?? '',
+    laws: st?.laws ?? ([] as string[]),
+    otherLaws: '',
+    legalBasis: st?.legalBasis ?? '',
+    opinion: st?.opinion ?? '',
+    recommendations: st?.recommendations ?? '',
+    disclaimer: st?.disclaimer ?? true,
+    note: '',
+  });
+  const v = f.values;
+  const caseTypes = [...new Set([...lookup('case_types'), ...lookup('consultation_categories')])];
+  const allLaws = [...new Set([...COMMON_LAWS, ...v.laws])];
+  const toggleLaw = (l: string) => f.set('laws', v.laws.includes(l) ? v.laws.filter((x) => x !== l) : [...v.laws, l]);
+  return (
+    <FormModal
+      title={initial ? `نسخة معدلة: ${initial.title}` : 'استشارة مختصرة'}
+      size="wide"
+      onClose={onClose}
+      dirty={f.dirty}
+      submitLabel={initial ? 'حفظ نسخة معدلة' : 'حفظ'}
+      onSubmit={async () => {
+        if (!v.opinion.trim()) return void f.setErrors({ opinion: 'اكتب الرأي القانوني' });
+        const extra = v.otherLaws.split(/[،,\n]/).map((x) => x.trim()).filter(Boolean);
+        const structured = { variant: 'short' as const, caseType: v.caseType || null, subject: v.subject || null, facts: v.facts || null, questions: v.questions || null, laws: [...v.laws, ...extra], legalBasis: v.legalBasis || null, opinion: v.opinion || null, recommendations: v.recommendations || null, disclaimer: v.disclaimer };
+        const base = { title: v.title, opinionDate: v.opinionDate || null, authorName: v.authorName || null, body: null, documentId: initial?.documentId ?? null, status: v.status as never, structured };
+        try {
+          if (initial) await api('opinions.update', { ...base, id: initial.id, note: v.note || null, baseRevision: initial.revision });
+          else await api('opinions.create', { ...base, consultationId: c.id });
+          invalidate();
+          toast.success('حُفظت الاستشارة المكتوبة — يمكنك الآن معاينتها وطباعتها');
+          onClose();
+        } catch (e) {
+          if (e instanceof ApiError) f.setErrors(e.fields);
+          toast.error(e);
+        }
+      }}
+    >
+      <div className="form-grid opinion-form">
+        <TextInput className="full" label="عنوان الاستشارة" required {...f.bind('title')} onChange={(x) => f.set('title', x)} />
+        <Select label="نوع القضية" value={v.caseType} onChange={(x) => f.set('caseType', x)} placeholder="— اختر —" options={caseTypes.map((x) => ({ value: x, label: x }))} />
+        <DateInput label="تاريخ الاستشارة" {...f.bind('opinionDate')} onChange={(x) => f.set('opinionDate', x)} />
+        <TextInput label="معدّ الاستشارة (المحامي)" {...f.bind('authorName')} onChange={(x) => f.set('authorName', x)} />
+        <Select label="الحالة" options={[{ value: 'draft', label: 'مسودة' }, { value: 'review', label: 'قيد المراجعة' }, { value: 'approved', label: 'معتمدة داخليًا' }]} value={v.status} onChange={(x) => f.set('status', x)} />
+        <TextInput className="full" label="الموضوع المراد الاستشارة فيه" {...f.bind('subject')} onChange={(x) => f.set('subject', x)} />
+        <TextArea className="full" label="الوقائع" rows={4} {...f.bind('facts')} onChange={(x) => f.set('facts', x)} hint="ملخص ما عرضه طالب الاستشارة والمستندات المقدمة" />
+        <TextArea className="full" label="المسائل محل الاستشارة (الأسئلة)" rows={3} {...f.bind('questions')} onChange={(x) => f.set('questions', x)} />
+        <div className="field full">
+          <label>الأنظمة ذات العلاقة</label>
+          <div className="recipients">
+            {allLaws.map((l) => (
+              <button type="button" key={l} className={`chip-toggle ${v.laws.includes(l) ? 'on' : ''}`} aria-pressed={v.laws.includes(l)} onClick={() => toggleLaw(l)}>
+                {l}
+              </button>
+            ))}
+          </div>
+          <input className="input" style={{ marginTop: 8 }} placeholder="أنظمة أو لوائح أخرى (افصل بينها بفاصلة)" aria-label="أنظمة أخرى" value={v.otherLaws} onChange={(e) => f.set('otherLaws', e.target.value)} />
+        </div>
+        <TextArea className="full" label="السند النظامي (المواد والنصوص)" rows={4} {...f.bind('legalBasis')} onChange={(x) => f.set('legalBasis', x)} />
+        <TextArea className="full" tall label="الرأي القانوني" required rows={8} {...f.bind('opinion')} onChange={(x) => f.set('opinion', x)} />
+        <TextArea className="full" label="التوصيات" rows={3} {...f.bind('recommendations')} onChange={(x) => f.set('recommendations', x)} />
+        <div className="full">
+          <Checkbox label="إضافة عبارة إخلاء المسؤولية في آخر الاستشارة" checked={v.disclaimer} onChange={(x) => f.set('disclaimer', x)} />
+        </div>
+        {initial && <TextInput className="full" label="ملاحظة على هذه النسخة" {...f.bind('note')} onChange={(x) => f.set('note', x)} />}
+      </div>
+    </FormModal>
+  );
+}
+
 type Col = { key: string; label: string; options?: string[]; wide?: boolean };
 /** جدول صفوف قابلة للإضافة والحذف (المستندات، الإطار النظامي، المخاطر…) */
 function RowsEditor({ label, cols, rows, onChange, addLabel }: { label: string; cols: Col[]; rows: Record<string, string>[]; onChange: (r: Record<string, string>[]) => void; addLabel: string }) {
@@ -123,7 +204,7 @@ export function StructuredOpinionForm({ consultation: c, initial, onClose }: { c
   const clean = (rows: Record<string, string>[], key: string) => rows.filter((r) => (r[key] ?? '').trim());
   return (
     <FormModal
-      title={initial ? `نسخة معدلة: ${initial.title}` : 'الاستشارة المكتوبة'}
+      title={initial ? `نسخة معدلة: ${initial.title}` : 'استشارة مفصلة'}
       size="wide"
       onClose={onClose}
       dirty={f.dirty}
@@ -133,6 +214,7 @@ export function StructuredOpinionForm({ consultation: c, initial, onClose }: { c
         const issues = v.issues.map((x) => x.trim());
         const keep = issues.map((x, i) => (x ? i : -1)).filter((i) => i >= 0);
         const structured = {
+          variant: 'detailed' as const,
           caseType: v.caseType || null,
           subject: v.subject || null,
           summary: v.summary || null,
@@ -292,4 +374,11 @@ export function OpinionPrintModal({ opinionId, onClose }: { opinionId: string; o
       )}
     </Modal>
   );
+}
+
+/** نوع الاستشارة المحفوظة: مختصرة أو مفصلة */
+export function opinionVariant(st: Opinion['structured']): 'short' | 'detailed' {
+  if (!st) return 'short';
+  if (st.variant) return st.variant;
+  return st.summary || st.issues?.length || st.documents?.length || st.lawRefs?.length || st.risks?.length || st.analysis?.some(Boolean) ? 'detailed' : 'short';
 }

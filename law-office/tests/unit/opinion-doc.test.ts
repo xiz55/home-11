@@ -28,7 +28,9 @@ describe('الاستشارة المكتوبة بالنموذج', () => {
   it('2) المعاينة: الترويسة والرقم المرجعي والتاريخان وطالب الاستشارة والأقسام ومكان التوقيع والختم', async () => {
     const g = await call(core, s, 'consultations.get', { id: cid });
     const p = await call(core, s, 'opinions.preview', { id: g.opinions[0].id });
-    for (const t of ['استشارة قانونية مكتوبة', g.consultation.refNo, 'الجهة الطالبة', 'طالب استشارة خيالي', 'تجارية', '28 جمادى الآخرة 1448 هـ', 'أولًا:', 'الوقائع', 'المسائل القانونية محل الاستشارة', 'نظام المعاملات المدنية', 'الرأي القانوني', 'رأي معدل', 'التوصيات', 'الختم', 'المحامي / المحامي الخيالي', 'لا تُعد حكمًا قضائيًا'])
+    // المختصرة (النموذج السابق): عناوين بسيطة دون ترقيم
+    expect(p.html).not.toContain('أولًا:');
+    for (const t of ['استشارة قانونية مكتوبة', g.consultation.refNo, 'طالب الاستشارة', 'طالب استشارة خيالي', 'تجارية', '28 جمادى الآخرة 1448 هـ', 'class="simple">الوقائع', 'المسائل محل الاستشارة', 'نظام المعاملات المدنية', 'الرأي القانوني', 'رأي معدل', 'التوصيات', 'الختم', 'المحامي / المحامي الخيالي', 'لا تُعد حكمًا قضائيًا'])
       expect(p.html, t).toContain(t);
     expect(p.hasLetterhead).toBe(false);
   });
@@ -44,7 +46,7 @@ describe('الاستشارة المكتوبة بالنموذج', () => {
       alternatives: [{ option: 'التسوية الودية', pros: 'أسرع', cons: 'مبلغ أقل' }],
       plan: [{ step: 'رفع الدعوى', when: 'خلال أسبوعين', owner: 'المكتب' }],
       exposure: [{ item: 'تعويض المادة 77', amount: '30,000', direction: 'لصالحك' }],
-      recommendations: 'توصية خيالية', reservations: 'تحفظ خيالي', disclaimer: false,
+      recommendations: 'توصية خيالية', reservations: 'تحفظ خيالي', disclaimer: false, variant: 'detailed',
     };
     const r = await call(core, s, 'opinions.create', { consultationId: cid, title: 'استشارة قانونية', opinionDate: '2026-12-08', authorName: null, body: null, documentId: null, status: 'draft', structured: st });
     const p = await call(core, s, 'opinions.preview', { id: r.id });

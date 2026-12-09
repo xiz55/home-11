@@ -30,8 +30,24 @@ export function opinionHtml(ctx: Ctx, input: { id: string }) {
   const tbl = (heads: string[], rows: (string | null | undefined)[][]) =>
     rows.length ? `<table class="grid"><thead><tr>${heads.map((h) => `<th>${e(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${para(c) || '—'}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '';
   const lvl = (l: string | null | undefined) => (l ? `<span class="lvl ${/عال/.test(l) ? 'hi' : /متوسط/.test(l) ? 'md' : 'lo'}">${e(l)}</span>` : '—');
+  const detailed = !!st && (st.variant ? st.variant === 'detailed' : !!(st.summary || st.issues?.length || st.documents?.length || st.lawRefs?.length || st.risks?.length || st.analysis?.some(Boolean)));
+  // المختصرة: عناوين بسيطة دون ترقيم (النموذج السابق)
+  const ssec = (title: string, body: string) => (body ? `<section class="sec"><h2 class="simple">${e(title)}</h2><div class="txt">${body}</div></section>` : '');
   let content = '';
-  if (st) {
+  if (st && !detailed) {
+    content = [
+      ssec('موضوع الاستشارة', para(st.subject || c.title)),
+      ssec('الوقائع', para(st.facts)),
+      ssec('المسائل محل الاستشارة', para(st.questions)),
+      st.laws?.length ? ssec('الأنظمة ذات العلاقة', `<ul class="laws">${st.laws.map((l) => `<li>${e(l)}</li>`).join('')}</ul>`) : '',
+      ssec('السند النظامي', para(st.legalBasis)),
+      ssec('الرأي القانوني', para(st.opinion)),
+      ssec('التوصيات', para(st.recommendations)),
+      st.disclaimer
+        ? `<p class="disc">هذه الاستشارة مبنية على الوقائع والمستندات المقدمة من طالب الاستشارة حتى تاريخها، وعلى الأنظمة السارية وقت إعدادها، ولا تُعد حكمًا قضائيًا. ويتغير الرأي بتغير الوقائع أو ظهور مستندات جديدة.</p>`
+        : '',
+    ].join('');
+  } else if (st) {
     const docs = (st.documents ?? []).filter((d) => d.name);
     const issues = (st.issues ?? []).filter(Boolean);
     const refs = (st.lawRefs ?? []).filter((l) => l.law);
@@ -88,6 +104,7 @@ h1 { text-align: center; font-size: 19pt; margin: 0 0 4mm; }
 .sec { margin: 0 0 5mm; }
 h2 { font-size: 12.5pt; margin: 0 0 2mm; color: #fff; background: #2A3925; padding: 1.2mm 3mm; border-radius: 1mm; break-after: avoid; page-break-after: avoid; }
 h2 span { color: #E6CF9E; }
+h2.simple { color: #2A3925; background: none; border-radius: 0; padding: 0 0 1mm; border-bottom: 1px solid #D4D1C4; font-size: 13pt; }
 h3 { font-size: 11.5pt; margin: 2mm 0 1mm; color: #2A3925; }
 .issue { margin-bottom: 3mm; padding-inline-start: 3mm; border-inline-start: 2px solid #B8954F; }
 ol.issues { margin: 0; padding-inline-start: 6mm; }
@@ -111,9 +128,9 @@ ${lh ? `<div class="lh"><img src="${lh}" alt=""></div>` : `${dl!.decor}<div clas
 <table class="page"><thead><tr><td>${dl ? dl.header : ''}</td></tr></thead><tfoot><tr><td></td></tr></tfoot><tbody><tr><td class="body">
 <h1>${e(o.title)}</h1>
 <table class="meta">
-  <tr><th>الرقم المرجعي</th><td style="white-space:nowrap"><bdi dir="ltr">${e(c.refNo)}</bdi></td><th>تاريخ الإصدار</th><td><bdi dir="ltr">${e(fmtDate(date))}</bdi> م — ${e(hijriOf(date))}</td></tr>
-  <tr><th>الجهة الطالبة</th><td>${e(c.clientName ?? '—')}</td><th>نوع الاستشارة</th><td>${e(st?.caseType || c.category || '—')}</td></tr>
-  ${st?.subject || c.title ? `<tr><th>الموضوع</th><td colspan="3">${e(st?.subject || c.title)}</td></tr>` : ''}
+  <tr><th>الرقم المرجعي</th><td style="white-space:nowrap"><bdi dir="ltr">${e(c.refNo)}</bdi></td><th>${detailed ? 'تاريخ الإصدار' : 'التاريخ'}</th><td><bdi dir="ltr">${e(fmtDate(date))}</bdi> م — ${e(hijriOf(date))}</td></tr>
+  <tr><th>${detailed ? 'الجهة الطالبة' : 'طالب الاستشارة'}</th><td>${e(c.clientName ?? '—')}</td><th>${detailed ? 'نوع الاستشارة' : 'نوع القضية'}</th><td>${e(st?.caseType || c.category || '—')}</td></tr>
+  ${detailed && (st?.subject || c.title) ? `<tr><th>الموضوع</th><td colspan="3">${e(st?.subject || c.title)}</td></tr>` : ''}
 </table>
 ${content}
 <div class="sign">

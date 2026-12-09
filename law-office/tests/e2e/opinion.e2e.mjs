@@ -32,11 +32,11 @@ describe('الاستشارة المكتوبة بالنموذج', () => {
   it('1. النموذج: نوع القضية والأنظمة اختيارًا، والوقائع تُعبأ من الاستشارة، والرأي مطلوب', async () => {
     const { win } = A;
     await win.evaluate((i) => (location.hash = '#/appointments/consultations/' + i + '?tab=opinion'), cid);
-    await win.getByRole('button', { name: 'كتابة الاستشارة (النموذج)' }).click();
+    await win.getByRole('button', { name: 'استشارة مختصرة' }).click();
     const m = modal(win);
     assert.equal(await m.getByRole('textbox', { name: /^الوقائع/ }).inputValue(), 'وقائع خيالية للاختبار.');
     assert.equal(await m.getByRole('textbox', { name: /الموضوع المراد/ }).inputValue(), 'فسخ عقد إيجار');
-    await m.getByLabel(/نوع الاستشارة/).selectOption('تجارية');
+    await m.getByLabel('نوع القضية').selectOption('تجارية');
     await m.getByRole('button', { name: 'نظام المعاملات المدنية' }).click();
     await m.getByRole('button', { name: 'حفظ' }).click();
     await m.getByText('اكتب الرأي القانوني').waitFor();
@@ -59,6 +59,25 @@ describe('الاستشارة المكتوبة بالنموذج', () => {
     await win.getByRole('button', { name: 'حفظ PDF' }).click();
     await win.getByText('حُفظت الاستشارة PDF').waitFor();
     assert.ok(fs.statSync(pdf).size > 5000);
+    await modal(win).getByRole('button', { name: 'إغلاق', exact: true }).last().click();
+  });
+
+  it('3. «استشارة مفصلة»: أقسام النموذج المفصل، وتُطبع بالترقيم (أولًا، ثانيًا…)', async () => {
+    const { win } = A;
+    await win.getByRole('button', { name: 'استشارة مفصلة' }).click();
+    const m = modal(win);
+    await m.getByText('المستندات محل الدراسة').waitFor();
+    await m.getByText('التقدير المالي للتعرض').waitFor();
+    await m.getByRole('textbox', { name: /الملخص التنفيذي/ }).fill('ملخص خيالي');
+    await m.getByRole('textbox', { name: /^الرأي القانوني/ }).fill('رأي مفصل خيالي.');
+    await shot(win, 'opinion-detailed-form');
+    await m.getByRole('button', { name: 'حفظ' }).click();
+    await m.waitFor({ state: 'detached' });
+    await win.getByRole('button', { name: 'معاينة وطباعة' }).last().click();
+    const frame = win.frameLocator('.opinion-preview iframe');
+    await frame.getByText('رأي مفصل خيالي.').waitFor();
+    await frame.getByText('الملخص التنفيذي').waitFor();
+    await frame.getByText('أولًا:').waitFor();
     await modal(win).getByRole('button', { name: 'إغلاق', exact: true }).last().click();
   });
 });

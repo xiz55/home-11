@@ -702,6 +702,8 @@ export const serviceTxnInput = z.object({
 });
 /** نموذج الاستشارة المكتوبة المنظم */
 export const structuredOpinion = z.object({
+  /** المختصرة (النموذج السابق) أو المفصلة (الملخص، المستندات، المسائل، التحليل، المخاطر…) */
+  variant: z.enum(['short', 'detailed']).nullish(),
   caseType: z.string().trim().max(120).nullish(),
   subject: z.string().trim().max(500).nullish(),
   facts: z.string().trim().max(50000).nullish(),
