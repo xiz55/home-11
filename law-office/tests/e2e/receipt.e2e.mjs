@@ -20,6 +20,7 @@ describe('سند الاستلام والتاريخ الهجري', () => {
     await win.getByRole('checkbox').check();
     await win.getByRole('button', { name: 'متابعة' }).click();
     await win.getByRole('heading', { name: /مرحبًا/ }).waitFor();
+    assert.equal((await invoke(win, 'settings.update', { 'office.crNo': '7000000001' })).ok, true);
     const c = (await invoke(win, 'clients.create', { kind: 'individual', name: 'عميل خيالي', phone: '0500000123' })).data;
     const k = (await invoke(win, 'contracts.create', { clientId: c.id, kind: 'fee', title: 'أتعاب خيالية', scope: 'نطاق خيالي', feeType: 'fixed', fixedAmount: 500000, caseIds: [] })).data;
     assert.equal((await invoke(win, 'payments.create', { contractId: k.id, amount: 50000, paidOn: '2026-12-02', method: 'نقدًا' })).ok, true);

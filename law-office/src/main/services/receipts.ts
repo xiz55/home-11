@@ -13,6 +13,7 @@ import { listPayments } from './finance';
 import { reportFontCssText } from './reports';
 import { logActivity } from './activity';
 import { defaultLetterhead } from './letterhead';
+import { officeStamp } from './stamp';
 
 /** يستخرج أكبر صورة JPEG من ملف PDF (ورق المكتب المصدَّر من Word يكون صورة صفحة كاملة). */
 export function jpegFromPdf(buf: Buffer): Buffer | null {
@@ -96,6 +97,7 @@ export function receiptHtml(ctx: Ctx, input: { id: string }) {
   const p = raw ? listPayments(ctx, { clientId: raw.client_id }).find((x) => x.id === input.id) : null;
   if (!p) throw notFound('الدفعة');
   if (p.voided) throw new AppError('VALIDATION', 'هذه الدفعة ملغاة؛ لا يُصدر لها سند استلام.');
+  const stamp = officeStamp(ctx);
   const c = ctx.db.get<{ name: string; id_type: string | null; id_number: string | null }>('SELECT name, id_type, id_number FROM clients WHERE id = ?', [p.clientId])!;
   const office = readSetting(ctx.db, 'office.name');
   const license = readSetting(ctx.db, 'office.license');
@@ -123,7 +125,7 @@ export function receiptHtml(ctx: Ctx, input: { id: string }) {
     </table>
     <div class="sign">
       <div><div class="l">المستلم</div><div class="line"></div><div class="l2">الاسم والتوقيع</div></div>
-      <div><div class="l">الختم</div><div class="stamp"></div></div>
+      <div><div class="l">الختم</div>${stamp ? `<div class="stamp has">${stamp}</div>` : '<div class="stamp"></div>'}</div>
     </div>
   </div>
 </section>`;
@@ -158,6 +160,7 @@ td { background: rgba(255, 255, 255, 0.85); line-height: 1.8; }
 .sign .line { width: 70mm; border-bottom: 1px dashed #646D5F; }
 .sign .l2 { color: #646D5F; font-size: 9.5pt; margin-top: 2mm; }
 .sign .stamp { width: 38mm; height: 38mm; border: 1px dashed #B5B1A2; border-radius: 50%; margin-top: -10mm; }
+.stamp.has { border: none; border-radius: 0; } .stamp.has svg { width: 100%; height: 100%; transform: rotate(-6deg); }
 </style></head><body>${copy('نسخة العميل')}${copy('نسخة المكتب')}</body></html>`;
   return { html, no, hasLetterhead: !!lh };
 }

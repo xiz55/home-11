@@ -31,6 +31,7 @@ import * as perf from '../services/performance';
 import * as deletion from '../services/deletion';
 import * as receipts from '../services/receipts';
 import * as webExport from '../services/webExport';
+import * as stamp from '../services/stamp';
 import * as partners from '../services/partners';
 import * as opinionDoc from '../services/opinionDoc';
 import * as contractDoc from '../services/contractDoc';
@@ -412,6 +413,15 @@ export const REGISTRY = {
   'webFile.contract': def('user', z.object({ contractId: S.id }), (ctx, i) => webExport.contractFile(ctx, i)),
   'webFile.report': def('user', S.reportInput, (ctx, i) => webExport.reportFile(ctx, i)),
   'webFile.officeReport': def('user', S.officeReportInput.and(z.object({ format: z.enum(['pdf', 'xlsx']) })), (ctx, i) => webExport.officeReportFile(ctx, i)),
+  'stamp.preview': def(
+    'owner',
+    z.object({ top: z.string().max(80), bottom: z.string().max(80), crNo: z.string().max(40), color: z.enum(['navy', 'gold', 'ink']) }),
+    (ctx, i) => {
+      const d = stamp.stampOptions(ctx, true)!;
+      return { html: stamp.stampPreviewHtml({ top: i.top.trim() || d.top, bottom: i.bottom.trim() || d.bottom, crNo: i.crNo.trim(), color: i.color }, reports.reportFontCssText()) };
+    },
+    { passive: true },
+  ),
   'settings.uploadLetterhead': def('owner', z.object({ bytes: z.instanceof(Uint8Array) }), (ctx, i) => receipts.uploadLetterhead(ctx, i)),
   'receipts.output': def('user', z.object({ id: S.id, action: z.enum(['print', 'pdf']) }), (ctx, i) => receipts.receiptOutput(ctx, i)),
   'settings.pickLetterhead': def('owner', empty, (ctx) => receipts.pickLetterhead(ctx)),

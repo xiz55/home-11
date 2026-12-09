@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { FolderOpen, HardDriveDownload, HardDriveUpload, KeyRound, Plus, ShieldCheck, UserPlus, Pencil, Users, PlugZap, Ban, FileArchive } from 'lucide-react';
-import { Alert, Badge, Button, Card, Checkbox, Collapsible, DataTable, ErrorBox, KV, Loading, Modal, StatusBadge, Tabs, TextArea, TextInput, confirmAsync, toast, Ltr } from '../components/ui';
+import { Alert, Badge, Button, Card, Checkbox, Collapsible, DataTable, ErrorBox, KV, Loading, Modal, Select, StatusBadge, Tabs, TextArea, TextInput, confirmAsync, toast, Ltr } from '../components/ui';
 import { ApiError, api, invalidate } from '../lib/api';
 import { useApi, useForm } from '../lib/hooks';
 import { useSession, useOs } from '../lib/session';
@@ -70,6 +70,7 @@ function OfficeTab() {
   return (
     <div className="stack g3">
       <OfficeForm initial={q.data as Record<string, unknown>} onSaved={() => void refresh()} />
+      <StampCard initial={q.data as Record<string, unknown>} />
       <LetterheadCard initial={((q.data as Record<string, unknown>)['office.letterhead'] as string | null) ?? null} />
     </div>
   );
@@ -157,6 +158,63 @@ function OfficeForm({ initial, onSaved }: { initial: Record<string, unknown>; on
           }}
         >
           حفظ
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
+/** الختم الإلكتروني: يُولَّد من اسم المكتب ورقم سجل المنشأة، ويظهر تلقائيًا في مكان الختم في كل مستند مطبوع أو PDF */
+function StampCard({ initial }: { initial: Record<string, unknown> }) {
+  const f = useForm({
+    enabled: initial['stamp.enabled'] !== false,
+    crNo: String(initial['office.crNo'] ?? ''),
+    color: String(initial['stamp.color'] ?? 'navy') as 'navy' | 'gold' | 'ink',
+    top: String(initial['stamp.top'] ?? ''),
+    bottom: String(initial['stamp.bottom'] ?? ''),
+  });
+  const v = f.values;
+  const [busy, setBusy] = useState(false);
+  const preview = useApi(() => api('stamp.preview', { top: v.top, bottom: v.bottom, crNo: v.crNo, color: v.color }), [v.top, v.bottom, v.crNo, v.color]);
+  const COLORS = [
+    { value: 'navy', label: 'كحلي (لون الشعار)' },
+    { value: 'gold', label: 'ذهبي' },
+    { value: 'ink', label: 'أزرق حبر (مظهر ختم حقيقي)' },
+  ];
+  return (
+    <Card title="ختم المكتب" sub="يظهر الختم تلقائيًا في مكان الختم عند كل طباعة أو حفظ PDF: سند الاستلام، والاستشارة المكتوبة، وعقد الأتعاب، والتقارير.">
+      <div className="row" style={{ gap: 20, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+        <div className="stamp-preview" style={{ width: 210, height: 210, flex: '0 0 auto', opacity: v.enabled ? 1 : 0.35 }}>
+          {preview.data && <iframe title="معاينة الختم" sandbox="" srcDoc={preview.data.html} style={{ width: '100%', height: '100%', border: 0 }} />}
+        </div>
+        <div className="form-grid grow" style={{ minWidth: 260 }}>
+          <div className="full"><Checkbox label="إضافة الختم تلقائيًا في المستندات" checked={v.enabled} onChange={(x) => f.set("enabled", x)} /></div>
+          <TextInput label="رقم سجل المنشأة" ltr {...f.bind('crNo')} onChange={(x) => f.set('crNo', x.replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x660)))} hint="يظهر في وسط الختم" />
+          <Select label="لون الختم" options={COLORS} value={v.color} onChange={(x) => f.set('color', (x || 'navy') as never)} />
+          <TextInput className="full" label="النص أعلى الختم" {...f.bind('top')} onChange={(x) => f.set('top', x)} placeholder="فارغ = من اسم المكتب" />
+          <TextInput className="full" label="النص أسفل الختم" {...f.bind('bottom')} onChange={(x) => f.set('bottom', x)} placeholder="للمحاماة والاستشارات القانونية" />
+        </div>
+      </div>
+      <div className="row" style={{ marginTop: 16 }}>
+        <Button
+          variant="primary"
+          loading={busy}
+          disabled={!f.dirty}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              await api('settings.update', { 'stamp.enabled': v.enabled, 'office.crNo': v.crNo.trim() || null, 'stamp.color': v.color, 'stamp.top': v.top.trim() || null, 'stamp.bottom': v.bottom.trim() || null } as never);
+              f.reset(v);
+              toast.success('حُفظ الختم');
+            } catch (e) {
+              if (e instanceof ApiError) f.setErrors(e.fields);
+              toast.error(e);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          حفظ الختم
         </Button>
       </div>
     </Card>

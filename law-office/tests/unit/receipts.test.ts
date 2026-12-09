@@ -66,3 +66,33 @@ describe('سند الاستلام', () => {
     expect((await callErr(core, s, 'receipts.preview', { id: payId })).code).toBe('VALIDATION');
   });
 });
+
+describe('ختم المكتب في المستندات', () => {
+  const { core } = makeCore();
+  let s = '';
+  let ids: Awaited<ReturnType<typeof seedCompany>>;
+  let payId = '';
+  beforeAll(async () => {
+    s = (await setupOwner(core)).session;
+    ids = await seedCompany(core, s);
+    payId = (await call(core, s, 'payments.create', { contractId: ids.contractId, amount: 50000, paidOn: '2026-12-02', method: 'نقدًا' })).id;
+  });
+  it('يظهر تلقائيًا في نسختي السند والتقرير برقم السجل واسم المكتب، ويختفي عند إيقافه', async () => {
+    await call(core, s, 'settings.update', { 'office.crNo': '7000000001' });
+    const r = await call(core, s, 'receipts.preview', { id: payId });
+    expect(r.html.match(/class="stamp has"/g)).toHaveLength(2);
+    expect(r.html).toContain('7000000001');
+    expect(r.html).toContain('سجل المنشأة');
+    const rep = await call(core, s, 'reports.render', { type: 'fees', clientId: ids.clientId });
+    expect(rep.html).toContain('class="rstamp"');
+    await call(core, s, 'settings.update', { 'stamp.color': 'gold', 'stamp.bottom': 'نص خيالي أسفل الختم' });
+    const r2 = await call(core, s, 'receipts.preview', { id: payId });
+    expect(r2.html).toContain('#8C6A2F');
+    expect(r2.html).toContain('نص خيالي أسفل الختم');
+    await call(core, s, 'settings.update', { 'stamp.enabled': false });
+    const r3 = await call(core, s, 'receipts.preview', { id: payId });
+    expect(r3.html).not.toContain('stamp-svg');
+    expect((await call(core, s, 'stamp.preview', { top: '', bottom: '', crNo: '7000000001', color: 'navy' })).html).toContain('stamp-svg');
+  });
+});
+

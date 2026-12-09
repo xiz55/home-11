@@ -15,6 +15,9 @@ export function loadEmblem(file: string) {
     emblem = null;
   }
 }
+export function emblemDataUrl(): string {
+  return emblemUrl();
+}
 function emblemUrl(): string {
   if (emblem === null) loadEmblem(path.join(process.cwd(), 'src', 'renderer', 'assets', 'brand', 'emblem.png'));
   return emblem ?? '';

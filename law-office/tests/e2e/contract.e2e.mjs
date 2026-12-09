@@ -20,6 +20,7 @@ describe('عقد الأتعاب من النموذج', () => {
     await win.getByRole('checkbox').check();
     await win.getByRole('button', { name: 'متابعة' }).click();
     await win.getByRole('heading', { name: /مرحبًا/ }).waitFor();
+    assert.equal((await invoke(win, 'settings.update', { 'office.crNo': '7000000001', 'stamp.color': 'ink' })).ok, true);
     assert.equal((await invoke(win, 'clients.create', { kind: 'individual', name: 'عميل خيالي للعقد', phone: '0550000000', idType: 'رقم الهوية الوطنية', idNumber: '1000000001' })).ok, true);
   });
   after(async () => {

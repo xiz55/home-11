@@ -13,6 +13,7 @@ import { reportFontCssText } from './reports';
 import { letterheadPages } from './letterhead';
 import { logActivity } from './activity';
 import { createContract, getContract, saveFeeItem } from './finance';
+import { officeStamp } from './stamp';
 
 /** البنود العامة بعد بند الأتعاب وقبل الختام — قابلة للتعديل في كل عقد */
 export const DEFAULT_CLAUSES_BEFORE_FEES = [
@@ -159,9 +160,10 @@ ${para(d.feeTerms)}`,
   const clausesHtml = list
     .map((c, i) => `<section class="cl"><h3>البند ${ORD[i] ?? i + 1}${i === feeIndex ? c.title : c.title ? ` ${c.title}` : ''}</h3><div class="j">${c.body}</div></section>`)
     .join('');
+  const stamp = officeStamp(ctx);
   const sign = `
 <p class="center">والله الموفق،،،</p>
-<table class="sign"><tr><td><b>(الطرف الأول)</b><div>${e(d.party1.name)}</div>${d.party1.license ? `<div>ترخيص رقم: <bdi dir="ltr">${e(d.party1.license)}</bdi></div>` : ''}<div class="sl">التوقيع: ..............................</div><div class="sl">الختم:</div></td>
+<table class="sign"><tr><td><b>(الطرف الأول)</b><div>${e(d.party1.name)}</div>${d.party1.license ? `<div>ترخيص رقم: <bdi dir="ltr">${e(d.party1.license)}</bdi></div>` : ''}<div class="sl">التوقيع: ..............................</div><div class="sl">الختم:</div>${stamp ? `<div class="cstamp">${stamp}</div>` : ''}</td>
 <td><b>(الطرف الثاني)</b><div>${e(d.party2.name)}</div>${d.party2.idNumber ? `<div>${e(d.party2.idLabel || 'رقم الهوية')}: <bdi dir="ltr">${e(d.party2.idNumber)}</bdi></div>` : ''}<div class="sl">التوقيع: ..............................</div></td></tr></table>`;
   const page = letterheadPages(ctx, head + preamble + clausesHtml + sign, `<div class="psign"><span>توقيع الطرف الأول: ............</span><span>توقيع الطرف الثاني: ............</span></div>`);
   const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>عقد أتعاب — ${e(d.party2.name)}</title>
@@ -186,6 +188,7 @@ table.inst td { border: 1px solid #CFCBBD; padding: 1.2mm 2mm; text-align: cente
 table.inst tr.tot td { background: #F3ECDD; font-weight: 700; }
 table.sign { width: 100%; margin-top: 6mm; break-inside: avoid; page-break-inside: avoid; }
 table.sign td { width: 50%; text-align: center; vertical-align: top; line-height: 2.1; }
+.cstamp { width: 36mm; height: 36mm; margin: 0 auto; } .cstamp svg { width: 100%; height: 100%; transform: rotate(-6deg); }
 .sl { margin-top: 3mm; }
 .psign { display: flex; justify-content: space-between; font-size: 9.5pt; color: #646D5F; padding: 2mm 20mm 0; }
 </style></head><body>${page.html}</body></html>`;

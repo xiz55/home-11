@@ -9,6 +9,7 @@ import { readSetting } from './settings';
 import { reportFontCssText } from './reports';
 import { logActivity } from './activity';
 import { defaultLetterhead } from './letterhead';
+import { officeStamp } from './stamp';
 
 const para = (t: string | null | undefined) => (t ? e(t).replace(/\n/g, '<br>') : '');
 
@@ -17,6 +18,7 @@ export function opinionHtml(ctx: Ctx, input: { id: string }) {
   if (!row) throw notFound('الاستشارة المكتوبة');
   const g = getConsultation(ctx, { id: row.consultation_id });
   const o = g.opinions.find((x) => x.id === input.id)!;
+  const stamp = officeStamp(ctx);
   const c = g.consultation;
   const st = o.structured;
   const lh = readSetting(ctx.db, 'office.letterhead');
@@ -123,6 +125,7 @@ ul.laws { margin: 0; padding-inline-start: 6mm; }
 .sign .l { font-weight: 600; margin-bottom: 12mm; }
 .sign .line { width: 65mm; border-bottom: 1px dashed #646D5F; }
 .sign .stamp { width: 34mm; height: 34mm; border: 1px dashed #B5B1A2; border-radius: 50%; margin-top: -8mm; }
+.stamp.has { border: none; border-radius: 0; } .stamp.has svg { width: 100%; height: 100%; transform: rotate(-6deg); }
 </style></head><body>
 ${lh ? `<div class="lh"><img src="${lh}" alt=""></div>` : `${dl!.decor}<div class="dlh-fixed-foot">${dl!.footer}</div>`}
 <table class="page"><thead><tr><td>${dl ? dl.header : ''}</td></tr></thead><tfoot><tr><td></td></tr></tfoot><tbody><tr><td class="body">
@@ -135,7 +138,7 @@ ${lh ? `<div class="lh"><img src="${lh}" alt=""></div>` : `${dl!.decor}<div clas
 ${content}
 <div class="sign">
   <div><div class="l">${e(o.authorName ? `المحامي / ${o.authorName}` : 'المحامي')}</div><div class="line"></div><div style="font-size:9.5pt;color:#646D5F">التوقيع</div></div>
-  <div><div class="l">الختم</div><div class="stamp"></div></div>
+  <div><div class="l">الختم</div>${stamp ? `<div class="stamp has">${stamp}</div>` : '<div class="stamp"></div>'}</div>
 </div>
 </td></tr></tbody></table>
 </body></html>`;

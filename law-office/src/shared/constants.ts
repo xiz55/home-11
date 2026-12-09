@@ -436,6 +436,14 @@ export const DEFAULT_SETTINGS = {
   'office.email': '',
   'office.address': '',
   'office.license': '',
+  /** رقم سجل المنشأة (يظهر في الختم) */
+  'office.crNo': '',
+  /** الختم الإلكتروني في كل المستندات المطبوعة وملفات PDF */
+  'stamp.enabled': true,
+  'stamp.color': 'navy' as 'navy' | 'gold' | 'ink',
+  /** نص أعلى الختم وأسفله (فارغ = من اسم المكتب) */
+  'stamp.top': '',
+  'stamp.bottom': '',
   /** ورق المكتب الرسمي (صورة صفحة كاملة) لسندات الاستلام — data URL */
   'office.letterhead': null as string | null,
   'security.idleLockMinutes': 15,

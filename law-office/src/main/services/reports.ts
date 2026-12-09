@@ -34,6 +34,7 @@ import { ANALYSIS_SECTIONS } from '../../shared/schemas';
 import { hasPerm, requirePerm, requireUser, requireCase, requireClient } from './access';
 import { readSetting } from './settings';
 import { letterheadPages } from './letterhead';
+import { officeStamp } from './stamp';
 import { getCase } from './cases';
 import { listHearingsForCase } from './hearings';
 import { listDeadlines, listJudgments } from './judgments';
@@ -96,6 +97,8 @@ function shell(ctx: Ctx, title: string, subtitle: string, lastUpdate: string | n
   const office = readSetting(ctx.db, 'office.name');
   const footer = readSetting(ctx.db, 'reports.footer');
   const contact = [readSetting(ctx.db, 'office.phone'), readSetting(ctx.db, 'office.email'), readSetting(ctx.db, 'office.address')].filter(Boolean).join(' — ');
+  const stamp = officeStamp(ctx);
+  const stampBlock = stamp ? `<div class="rstamp">${stamp}</div>` : '';
   const page = letterheadPages(ctx, inner());
   const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${e(title)}</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:">
@@ -124,6 +127,7 @@ table.kv th { width: 30%; background: #FAF9F5; font-weight: 500; }
 .text-block { white-space: pre-wrap; border: 1px solid #E3E5E8; border-radius: 6px; padding: 6px 10px; margin: 4px 0 8px; }
 footer.r { margin-top: 20px; border-top: 1px solid #E3E5E8; padding-top: 6px; color: #59636E; font-size: 9pt; }
 .src { color: #59636E; font-size: 9pt; }
+.rstamp { width: 34mm; height: 34mm; margin: 10mm 0 0 6mm; margin-inline-start: auto; break-inside: avoid; page-break-inside: avoid; } .rstamp svg { width: 100%; height: 100%; transform: rotate(-6deg); }
 </style></head><body>${page.html}</body></html>`;
   void office;
   void contact;
@@ -136,6 +140,7 @@ footer.r { margin-top: 20px; border-top: 1px solid #E3E5E8; padding-top: 6px; co
 </header>
 ${notes.map((n) => `<div class="note">${e(n)}</div>`).join('')}
 ${body}
+${stampBlock}
 <footer class="r">يعكس هذا التقرير ما سُجّل في البرنامج حتى تاريخ استخراجه فقط؛ عدم ظهور واقعة لا يعني بالضرورة عدم حدوثها. التواريخ بتوقيت الرياض.${footer ? '<br>' + e(footer) : ''}</footer>
 </div>`;
   }

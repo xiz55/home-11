@@ -57,6 +57,7 @@ const PUBLIC_KEYS: SettingKey[] = [
   'office.email',
   'office.address',
   'office.license',
+  'office.crNo',
   'security.idleLockMinutes',
   'reminders.hearingOffsets',
   'reminders.taskTime',
