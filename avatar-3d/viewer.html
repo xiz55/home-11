@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>عارض الشخصية ثلاثية الأبعاد</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #f4f4f4; font-family: system-ui, sans-serif; }
+  canvas { display: block; }
+  #ui { position: fixed; inset: auto 12px 12px 12px; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  #ui label, #ui button { background: #fff; border: 1px solid #ccc; border-radius: 8px; padding: 8px 14px; font-size: 15px; cursor: pointer; }
+  #ui input { display: none; }
+  #msg { position: fixed; top: 12px; left: 0; right: 0; text-align: center; color: #555; font-size: 15px; }
+  body.record #ui, body.record #msg { display: none; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="msg">جارٍ تحميل النموذج…</div>
+<div id="ui">
+  <label>اختر ملف GLB<input id="file" type="file" accept=".glb,.gltf,model/gltf-binary"></label>
+  <button id="auto">تشغيل دوران الكاميرا</button>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+// ---- Settings (all can be overridden from the URL: viewer.html?model=x.glb&duration=12) ----
+const P = new URLSearchParams(location.search);
+const opt = {
+  model:    P.get('model') || 'model.glb',
+  anim:     P.get('anim') || '',                 // part of the animation clip name, e.g. idle / talk
+  duration: parseFloat(P.get('duration') || '12'), // seconds for one full turn of the camera
+  turns:    parseFloat(P.get('turns') || '1'),
+  bg:       '#' + (P.get('bg') || 'f4f4f4'),
+  fitLoop:  P.get('fitloop') !== '0',            // stretch duration so the animation loops cleanly
+  record:   P.get('record') === '1',
+  zoom:     parseFloat(P.get('zoom') || '1'),     // >1 = closer
+};
+if (opt.record) document.body.classList.add('record');
+const msg = document.getElementById('msg');
+
+// ---- Renderer / scene ----
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: opt.record });
+renderer.setPixelRatio(opt.record ? 1 : Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(opt.bg);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.7;
+
+const camera = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.05, 100);
+
+// Lights travel with the camera (like a turntable in a photo studio), so every side of the
+// character is lit the same way when the camera reaches the back.
+const rig = new THREE.Group(); scene.add(rig);
+const key = new THREE.DirectionalLight(0xffffff, 2.2);
+key.position.set(-2.0, 3.5, 3.0);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+key.shadow.radius = 6;
+key.shadow.bias = -0.0005;
+Object.assign(key.shadow.camera, { left: -2.5, right: 2.5, top: 2.5, bottom: -2.5, near: 0.1, far: 14 });
+rig.add(key); rig.add(key.target);
+const rim = new THREE.DirectionalLight(0xffffff, 1.2); rim.position.set(2.5, 2.5, -3); rig.add(rim);
+scene.add(new THREE.HemisphereLight(0xffffff, 0xd8d2c8, 0.9));
+
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.ShadowMaterial({ opacity: 0.16 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.enabled = !opt.record;
+
+// ---- Model state ----
+let root = null, mixer = null, clipDur = 0, H = 1.8, R = 0.5, breathBones = [];
+let duration = opt.duration, autoCam = true;
+
+function frameCamera(t) {
+  const u = (t % duration) / duration;
+  const eased = 0.5 - 0.5 * Math.cos(Math.PI * u);           // slow start & end, smooth loop
+  const theta = eased * Math.PI * 2 * opt.turns;               // 0 = front, π = back
+  const fovV = THREE.MathUtils.degToRad(camera.fov);
+  const fovH = 2 * Math.atan(Math.tan(fovV / 2) * camera.aspect);
+  const needV = (H * 1.32 / 2) / Math.tan(fovV / 2);
+  const needH = (R * 1.25) / Math.tan(fovH / 2) + R;
+  const dist = Math.max(needV, needH) / opt.zoom;
+  const elev = THREE.MathUtils.degToRad(6 + 4 * Math.sin(Math.PI * 2 * u)); // gentle rise and fall
+  const ty = H * 0.5;
+  camera.position.set(Math.sin(theta) * dist * Math.cos(elev), ty + Math.sin(elev) * dist, Math.cos(theta) * dist * Math.cos(elev));
+  camera.lookAt(0, ty, 0);
+  controls.target.set(0, ty, 0);
+  rig.rotation.y = theta;
+}
+
+function animate(t) {
+  if (mixer) mixer.setTime(t);
+  else if (root) {                                             // no animation in the file: breathe gently
+    const b = Math.sin(t * Math.PI * 2 / 4.2);
+    if (breathBones.length) breathBones.forEach(({ bone, rx }) => bone.rotation.x = rx + b * 0.012);
+    else root.scale.setScalar(root.userData.s).multiply(new THREE.Vector3(1 + b * 0.004, 1 + b * 0.002, 1 + b * 0.004));
+  }
+}
+
+function setModel(gltf) {
+  if (root) scene.remove(root);
+  root = gltf.scene;
+  root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
+
+  scene.add(root);
+  mixer = null; clipDur = 0; breathBones = []; duration = opt.duration;
+  const clips = gltf.animations || [];
+  if (clips.length) {
+    const want = opt.anim.toLowerCase();
+    const clip = (want && clips.find(c => c.name.toLowerCase().includes(want)))
+      || clips.find(c => /idle|breath|talk|stand/i.test(c.name)) || clips[0];
+    mixer = new THREE.AnimationMixer(root);
+    mixer.clipAction(clip).play();
+    clipDur = clip.duration;
+    if (opt.fitLoop && clipDur > 0.2) duration = Math.max(1, Math.round(opt.duration / clipDur)) * clipDur;
+    window.__info = { clip: clip.name, clips: clips.map(c => c.name), clipDur, duration };
+  } else {
+    root.traverse(o => { if (o.isBone && /spine|chest/i.test(o.name)) breathBones.push({ bone: o, rx: o.rotation.x }); });
+    window.__info = { clip: null, clips: [], duration };
+  }
+
+  // Bounds of the character as it is actually posed (the rig's bind pose is often a T-pose),
+  // taken over several moments of the animation so gestures stay in frame.
+  const measure = () => {
+    const box = new THREE.Box3();
+    for (const f of (mixer ? [0, 0.2, 0.4, 0.6, 0.8] : [0])) {
+      if (mixer) mixer.setTime(f * clipDur);
+      root.updateMatrixWorld(true);
+      root.traverse(o => { if (o.isSkinnedMesh) { o.skeleton.update(); o.computeBoundingBox(); } });
+      box.union(new THREE.Box3().setFromObject(root));
+    }
+    return box;
+  };
+  // Normalise: feet on the floor, centred, 1.8 m tall (Meshy files come in arbitrary scale).
+  let box = measure();
+  const s = 1.8 / Math.max(1e-6, box.max.y - box.min.y);
+  root.scale.multiplyScalar(s); root.userData.s = root.scale.x;
+  box = measure();
+  const c = box.getCenter(new THREE.Vector3());
+  root.position.x -= c.x; root.position.y -= box.min.y; root.position.z -= c.z;
+  box = measure();
+  H = box.max.y - box.min.y;
+  R = Math.max(box.max.x, -box.min.x, box.max.z, -box.min.z);
+  msg.textContent = '';
+}
+
+function load(url) {
+  msg.textContent = 'جارٍ تحميل النموذج…';
+  return new Promise((res, rej) => new GLTFLoader().load(url, g => { setModel(g); res(); },
+    undefined, e => { msg.textContent = 'تعذّر تحميل الملف. اختر ملف GLB من الزر بالأسفل.'; rej(e); }));
+}
+
+function resize(w = innerWidth, h = innerHeight) {
+  camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h);
+}
+addEventListener('resize', () => resize());
+
+// ---- Recording hooks used by render.cjs (one exact frame per call) ----
+window.__ready = load(opt.model).then(() => window.__info);
+window.__renderFrame = (t, type = 'image/png') => {
+  animate(t); frameCamera(t); renderer.render(scene, camera);
+  return renderer.domElement.toDataURL(type);
+};
+
+// ---- Interactive mode ----
+if (!opt.record) {
+  const autoBtn = document.getElementById('auto');
+  renderer.domElement.addEventListener('pointerdown', () => { autoCam = false; autoBtn.style.display = ''; });
+  autoBtn.onclick = () => { autoCam = true; autoBtn.style.display = 'none'; };
+  autoBtn.style.display = 'none';
+  document.getElementById('file').onchange = e => {
+    const f = e.target.files[0]; if (f) load(URL.createObjectURL(f)).catch(() => {});
+  };
+  const clock = new THREE.Clock();
+  renderer.setAnimationLoop(() => {
+    const t = clock.getElapsedTime();
+    animate(t);
+    if (autoCam) frameCamera(t); else controls.update();
+    renderer.render(scene, camera);
+  });
+}
+</script>
+</body>
+</html>
