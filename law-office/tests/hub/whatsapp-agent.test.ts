@@ -100,7 +100,9 @@ describe('وكيل واتساب مع برنامج المكتب', () => {
     const toolResult = claude.calls[1].messages.at(-1).content[0].content;
     expect(toolResult).toContain('استشارة عمالية تجريبية');
     expect(toolResult).toContain('سارة الخيالية');
-    expect(toolResult).not.toMatch(/50000|500\.00|fee/i);
+    // لا مبالغ ولا حقول أتعاب (تُستبعد المعرّفات العشوائية أولًا حتى لا تطابق صدفةً)
+    const noIds = String(toolResult).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<id>');
+    expect(noIds).not.toMatch(/50000|500\.00|"fee[A-Za-z]*"\s*:/i);
     expect(claude.calls[0].system).toContain('Asia/Riyadh'.length ? 'بتوقيت الرياض' : '');
   });
 
