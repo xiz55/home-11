@@ -3,7 +3,7 @@ import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { launch, tmpWorkspace, nav, shot, invoke, mockSave, modal, OUT } from './lib.mjs';
+import { launch, tmpWorkspace, nav, shot, invoke, mockSave, mockOpen, makePdf, modal, OUT } from './lib.mjs';
 
 let A;
 describe('عقد الأتعاب من النموذج', () => {
@@ -59,5 +59,32 @@ describe('عقد الأتعاب من النموذج', () => {
     assert.ok(fs.statSync(pdf).size > 5000);
     await modal(win).getByRole('button', { name: 'إغلاق', exact: true }).last().click();
     await win.getByRole('button', { name: 'العقد المطبوع' }).first().waitFor();
+  });
+
+  it('3. «رفع عقد جاهز»: تسجيل بيانات العقد ثم رفع ملفه، ويظهر زر «ملف العقد» في الجدول', async () => {
+    const { win } = A;
+    await win.getByRole('button', { name: 'رفع عقد جاهز' }).click();
+    let m = modal(win);
+    await m.getByLabel('العميل').selectOption({ label: 'عميل خيالي للعقد' });
+    await m.getByLabel('عنوان العقد').fill('عقد سابق موقّع خيالي');
+    await m.getByRole('textbox', { name: /نطاق العقد/ }).fill('نطاق خيالي لعقد موقّع سابقًا.');
+    await m.getByLabel(/الأتعاب الثابتة/).fill('5000');
+    await m.getByRole('button', { name: /حفظ/ }).last().click();
+    await win.getByText('سُجل العقد').first().waitFor();
+    m = modal(win);
+    await m.getByText('إرفاق').first().waitFor();
+    const file = makePdf(path.join(OUT, 'old-signed-contract.pdf'), 'Old signed fee contract');
+    await mockOpen(A.app, file);
+    await m.getByRole('button', { name: /اختيار ملف|تغيير الملف/ }).click();
+    await m.locator('.dropzone').getByText('old-signed-contract.pdf').waitFor();
+    await m.getByRole('button', { name: 'حفظ المرفق' }).click();
+    await win.getByText(/حُفظ المرفق/).waitFor();
+    await modal(win).getByText('عقد سابق موقّع خيالي').first().waitFor();
+    await shot(win, 'contract-uploaded-view');
+    await modal(win).getByRole('button', { name: 'إغلاق', exact: true }).last().click();
+    const row = win.locator('table.data tbody tr').filter({ hasText: 'عقد سابق موقّع خيالي' });
+    await row.getByRole('button', { name: 'ملف العقد' }).waitFor();
+    await row.getByRole('button', { name: 'رفع نسخة أخرى' }).waitFor();
+    await shot(win, 'contract-uploaded-row');
   });
 });

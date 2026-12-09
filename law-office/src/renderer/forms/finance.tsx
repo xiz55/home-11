@@ -33,7 +33,7 @@ function CaseChecklist({ clientId, value, onChange, error }: { clientId: string;
   );
 }
 
-export function ContractForm({ clientId, initial, caseId, forCase, onClose }: { clientId?: string; initial?: Contract; caseId?: string; forCase?: { fileNo: string; title: string }; onClose: () => void }) {
+export function ContractForm({ clientId, initial, caseId, forCase, onClose, onSaved, title }: { clientId?: string; initial?: Contract; caseId?: string; forCase?: { fileNo: string; title: string }; onClose: () => void; onSaved?: (id: string, clientId: string, title: string) => void; title?: string }) {
   const clients = useClientOptions();
   const f = useForm({
     clientId: initial?.clientId ?? clientId ?? '',
@@ -59,7 +59,7 @@ export function ContractForm({ clientId, initial, caseId, forCase, onClose }: { 
   const pct = v.feeType === 'percentage' || v.feeType === 'mixed';
   return (
     <FormModal
-      title={initial ? 'تعديل العقد' : 'إضافة عقد'}
+      title={title ?? (initial ? 'تعديل العقد' : 'إضافة عقد')}
       size="wide"
       onClose={onClose}
       dirty={f.dirty}
@@ -90,7 +90,10 @@ export function ContractForm({ clientId, initial, caseId, forCase, onClose }: { 
           caseIds: v.caseIds,
         };
         const r = initial ? await save(f, () => api('contracts.update', { ...body, id: initial.id }), 'حُفظ العقد') : await save(f, () => api('contracts.create', body), 'سُجل العقد');
-        if (r) onClose();
+        if (r) {
+          onClose();
+          if (!initial) onSaved?.((r as { id: string }).id, v.clientId, v.title);
+        }
       }}
     >
       <div className="form-grid">

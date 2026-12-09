@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { FilePlus2, ListChecks, Search as SearchIcon, Banknote, ScrollText, Printer } from 'lucide-react';
-import { Badge, Button, Card, DataTable, Empty, ErrorBox, Loading, StatusBadge, toast, Ltr } from '../components/ui';
+import { FilePlus2, ListChecks, Search as SearchIcon, Banknote, ScrollText, Printer, Upload, FileText, Paperclip } from 'lucide-react';
+import { Badge, Button, Card, DataTable, Empty, ErrorBox, Loading, Modal, StatusBadge, toast, Ltr } from '../components/ui';
 import { api, invalidate } from '../lib/api';
 import { useApi, useDebounced } from '../lib/hooks';
 import { useSession } from '../lib/session';
@@ -11,7 +11,8 @@ import { fmtAmount } from '../../shared/money';
 import { fmtDate } from '../../shared/dates';
 import { TaskForm, PaymentForm, ContractForm, ExpenseForm } from '../forms/finance';
 import { DocumentAttachForm } from '../forms/docs';
-import { DocumentBrowser } from '../components/viewer';
+import { DocumentBrowser, DocumentPanel } from '../components/viewer';
+import type { DocDefaults } from '../forms/docs';
 import { optsFrom } from '../forms/common';
 import type { MethodOutput } from '../../main/ipc/registry';
 import { RowMenu, menuColumn } from '../components/RowMenu';
@@ -213,6 +214,11 @@ export function FeesPage() {
   const [receipt, setReceipt] = useState<string | null>(null);
   const [docNew, setDocNew] = useState(false);
   const [docView, setDocView] = useState<string | null>(null);
+  const [uploadNew, setUploadNew] = useState(false);
+  const [attach, setAttach] = useState<DocDefaults | null>(null);
+  const [fileView, setFileView] = useState<string | null>(null);
+  const files = useApi(() => api('documents.list', { category: 'fee_contract' }), []);
+  const filesOf = (contractId: string) => (files.data ?? []).filter((d) => d.contractId === contractId);
   const navigate = useNavigate();
   if (office.error) return <ErrorBox error={office.error} />;
   return (
@@ -226,6 +232,7 @@ export function FeesPage() {
           <div className="btn-group">
             <Button variant="primary" icon={<Banknote />} onClick={() => setModal('payment')}>تسجيل دفعة</Button>
             <Button variant="gold" icon={<ScrollText />} onClick={() => setDocNew(true)}>إضافة عقد أتعاب (نموذج)</Button>
+            <Button icon={<Upload />} onClick={() => setUploadNew(true)}>رفع عقد جاهز</Button>
             <Button onClick={() => setModal('contract')}>تسجيل عقد دون نموذج</Button>
             <Button onClick={() => setModal('expense')}>تسجيل مصروف</Button>
           </div>
@@ -254,7 +261,22 @@ export function FeesPage() {
               { key: 'p', header: 'المدفوع', sortValue: (r) => r.totals?.paid ?? 0, render: (r) => <Ltr>{fmtAmount(r.totals?.paid ?? 0)}</Ltr> },
               { key: 'r', header: 'المتبقي', sortValue: (r) => r.totals?.remaining ?? 0, render: (r) => <Ltr>{fmtAmount(r.totals?.remaining ?? 0)}</Ltr> },
               { key: 's', header: 'الحالة', render: (r) => <StatusBadge map={CONTRACT_STATUSES} value={r.status} /> },
-              { key: 'doc', header: '', render: (r) => <Button size="sm" icon={<Printer />} onClick={(e) => { e.stopPropagation(); setDocView(r.id); }}>العقد المطبوع</Button> },
+              {
+                key: 'doc',
+                header: '',
+                render: (r) => {
+                  const fs = filesOf(r.id);
+                  return (
+                    <div className="btn-group" onClick={(e) => e.stopPropagation()}>
+                      {fs.map((d) => (
+                        <Button key={d.id} size="sm" icon={<FileText />} onClick={() => setFileView(d.id)}>ملف العقد{fs.length > 1 ? ` (${(d.current?.ext ?? '').toUpperCase()})` : ''}</Button>
+                      ))}
+                      {can('fees.manage') && <Button size="sm" icon={<Paperclip />} onClick={() => setAttach({ clientId: r.clientId, contractId: r.id, category: 'fee_contract', title: r.title })}>{fs.length ? 'رفع نسخة أخرى' : 'رفع ملف العقد'}</Button>}
+                      <Button size="sm" icon={<Printer />} onClick={() => setDocView(r.id)}>العقد المطبوع</Button>
+                    </div>
+                  );
+                },
+              },
             ]}
           />
         </Card>
@@ -297,6 +319,13 @@ export function FeesPage() {
       {receipt && <ReceiptModal paymentId={receipt} onClose={() => setReceipt(null)} />}
       {docNew && <ContractDocForm onClose={() => setDocNew(false)} onSaved={(id) => setDocView(id)} />}
       {docView && <ContractPrintModal contractId={docView} onClose={() => setDocView(null)} />}
+      {uploadNew && <ContractForm title="رفع عقد جاهز — بيانات العقد" onClose={() => setUploadNew(false)} onSaved={(id, clientId, title) => setAttach({ clientId, contractId: id, category: 'fee_contract', title })} />}
+      {attach && <DocumentAttachForm defaults={attach} onClose={() => setAttach(null)} onSaved={(id) => { setAttach(null); setFileView(id); }} />}
+      {fileView && (
+        <Modal title="ملف العقد" size="wide" onClose={() => setFileView(null)}>
+          <DocumentPanel documentId={fileView} />
+        </Modal>
+      )}
     </div>
   );
 }
