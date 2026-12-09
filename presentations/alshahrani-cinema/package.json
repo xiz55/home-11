@@ -1,0 +1,17 @@
+{
+  "name": "alshahrani-cinema",
+  "private": true,
+  "version": "1.0.0",
+  "description": "بروفايل سينمائي للشركات — مكتب المحامي محمد إبراهيم الشهراني",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/noto-naskh-arabic": "^5.3.1",
+    "@fontsource/noto-serif": "^5.3.1",
+    "@fontsource/reem-kufi": "^5.3.1",
+    "esbuild": "^0.28.2",
+    "sharp": "^0.35.6"
+  }
+}
