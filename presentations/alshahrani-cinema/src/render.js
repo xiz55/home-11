@@ -19,7 +19,7 @@ export const TIMELINE = [
   { id: 'today', vh: 1.6, shot: 'meeting', f: [59, 59], dim: 0.72 },
   { id: 'how', vh: 3, shot: 'office', f: [47, 20], dim: 0.62 },
   { id: 'team', vh: 1.8, shot: 'window', f: [0, 18], dim: 0.35 },
-  { id: 'plans', vh: 2.4, shot: 'window', f: [18, 47], dim: 0.7 },
+  { id: 'plans', vh: 2.4, shot: 'window', f: [18, 47], dim: 0.82 },
   { id: 'contact', vh: 1.4, shot: 'window', f: [47, 47], dim: 0.55 },
 ];
 
