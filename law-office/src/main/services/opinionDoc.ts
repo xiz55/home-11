@@ -8,6 +8,7 @@ import { getConsultation } from './appointments';
 import { readSetting } from './settings';
 import { reportFontCssText } from './reports';
 import { logActivity } from './activity';
+import { defaultLetterhead } from './letterhead';
 
 const para = (t: string | null | undefined) => (t ? e(t).replace(/\n/g, '<br>') : '');
 
@@ -19,6 +20,7 @@ export function opinionHtml(ctx: Ctx, input: { id: string }) {
   const c = g.consultation;
   const st = o.structured;
   const lh = readSetting(ctx.db, 'office.letterhead');
+  const dl = lh ? null : defaultLetterhead(ctx);
   const office = readSetting(ctx.db, 'office.name');
   const date = o.opinionDate ?? c.startsAt.slice(0, 10);
   const sec = (title: string, body: string) => (body ? `<section class="sec"><h2>${e(title)}</h2><div class="txt">${body}</div></section>` : '');
@@ -48,8 +50,10 @@ body { font-family: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif; colo
 .lh { position: fixed; top: 0; left: 0; width: 210mm; height: 297mm; z-index: -1; }
 .lh img { width: 100%; height: 100%; object-fit: fill; }
 table.page { width: 210mm; border-collapse: collapse; }
-thead td { height: ${lh ? '44mm' : '18mm'}; }
-tfoot td { height: ${lh ? '34mm' : '16mm'}; }
+thead td { height: ${lh ? '44mm' : 'auto'}; padding: ${lh ? '0' : '12mm 20mm 4mm'}; vertical-align: top; }
+tfoot td { height: ${lh ? '34mm' : '26mm'}; }
+.dlh-fixed-foot { position: fixed; bottom: 10mm; left: 20mm; right: 20mm; z-index: 1; }
+${dl ? dl.css : ''}
 td.body { padding: 0 22mm; vertical-align: top; }
 .plain-head { text-align: center; border-bottom: 2px solid #B8954F; padding-bottom: 6px; margin-bottom: 8mm; font-size: 13pt; font-weight: 600; }
 h1 { text-align: center; font-size: 19pt; margin: 0 0 4mm; }
@@ -67,9 +71,8 @@ ul.laws { margin: 0; padding-inline-start: 6mm; }
 .sign .line { width: 65mm; border-bottom: 1px dashed #646D5F; }
 .sign .stamp { width: 34mm; height: 34mm; border: 1px dashed #B5B1A2; border-radius: 50%; margin-top: -8mm; }
 </style></head><body>
-${lh ? `<div class="lh"><img src="${lh}" alt=""></div>` : ''}
-<table class="page"><thead><tr><td></td></tr></thead><tfoot><tr><td></td></tr></tfoot><tbody><tr><td class="body">
-${lh ? '' : `<div class="plain-head">${e(office)}</div>`}
+${lh ? `<div class="lh"><img src="${lh}" alt=""></div>` : `${dl!.decor}<div class="dlh-fixed-foot">${dl!.footer}</div>`}
+<table class="page"><thead><tr><td>${dl ? dl.header : ''}</td></tr></thead><tfoot><tr><td></td></tr></tfoot><tbody><tr><td class="body">
 <h1>${e(o.title)}</h1>
 <table class="meta">
   <tr><th>الرقم المرجعي</th><td style="white-space:nowrap"><bdi dir="ltr">${e(c.refNo)}</bdi></td><th>التاريخ</th><td><bdi dir="ltr">${e(fmtDate(date))}</bdi> م — ${e(hijriOf(date))}</td></tr>

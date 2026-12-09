@@ -80,7 +80,7 @@ function LetterheadCard({ initial }: { initial: string | null }) {
   const [url, setUrl] = useState<string | null>(initial);
   const [busy, setBusy] = useState(false);
   return (
-    <Card title="ورق المكتب الرسمي" sub="يُطبع عليه سند الاستلام (الشعار والترخيص وبيانات التواصل كما في ورقكم). اختر ملف PDF المصدَّر من Word أو صورة الصفحة.">
+    <Card title="ورق المكتب الرسمي" sub="دون رفع ورق: يُطبع سند الاستلام والاستشارة المكتوبة بترويسة المكتب الجاهزة (الشعار والاسم ورقم الترخيص، وفي الأسفل الهاتف والبريد والعنوان من «بيانات المكتب» أعلاه). أو ارفع ورقكم الرسمي (PDF من Word أو صورة) ليُطبع عليه بدلًا منها.">
       <div className="row" style={{ gap: 16, alignItems: 'flex-start' }}>
         {url ? <img className="letterhead-thumb" src={url} alt="ورق المكتب" /> : <div className="letterhead-thumb" style={{ display: 'grid', placeItems: 'center', color: 'var(--text-2)' }}>لم يُرفع</div>}
         <div className="stack g2">

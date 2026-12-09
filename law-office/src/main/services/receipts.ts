@@ -12,6 +12,7 @@ import { readSetting, writeSetting } from './settings';
 import { listPayments } from './finance';
 import { reportFontCssText } from './reports';
 import { logActivity } from './activity';
+import { defaultLetterhead } from './letterhead';
 
 /** يستخرج أكبر صورة JPEG من ملف PDF (ورق المكتب المصدَّر من Word يكون صورة صفحة كاملة). */
 export function jpegFromPdf(buf: Buffer): Buffer | null {
@@ -85,13 +86,13 @@ export function receiptHtml(ctx: Ctx, input: { id: string }) {
   const office = readSetting(ctx.db, 'office.name');
   const license = readSetting(ctx.db, 'office.license');
   const lh = readSetting(ctx.db, 'office.letterhead');
+  const dl = lh ? null : defaultLetterhead(ctx);
   const no = p.referenceNo || receiptNo(ctx, p.id, p.paidOn);
   const forWhat = [p.feeItemTitle ? `${p.feeItemTitle} — ` : '', `أتعاب: ${p.contractTitle}`, p.isAdvance ? ' (دفعة مقدمة)' : ''].join('');
   const copy = (label: string) => `
 <section class="page">
-  ${lh ? `<img class="lh" src="${lh}" alt="">` : ''}
-  <div class="body ${lh ? '' : 'plain'}">
-    ${lh ? '' : `<div class="plain-head"><b>${e(office)}</b>${license ? `<div>ترخيص رقم / ${e(license)}</div>` : ''}</div>`}
+  ${lh ? `<img class="lh" src="${lh}" alt="">` : `${dl!.decor}<div class="dlh-top">${dl!.header}</div><div class="dlh-bottom">${dl!.footer}</div>`}
+  <div class="body">
     <div class="copy">${e(label)}</div>
     <h1>سند استلام</h1>
     <div class="meta">
@@ -124,8 +125,10 @@ body { font-family: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif; colo
 .page:last-child { page-break-after: auto; break-after: auto; }
 .lh { position: absolute; inset: 0; width: 210mm; height: 297mm; object-fit: fill; z-index: 0; }
 .body { position: relative; z-index: 1; padding: 46mm 22mm 0 22mm; }
-.body.plain { padding-top: 18mm; }
-.plain-head { text-align: center; border-bottom: 2px solid #B8954F; padding-bottom: 8px; margin-bottom: 14mm; font-size: 13pt; }
+${dl ? dl.css : ''}
+.dlh-top { position: absolute; top: 12mm; left: 20mm; right: 20mm; z-index: 1; }
+.dlh-bottom { position: absolute; bottom: 12mm; left: 20mm; right: 20mm; z-index: 1; }
+.page .dlh-corner, .page .dlh-wm, .page .dlh-frame { position: absolute; }
 .copy { display: inline-block; border: 1px solid #B8954F; color: #7A5F2C; border-radius: 14px; padding: 2px 14px; font-size: 10pt; font-weight: 600; }
 h1 { text-align: center; font-size: 22pt; margin: 4mm 0 6mm; letter-spacing: 1px; }
 .meta { display: flex; justify-content: space-between; gap: 10mm; font-size: 11pt; margin-bottom: 6mm; }
