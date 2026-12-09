@@ -33,6 +33,7 @@ import { getConsultation } from './appointments';
 import { ANALYSIS_SECTIONS } from '../../shared/schemas';
 import { hasPerm, requirePerm, requireUser, requireCase, requireClient } from './access';
 import { readSetting } from './settings';
+import { letterheadPages } from './letterhead';
 import { getCase } from './cases';
 import { listHearingsForCase } from './hearings';
 import { listDeadlines, listJudgments } from './judgments';
@@ -95,14 +96,15 @@ function shell(ctx: Ctx, title: string, subtitle: string, lastUpdate: string | n
   const office = readSetting(ctx.db, 'office.name');
   const footer = readSetting(ctx.db, 'reports.footer');
   const contact = [readSetting(ctx.db, 'office.phone'), readSetting(ctx.db, 'office.email'), readSetting(ctx.db, 'office.address')].filter(Boolean).join(' — ');
-  return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${e(title)}</title>
+  const page = letterheadPages(ctx, inner());
+  const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${e(title)}</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:">
 <style>
 ${fontCss ?? ''}
-@page { size: A4; margin: 16mm 14mm 18mm 14mm; }
+${page.css}
 * { box-sizing: border-box; }
 body { font-family: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif; color: #1B2119; font-size: 11.5pt; line-height: 1.75; margin: 0; background: #fff; }
-.wrap { max-width: 190mm; margin: 0 auto; padding: 8px 0; }
+.wrap { padding: 0; }
 header.r { border-bottom: 2px solid #B8954F; padding-bottom: 8px; margin-bottom: 14px; }
 header.r .office { font-weight: 600; font-size: 13pt; }
 header.r .contact { color: #59636E; font-size: 9.5pt; }
@@ -122,15 +124,21 @@ table.kv th { width: 30%; background: #FAF9F5; font-weight: 500; }
 .text-block { white-space: pre-wrap; border: 1px solid #E3E5E8; border-radius: 6px; padding: 6px 10px; margin: 4px 0 8px; }
 footer.r { margin-top: 20px; border-top: 1px solid #E3E5E8; padding-top: 6px; color: #59636E; font-size: 9pt; }
 .src { color: #59636E; font-size: 9pt; }
-</style></head><body><div class="wrap">
-<header class="r"><div class="office">${e(office)}</div>${contact ? `<div class="contact">${e(contact)}</div>` : ''}
+</style></head><body>${page.html}</body></html>`;
+  void office;
+  void contact;
+  return html;
+  function inner() {
+    return `<div class="wrap">
+<header class="r">
 <h1>${e(title)}</h1><div class="sub">${subtitle}</div>
 <div class="meta"><span>تاريخ الاستخراج: ${dt(fmtDateTime(ctx.now().toISOString()))}</span><span>آخر تحديث مسجل: ${lastUpdate ? dt(fmtDateTime(lastUpdate)) : '—'}</span><span>استخرجه: ${e(ctx.user?.displayName ?? '')}</span></div>
 </header>
 ${notes.map((n) => `<div class="note">${e(n)}</div>`).join('')}
 ${body}
 <footer class="r">يعكس هذا التقرير ما سُجّل في البرنامج حتى تاريخ استخراجه فقط؛ عدم ظهور واقعة لا يعني بالضرورة عدم حدوثها. التواريخ بتوقيت الرياض.${footer ? '<br>' + e(footer) : ''}</footer>
-</div></body></html>`;
+</div>`;
+  }
 }
 
 function maxUpdated(ctx: Ctx, caseIds: string[], clientId: string | null): string | null {

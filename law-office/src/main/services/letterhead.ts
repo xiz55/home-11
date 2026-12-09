@@ -56,3 +56,24 @@ export function defaultLetterhead(ctx: Ctx) {
 .dlh-frame { position: fixed; inset: 5mm; border: 0.6mm solid #B8954F; border-radius: 1mm; z-index: 0; }`;
   return { header, footer, decor: decor + '<div class="dlh-frame"></div>', css };
 }
+
+/** يلف محتوى مستند طويل بورق المكتب: الترويسة والتذييل في كل صفحة (المرفوع أو الجاهز). */
+export function letterheadPages(ctx: Ctx, inner: string) {
+  const lh = readSetting(ctx.db, 'office.letterhead');
+  const dl = lh ? null : defaultLetterhead(ctx);
+  const css = `
+@page { size: A4; margin: 0; }
+html, body { margin: 0; padding: 0; }
+body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.lh-bg { position: fixed; top: 0; left: 0; width: 210mm; height: 297mm; z-index: -1; }
+.lh-bg img { width: 100%; height: 100%; object-fit: fill; }
+table.lh-page { width: 210mm; border-collapse: collapse; }
+table.lh-page > thead > tr > td { height: ${lh ? '44mm' : 'auto'}; padding: ${lh ? '0' : '12mm 20mm 4mm'}; vertical-align: top; }
+table.lh-page > tfoot > tr > td { height: ${lh ? '34mm' : '26mm'}; }
+table.lh-page > tbody > tr > td.lh-body { padding: 0 20mm; vertical-align: top; }
+.dlh-fixed-foot { position: fixed; bottom: 10mm; left: 20mm; right: 20mm; z-index: 1; }
+${dl ? dl.css : ''}`;
+  const html = `${lh ? `<div class="lh-bg"><img src="${lh}" alt=""></div>` : `${dl!.decor}<div class="dlh-fixed-foot">${dl!.footer}</div>`}
+<table class="lh-page"><thead><tr><td>${dl ? dl.header : ''}</td></tr></thead><tfoot><tr><td></td></tr></tfoot><tbody><tr><td class="lh-body">${inner}</td></tr></tbody></table>`;
+  return { css, html, hasLetterhead: !!lh };
+}
