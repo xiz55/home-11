@@ -14,9 +14,9 @@ export const money = (L, n) => digits(L, Math.round(n).toLocaleString('en-US')).
 export const TIMELINE = [
   { id: 'opening', vh: 2.2, shot: 'lobby', f: [0, 30], dim: 0.15 },
   { id: 'about', vh: 1.6, shot: 'lobby', f: [30, 47], dim: 0.45 },
-  { id: 'services', vh: 5, shot: 'office', f: [0, 47], dim: 0.5 },
-  { id: 'why', vh: 5, shot: 'meeting', f: [0, 59], dim: 0.45 },
-  { id: 'today', vh: 1.6, shot: 'meeting', f: [59, 59], dim: 0.72 },
+  { id: 'services', vh: 9, shot: 'orbit', f: [0, 119], dim: 0.12 },
+  { id: 'why', vh: 6, shot: 'meeting', f: [0, 59], dim: 0.15 },
+  { id: 'today', vh: 2.2, shot: 'meeting', f: [59, 52], dim: 0.3 },
   { id: 'how', vh: 3, shot: 'office', f: [47, 20], dim: 0.62 },
   { id: 'team', vh: 1.8, shot: 'window', f: [0, 18], dim: 0.35 },
   { id: 'plans', vh: 2.4, shot: 'window', f: [18, 47], dim: 0.82 },
@@ -87,6 +87,7 @@ function services(L) {
         .join('')}
     </ol>
     <p class="svc-more">${esc(L.ui.details)}</p>
+    <div class="cap" aria-live="polite"></div>
   </div>`;
 }
 
@@ -100,6 +101,7 @@ function why(L) {
       ${w.features.map((f, i) => `<li data-i="${i}">${icon(f.icon)}<h3>${esc(f.name)}</h3><p>${esc(f.text)}</p></li>`).join('')}
     </ul>
     <p class="commit">${esc(w.commitment)}</p>
+    <div class="cap" aria-live="polite"></div>
   </div>`;
 }
 
@@ -127,6 +129,7 @@ function today(L) {
         .join('')}
     </ul>
     <p class="bridge">${esc(L.why.bridge)}</p>
+    <div class="cap" aria-live="polite"><p>${esc(L.why.today.note)}</p><p>${esc(L.why.bridge)}</p></div>
   </div>`;
 }
 

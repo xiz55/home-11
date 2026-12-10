@@ -11,7 +11,7 @@ const here = path.dirname(new URL(import.meta.url).pathname);
 const dist = path.join(here, 'dist');
 const frames = path.join(here, 'assets/frames');
 const SEQ = process.env.SEQ; // مجلد إطارات Blender الخام (اختياري)
-const SHOT_NAMES = ['lobby', 'office', 'meeting', 'window'];
+const SHOT_NAMES = ['lobby', 'orbit', 'office', 'meeting', 'window'];
 
 fs.rmSync(dist, { recursive: true, force: true });
 fs.mkdirSync(dist, { recursive: true });
@@ -39,6 +39,13 @@ for (const s of SHOT_NAMES) {
   fs.cpSync(dst, path.join(dist, 'frames', s), { recursive: true });
 }
 console.log('shots', SHOTS);
+// camera paths exported from Blender (for the live overlay)
+const CAMS = {};
+const camDir = path.join(here, 'assets/cams');
+if (fs.existsSync(camDir)) for (const f of fs.readdirSync(camDir)) if (f.endsWith('.json')) {
+  const k = f.replace('.json', '');
+  if (SHOTS[k]) CAMS[k] = JSON.parse(fs.readFileSync(path.join(camDir, f), 'utf8'));
+}
 
 // ---- images ----
 const img = path.join(dist, 'img');
@@ -99,11 +106,12 @@ const html = `<!doctype html>
 <style>${faces.join('')}
 ${css}
 html:not(.live) body::before{content:'';position:fixed;inset:0;background:url(img/poster.webp) center/cover;opacity:.25;z-index:-1}</style>
-<script>document.documentElement.classList.add('js');window.__SHOTS=${JSON.stringify(SHOTS)};</script>
+<script>document.documentElement.classList.add('js');window.__SHOTS=${JSON.stringify(SHOTS)};window.__CAMS=${JSON.stringify(CAMS)};</script>
 </head>
 <body>
 <canvas id="film" aria-hidden="true"></canvas>
 <div class="veil" aria-hidden="true"></div>
+<canvas id="holo" aria-hidden="true"></canvas>
 <header id="hd">${header(L)}</header>
 <main id="main">
 ${sections(L, PRICING, CONTACT)}

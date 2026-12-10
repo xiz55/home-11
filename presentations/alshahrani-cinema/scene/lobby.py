@@ -1,4 +1,4 @@
-import sys, math, time, os
+import sys, math, time, os, random
 sys.path.insert(0, os.path.dirname(__file__))
 from lib import *
 from lib import _p
@@ -10,7 +10,7 @@ W, D, H = 11.0, 9.0, 4.4   # room: x in [-W/2,W/2], y in [0,D] (back wall at y=D
 
 walnut = wood('walnut')
 walnut_v = wood('walnut_v', rot=math.pi / 2)
-floor_m = stone('travertine', base=(0.70, 0.64, 0.55), vein=(0.52, 0.45, 0.37), scale=0.6, rough=0.22, tiles=1.2)
+floor_m = stone('travertine', base=(0.46, 0.42, 0.36), vein=(0.32, 0.28, 0.23), scale=0.6, rough=0.18, tiles=1.2, vein_w=0.14)
 marble = stone('marble', base=(0.86, 0.84, 0.80), vein=(0.45, 0.42, 0.38), scale=1.1, rough=0.08, vein_w=0.1)
 dark_stone = stone('nero', base=(0.02, 0.02, 0.022), vein=(0.30, 0.26, 0.20), scale=0.5, rough=0.12, vein_w=0.06, distort=9)
 plaster = plain('plaster', (0.62, 0.58, 0.52), 0.9)
@@ -60,46 +60,17 @@ box('sill', (0.3, D + 6, 0.08), (W / 2 - 0.1, D / 2 - 3, 0.04), blackm, bevel=0.
 box('head', (0.3, D + 6, 0.12), (W / 2 - 0.1, D / 2 - 3, H - 0.06), blackm, bevel=0.005)
 plane('window_glass', D + 6, H, (W / 2 + 0.02, D / 2 - 3, H / 2), (math.pi / 2, 0, math.pi / 2), glass_m)
 
-# skyline outside (simple lit towers)
-import random
-random.seed(7)
-bld = new_mat('bld')
-nt = bld.node_tree
-p = nt.nodes.get('Principled BSDF')
-brk = nt.nodes.new('ShaderNodeTexBrick')
-brk.inputs['Scale'].default_value = 18
-brk.inputs['Color1'].default_value = (1.0, 0.75, 0.45, 1)
-brk.inputs['Color2'].default_value = (0.02, 0.025, 0.035, 1)
-brk.inputs['Mortar'].default_value = (0.01, 0.012, 0.018, 1)
-brk.inputs['Mortar Size'].default_value = 0.05
-nz = nt.nodes.new('ShaderNodeTexNoise')
-nz.inputs['Scale'].default_value = 40
-nt.links.new(nz.outputs['Fac'], brk.inputs['Color1'])
-cr = nt.nodes.new('ShaderNodeValToRGB')
-cr.color_ramp.elements[0].position = 0.55
-cr.color_ramp.elements[0].color = (0, 0, 0, 1)
-cr.color_ramp.elements[1].position = 0.6
-cr.color_ramp.elements[1].color = (1.0, 0.72, 0.42, 1)
-nt.links.new(nz.outputs['Fac'], cr.inputs[0])
-mxb = nt.nodes.new('ShaderNodeMix')
-mxb.data_type = 'RGBA'
-nt.links.new(brk.outputs['Fac'], mxb.inputs[0])
-nt.links.new(cr.outputs[0], mxb.inputs[6])
-mxb.inputs[7].default_value = (0, 0, 0, 1)
-nt.links.new(mxb.outputs[2], p.inputs['Emission Color'])
-p.inputs['Emission Strength'].default_value = 3.0
-p.inputs['Base Color'].default_value = (0.03, 0.035, 0.045, 1)
-p.inputs['Roughness'].default_value = 0.3
-for i in range(40):
-    x = W / 2 + 40 + random.random() * 260
-    y = -120 + random.random() * 300
-    h = 20 + random.random() ** 2 * 120
-    s = 10 + random.random() * 22
-    box('tower', (s, s, h), (x, y, h / 2 - 30), bld, bevel=0)
-# Kingdom-centre-like silhouette far away
-box('kc_base', (30, 30, 200), (300, 20, 70), bld, bevel=0)
-
-world_sky(0.35, sun_el=2, sun_rot=math.radians(0) + 4.6)
+# skyline outside the right-hand windows (dusk, same city as the office)
+from skyline import city
+before = set(bpy.data.objects)
+city(0.0)
+cityroot = bpy.data.objects.new('cityroot', None)
+link(cityroot)
+for o in set(bpy.data.objects) - before:
+    if o is not cityroot and o.parent is None:
+        o.parent = cityroot
+cityroot.rotation_euler = (0, 0, -math.pi / 2)
+cityroot.location = (W / 2, D / 2, 0)
 
 # ---- reception desk (curved front built from a ring segment) ----
 desk_y = D - 3.0
@@ -156,7 +127,7 @@ for i in range(5):
 rug = plain('rug', (0.12, 0.10, 0.09), 0.95)
 rp = _p(rug)
 rp.inputs['Sheen Weight'].default_value = 0.8
-box('rug', (3.6, 2.6, 0.015), (-2.8, 2.9, 0.008), rug, bevel=0.005)
+box('rug', (3.0, 2.6, 0.015), (-4.28, 2.9, 0.008), rug, bevel=0.005)
 
 
 def armchair(x, y, rz):
@@ -178,18 +149,18 @@ def armchair(x, y, rz):
     root.rotation_euler = (0, 0, rz)
 
 
-armchair(-3.7, 2.9, math.radians(-90 + 180))
-armchair(-1.9, 2.9, math.radians(90 + 180))
-cyl('table_top', 0.48, 0.05, (-2.8, 2.9, 0.42), marble, bevel=0.01)
-cyl('table_base', 0.16, 0.4, (-2.8, 2.9, 0.2), br_dark, bevel=0.01)
-box('book1', (0.28, 0.2, 0.035), (-2.75, 2.85, 0.465), plain('book', (0.05, 0.08, 0.14), 0.6), bevel=0.003, rot=(0, 0, 0.3))
-box('book2', (0.24, 0.18, 0.03), (-2.77, 2.86, 0.497), plain('book2', (0.55, 0.47, 0.35), 0.6), bevel=0.003, rot=(0, 0, 0.1))
+armchair(-4.95, 2.9, math.radians(-90 + 180))
+armchair(-3.6, 2.9, math.radians(90 + 180))
+cyl('table_top', 0.48, 0.05, (-4.28, 2.9, 0.42), marble, bevel=0.01)
+cyl('table_base', 0.16, 0.4, (-4.28, 2.9, 0.2), br_dark, bevel=0.01)
+box('book1', (0.28, 0.2, 0.035), (-4.23, 2.85, 0.465), plain('book', (0.05, 0.08, 0.14), 0.6), bevel=0.003, rot=(0, 0, 0.3))
+box('book2', (0.24, 0.18, 0.03), (-4.25, 2.86, 0.497), plain('book2', (0.55, 0.47, 0.35), 0.6), bevel=0.003, rot=(0, 0, 0.1))
 
 # floor lamp next to lounge
-cyl('lamp_pole', 0.012, 1.6, (-4.6, 3.9, 0.8), br, verts=16)
-cyl('lamp_base', 0.16, 0.03, (-4.6, 3.9, 0.015), br_dark)
-shade = cyl('shade', 0.22, 0.3, (-4.6, 3.9, 1.65), fabric('shade', (0.85, 0.78, 0.66)), verts=48)
-point('lamp_bulb', (-4.6, 3.9, 1.62), 60, (1.0, 0.75, 0.5), 0.08)
+cyl('lamp_pole', 0.012, 1.6, (-4.9, 4.2, 0.8), br, verts=16)
+cyl('lamp_base', 0.16, 0.03, (-4.9, 4.2, 0.015), br_dark)
+shade = cyl('shade', 0.22, 0.3, (-4.9, 4.2, 1.65), fabric('shade', (0.85, 0.78, 0.66)), verts=48)
+point('lamp_bulb', (-4.9, 4.2, 1.62), 60, (1.0, 0.75, 0.5), 0.08)
 
 # pendant rings over desk
 for i, x in enumerate((-1.1, 0, 1.1)):
@@ -218,6 +189,34 @@ for x in (-3.5, 0, 3.5):
         spot('down', (x, y, H - 0.06), (x, y, 0), 220, 60, 0.8)
 area_light('ceil_soft', (0, D / 2, H - 0.25), (0, 0, 0), 5, 120, (1.0, 0.82, 0.62), size_y=5)
 
+# front wall (entrance) so a full orbit never sees the void
+FY = -3.4
+box('wall_front', (W, 0.2, H), (0, FY - 0.1, H / 2), walnut_v, bevel=0)
+fluted_wall('flutes_front_l', 3.8, H, (-3.6, FY + 0.02, H / 2), walnut_v)
+fluted_wall('flutes_front_r', 3.8, H, (3.6, FY + 0.02, H / 2), walnut_v)
+box('door_frame', (3.4, 0.12, 3.0), (0, FY + 0.02, 1.5), br_dark, bevel=0.01)
+box('door_void', (3.2, 0.14, 2.9), (0, FY + 0.02, 1.45), emission('corridor', (0.35, 0.25, 0.16), 0.12), bevel=0)
+plane('door_glass_l', 1.58, 2.88, (-0.8, FY + 0.12, 1.45), (math.pi / 2, 0, 0), glass_m)
+plane('door_glass_r', 1.58, 2.88, (0.8, FY + 0.12, 1.45), (math.pi / 2, 0, 0), glass_m)
+for x in (-0.12, 0.12):
+    box('pull', (0.03, 0.05, 1.2), (x, FY + 0.2, 1.3), br, bevel=0.008)
+box('door_mid', (0.04, 0.1, 2.9), (0, FY + 0.12, 1.45), br_dark, bevel=0.004)
+
+# left wall art + console, emblem over the entrance, extra front light
+art = stone('art', base=(0.62, 0.50, 0.34), vein=(0.06, 0.05, 0.045), scale=0.45, rough=0.75, vein_w=0.32, distort=5)
+box('art_frame', (0.05, 2.6, 1.55), (-W / 2 + 0.06, 1.2, 2.25), br, bevel=0.006)
+box('art', (0.055, 2.48, 1.43), (-W / 2 + 0.065, 1.2, 2.25), art, bevel=0)
+spot('art_spot', (-W / 2 + 1.6, 1.2, H - 0.05), (-W / 2, 1.2, 2.2), 260, 36, 0.8)
+box('console', (0.45, 2.2, 0.08), (-W / 2 + 0.3, 1.2, 0.82), walnut, bevel=0.01)
+for yy in (0.2, 2.2):
+    box('console_leg', (0.04, 0.04, 0.8), (-W / 2 + 0.3, yy, 0.4), br_dark, bevel=0.005)
+cyl('console_vase', 0.1, 0.36, (-W / 2 + 0.3, 0.6, 1.04), plain('cer', (0.78, 0.72, 0.64), 0.35), bevel=0.01)
+emb2 = image_mat('emblem2', ASSET + '/emblem.webp', metal=1.0, rough=0.3)
+plane('emblem_front', 0.9, 0.9 * 706 / 817, (0, FY + 0.06, 3.55), (math.pi / 2, 0, 0), emb2)
+spot('emb_front_spot', (0, FY + 1.6, H - 0.05), (0, FY, 3.5), 120, 30, 0.7)
+for x in (-3.5, 0, 3.5):
+    spot('down_front', (x, -1.8, H - 0.06), (x, -1.8, 0), 200, 60, 0.8)
+
 # ---- camera ----
 def cam_fn(t):
     e = ease(t)
@@ -228,4 +227,20 @@ def cam_fn(t):
     return loc, tgt, 28 + 4 * e, D - y
 
 
-render_seq(cam_fn, os.environ.get('OUTDIR', '/tmp/lobby'), int(os.environ.get('N', '48')))
+P = (0.0, 2.0)
+R = 3.4
+
+
+def cam_orbit(t):
+    # 360 around the presenter: left side, back, right side, front again
+    th = 2 * math.pi * t
+    rx, ry = math.cos(th), math.sin(th)          # camera right vector
+    loc = (P[0] + R * math.sin(th), P[1] - R * math.cos(th), 1.62)
+    tgt = (P[0] - 0.85 * rx, P[1] - 0.85 * ry, 1.22)
+    return loc, tgt, 24, R
+
+
+if os.environ.get('MODE') == 'orbit':
+    render_seq(cam_orbit, os.environ.get('OUTDIR', '/tmp/lobby_orbit'), int(os.environ.get('N', '120')))
+else:
+    render_seq(cam_fn, os.environ.get('OUTDIR', '/tmp/lobby'), int(os.environ.get('N', '48')))

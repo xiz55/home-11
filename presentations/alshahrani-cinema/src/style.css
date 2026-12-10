@@ -110,7 +110,29 @@ html[dir='rtl'] .veil { --edge: left; }
 html[dir='ltr'] .progress i { --origin: left; }
 
 /* ---------- chapters ---------- */
-main { position: relative; z-index: 2; }
+main { position: relative; z-index: 3; }
+#holo { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100lvh; z-index: 2; pointer-events: none; transition: opacity 0.4s; }
+.veil { z-index: 1; }
+/* holo chapters: the glass screen carries the headline; HTML keeps a short caption */
+.cap { display: none; }
+html.holo .ch-services .pin > :not(.cap),
+html.holo .ch-why .pin > :not(.cap),
+html.holo .ch-today .pin > :not(.cap) { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+html.holo .ch-services .pin, html.holo .ch-why .pin, html.holo .ch-today .pin { justify-content: flex-end; align-items: center; padding-bottom: 28px; }
+html.holo .ch-today .pin { position: sticky; }
+html.holo .ch-today { min-height: calc(var(--vh) * 100vh); }
+html.holo .cap {
+  display: flex; align-items: center; gap: 18px; flex-wrap: wrap; justify-content: center;
+  max-width: min(760px, 92vw) !important;
+  padding: 12px 22px; border-radius: 18px;
+  background: rgba(11, 21, 36, 0.62); border: 1px solid var(--line);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  text-align: center;
+}
+.cap p { margin: 0; font-size: 17px; line-height: 1.7; }
+.cap p + p { color: var(--brass-hi); font-family: var(--kufi); }
+.cap-btn { all: unset; cursor: pointer; font: 500 15px/1 var(--kufi); color: var(--night); background: var(--brass); padding: 10px 16px; border-radius: 99px; white-space: nowrap; }
+.cap-btn:focus-visible { outline: 2px solid var(--brass-hi); outline-offset: 3px; }
 .ch { position: relative; min-height: calc(var(--vh) * 100vh); }
 .pin {
   position: sticky;
@@ -370,3 +392,7 @@ html:not(.live) body { background: radial-gradient(120% 80% at 50% 0%, var(--nig
 .ch-plans .pin, .ch-contact .pin, .ch-today .pin { position: relative; }
 .ch-plans, .ch-contact { min-height: 0; }
 .plans { background: rgba(11, 21, 36, 0.62); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+
+/* portrait: the holo chapters play in a full-width cinematic band; caption sits under it */
+html.band.holo .ch-services .pin, html.band.holo .ch-why .pin, html.band.holo .ch-today .pin { justify-content: flex-start; padding-top: calc(38svh + 42vw + 16px); }
+html.band .veil { opacity: 0.4; }

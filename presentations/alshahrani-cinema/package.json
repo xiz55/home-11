@@ -13,5 +13,8 @@
     "@fontsource/reem-kufi": "^5.3.1",
     "esbuild": "^0.28.2",
     "sharp": "^0.35.6"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
   }
 }

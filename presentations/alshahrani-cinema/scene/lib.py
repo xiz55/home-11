@@ -546,6 +546,15 @@ def render_seq(cam_fn, outdir, n=48):
     sc.render.image_settings.quality = 92
     os.makedirs(outdir, exist_ok=True)
     frames = [int(x) for x in os.environ['FRAMES'].split(',')] if os.environ.get('FRAMES') else range(n)
+    if os.environ.get('DUMP'):
+        import json
+        cams = []
+        for f in range(n):
+            loc, tgt, lens, focus = cam_fn(f / (n - 1))
+            cams.append([round(v, 4) for v in (*loc, *tgt, lens)])
+        json.dump({'n': n, 'sensor': 36, 'aspect': sc.render.resolution_x / sc.render.resolution_y, 'cams': cams}, open(os.environ['DUMP'], 'w'))
+        print('DUMPED', os.environ['DUMP'])
+        return
     loc, tgt, lens, focus = cam_fn(0.0)
     cam = camera(loc, tgt, lens=lens, fstop=float(os.environ.get('FSTOP', '2.8')), focus=focus)
     for f in frames:
