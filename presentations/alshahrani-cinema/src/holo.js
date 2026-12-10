@@ -255,10 +255,16 @@ void main(){
     float agal = smoothstep(0.905, 0.915, vUv.y) * (1.0 - smoothstep(0.935, 0.945, vUv.y));
     vec3 ghutra = vec3(0.86, 0.85, 0.82) * (0.78 + 0.22 * (0.5 + 0.5 * sin(vUv.x * 40.0 + vUv.y * 8.0)));
     ghutra = mix(ghutra, vec3(0.02), agal);
-    float thobe = 1.0 - smoothstep(0.07, 0.1, vUv.y);
+    float thobe = 1.0 - smoothstep(0.055, 0.085, vUv.y);
+    // تظليل أسطواني: الأطراف أغمق
+    float wl = texture2D(map, vUv - vec2(uTexel.x * 34.0, 0.0)).a;
+    float wr = texture2D(map, vUv + vec2(uTexel.x * 34.0, 0.0)).a;
+    float body = 0.55 + 0.45 * min(wl, wr);
+    ghutra *= mix(0.62, 1.0, smoothstep(0.81, 0.9, vUv.y)) * 0.82;
     vec3 bk = mix(bisht, ghutra, head);
-    bk = mix(bk, vec3(0.8, 0.79, 0.76), thobe);
-    bk += vec3(0.89, 0.70, 0.36) * (rimL + rimR) * 0.9 * (1.0 - head) * (1.0 - thobe);
+    bk = mix(bk, vec3(0.5, 0.48, 0.45) * (0.7 + 0.3 * smoothstep(0.0, 0.07, vUv.y)), thobe);
+    bk *= body;
+    bk += vec3(0.89, 0.70, 0.36) * (rimL + rimR) * 0.35 * (1.0 - head) * (1.0 - thobe);
     c = mix(c, bk, uBack);
   }
   a *= 1.0 - smoothstep(uReveal - 0.06, uReveal, vUv.y);
@@ -440,9 +446,9 @@ export function createHolo(canvas, { cams, photo, aspect = 16 / 9 }) {
       const left = i % 2 === 0;
       const row = Math.floor(i / 2);
       return {
-        p: V(left ? s.x - s.w * 0.5 - 0.35 : s.x + s.w * 0.5 + 0.1, s.y + 0.42 - row * 0.62, s.z + 0.95),
-        r: left ? 0.32 : -0.28,
-        w: 1.35,
+        p: left ? V(s.x - s.w * 0.5 + 0.72, s.y + 0.52 - row * 0.5, s.z + 0.5) : V(0.52, row ? 0.55 : 1.98, s.z + 0.5),
+        r: left ? 0.3 : -0.3,
+        w: left ? 0.95 : 0.82,
       };
     }
     // pillars: تتراكم حول الشاشة
