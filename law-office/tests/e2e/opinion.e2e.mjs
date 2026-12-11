@@ -71,8 +71,11 @@ describe('الاستشارة المكتوبة بالنموذج', () => {
     await m.getByRole('textbox', { name: /الملخص التنفيذي/ }).fill('ملخص خيالي');
     await m.getByRole('textbox', { name: /^الرأي القانوني/ }).fill('رأي مفصل خيالي.');
     await shot(win, 'opinion-detailed-form');
+    const before = await win.getByRole('button', { name: 'معاينة وطباعة' }).count();
     await m.getByRole('button', { name: 'حفظ' }).click();
     await m.waitFor({ state: 'detached' });
+    // انتظار تحديث القائمة بالاستشارة الجديدة قبل فتح معاينتها (على الأجهزة السريعة قد يسبق الضغط التحديث)
+    await win.getByRole('button', { name: 'معاينة وطباعة' }).nth(before).waitFor();
     await win.getByRole('button', { name: 'معاينة وطباعة' }).last().click();
     const frame = win.frameLocator('.opinion-preview iframe');
     await frame.getByText('رأي مفصل خيالي.').waitFor();

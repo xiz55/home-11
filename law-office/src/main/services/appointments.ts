@@ -784,7 +784,7 @@ export function creditConsultationToContract(ctx: Ctx, input: { consultationId: 
 function listOpinions(ctx: Ctx, consultationId: string) {
   return ctx.db
     .all<Record<string, string | number | null>>(
-      `SELECT o.*, u.display_name AS updated_by_name FROM consultation_opinions o LEFT JOIN users u ON u.id = o.updated_by WHERE o.consultation_id = ? ORDER BY o.created_at`,
+      `SELECT o.*, u.display_name AS updated_by_name FROM consultation_opinions o LEFT JOIN users u ON u.id = o.updated_by WHERE o.consultation_id = ? ORDER BY o.created_at, o.rowid`,
       [consultationId],
     )
     .map((o) => ({
