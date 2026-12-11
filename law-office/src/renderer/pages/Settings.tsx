@@ -11,6 +11,7 @@ import { LinkTab } from './Link';
 import { When } from '../lib/display';
 import { LOOKUP_LISTS, LOOKUP_LIST_KEYS, PERMISSIONS, ROLES, type LookupListKey, type Permission } from '../../shared/constants';
 import { fmtDateTime } from '../../shared/dates';
+import { RowMenu } from '../components/RowMenu';
 import { ChangePasswordForm, IntegrationTokenForm, ResetPasswordForm, UserAccessForm, UserForm } from './settingsForms';
 import { fmtSize } from '../forms/docs';
 import type { MethodOutput } from '../../main/ipc/registry';
@@ -230,7 +231,7 @@ function UsersTab() {
   return (
     <div className="stack g2">
       <Alert tone="info">
-        الحسابات محلية على هذا الجهاز فقط ولا توجد مزامنة بين أجهزة مختلفة. يعمل المستشار على هذا الجهاز بحسابه. صلاحيات المستشار الافتراضية: إعداد وتحديث الملفات المسندة إليه فقط.
+        تُدار الحسابات من هنا وتسري على كل الأجهزة المرتبطة بجهاز المكتب (الماك ورابط الجوال). لإيقاف حساب أو حذفه استخدم «تعديل» أو «⋮» في آخر سطره. صلاحيات المستشار الافتراضية: إعداد وتحديث الملفات المسندة إليه فقط.
       </Alert>
       <Card title="المستخدمون" flush actions={<Button size="sm" variant="primary" icon={<UserPlus />} onClick={() => setModal({ k: 'new' })}>إضافة مستشار</Button>}>
         <DataTable
@@ -253,6 +254,18 @@ function UsersTab() {
                     <Button size="sm" icon={<Pencil />} onClick={() => setModal({ k: 'edit', u: r })}>تعديل</Button>
                     <Button size="sm" icon={<Users />} onClick={() => setModal({ k: 'access', u: r })}>الملفات</Button>
                     <Button size="sm" icon={<KeyRound />} onClick={() => setModal({ k: 'reset', u: r })}>كلمة مرور</Button>
+                    <RowMenu
+                      type="user"
+                      id={r.id}
+                      name={r.displayName}
+                      onEdit={() => setModal({ k: 'edit', u: r })}
+                      note="يُمنع دخوله فورًا من كل الأجهزة (الكمبيوتر والماك ورابط الجوال)، ويتحرر اسم المستخدم. تبقى مهامه ورسائله وسجل أعماله محفوظة باسمه."
+                      onDelete={async () => {
+                        const res = await api('users.delete', { id: r.id });
+                        if (res.openTasks) toast.info(`لديه ${res.openTasks} مهمة مفتوحة باسمه؛ أعد إسنادها من صفحة المهام.`);
+                      }}
+                      onDeleted={() => q.reload()}
+                    />
                   </div>
                 ),
             },

@@ -866,6 +866,12 @@ CREATE INDEX idx_income_date ON income_entries(entry_date);
     // نص عقد الأتعاب المطبوع (الأطراف، التمهيد، النطاق، الأقساط، البنود) — JSON
     sql: `ALTER TABLE contracts ADD COLUMN doc TEXT;`,
   },
+  {
+    version: 10,
+    name: 'deleted user accounts',
+    // حذف حساب مستخدم: يُخفى ويُمنع دخوله ويتحرر اسم المستخدم، وتبقى سجلاته (المهام والرسائل والأنشطة) باسمه
+    sql: `ALTER TABLE users ADD COLUMN deleted_at TEXT;`,
+  },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

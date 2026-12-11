@@ -176,6 +176,7 @@ export const REGISTRY = {
   'users.assignable': def('user', empty, (ctx) => auth.listAssignableUsers(ctx), { passive: true }),
   'users.create': def('owner', S.userCreateInput, (ctx, i) => auth.createUser(ctx, i)),
   'users.update': def('owner', S.userUpdateInput, (ctx, i) => auth.updateUser(ctx, i)),
+  'users.delete': def('owner', z.object({ id: S.id }), (ctx, i) => auth.deleteUser(ctx, i)),
   'users.resetPassword': def('owner', S.userResetPasswordInput, (ctx, i) => auth.resetUserPassword(ctx, i)),
   'users.getAccess': def('owner', z.object({ userId: S.id }), (ctx, i) => auth.getUserAccess(ctx, i)),
   'users.setAccess': def('owner', S.userAccessInput, (ctx, i) => auth.setUserAccess(ctx, i)),

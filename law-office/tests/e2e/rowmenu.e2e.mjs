@@ -61,4 +61,19 @@ describe('قائمة ⋮: تعديل وحذف', () => {
     await win.getByRole('row', { name: /عميل خيالي للحذف/ }).getByRole('button', { name: 'خيارات' }).waitFor({ state: 'detached' });
     await shot(win, 'rowmenu-clients');
   });
+
+  it('4. المستخدمون: «⋮» ← حذف الحساب بعد التأكيد يخفيه من القائمة', async () => {
+    const { win } = A;
+    assert.equal((await invoke(win, 'users.create', { displayName: 'علي الخيالي', username: 'ali.test', password: 'Ali#Pass-2026x', permissions: [] })).ok, true);
+    await win.evaluate(() => { location.hash = '#/settings?tab=users'; });
+    const row = win.getByRole('row', { name: /علي الخيالي/ });
+    await row.getByRole('button', { name: 'خيارات' }).click();
+    await win.getByRole('menuitem', { name: 'حذف' }).click();
+    await win.getByText(/يُمنع دخوله فورًا/).waitFor();
+    await shot(win, 'rowmenu-user-confirm');
+    await win.getByRole('button', { name: 'نعم، احذف' }).click();
+    await win.getByText('حُذف الحساب').waitFor();
+    await row.waitFor({ state: 'detached' });
+  });
 });
+

@@ -50,3 +50,34 @@ describe('الحذف', () => {
     expect(e.code).toBe('CONFLICT');
   });
 });
+
+describe('حذف حساب مستشار', () => {
+  const { core } = makeCore();
+  let s = '';
+  const S2 = 'S-del-user';
+  let uid = '';
+  let ids: Awaited<ReturnType<typeof seedCompany>>;
+  beforeAll(async () => {
+    s = (await setupOwner(core)).session;
+    ids = await seedCompany(core, s);
+    uid = (await call(core, s, 'users.create', { ...CONSULTANT, permissions: [] })).id;
+    await call(core, S2, 'auth.login', { username: CONSULTANT.username, password: CONSULTANT.password });
+  });
+  it('يُمنع دخوله فورًا ويختفي من القوائم ويتحرر اسمه، وتبقى مهامه باسمه؛ صاحب المكتب لا يُحذف', async () => {
+    const t = await call(core, s, 'tasks.create', { title: 'مهمة باسم المستشار', caseId: ids.laborId, priority: 'normal', status: 'pending', assigneeUserId: uid });
+    expect((await callErr(core, S2, 'users.delete', { id: uid })).code).toBe('FORBIDDEN');
+    const owner = (await call(core, s, 'users.list', {})).find((u: { role: string }) => u.role === 'owner')!;
+    expect((await callErr(core, s, 'users.delete', { id: owner.id })).code).toBe('FORBIDDEN');
+    const r = await call(core, s, 'users.delete', { id: uid });
+    expect(r.openTasks).toBe(1);
+    // الجلسة المفتوحة تنتهي فورًا، والدخول مرفوض
+    expect((await callErr(core, S2, 'tasks.list', {})).code).toBe('UNAUTHENTICATED');
+    expect((await callErr(core, 'S-again', 'auth.login', { username: CONSULTANT.username, password: CONSULTANT.password })).code).toBe('UNAUTHENTICATED');
+    expect((await call(core, s, 'users.list', {})).some((u: { id: string }) => u.id === uid)).toBe(false);
+    expect((await call(core, s, 'users.assignable', {})).some((u: { id: string }) => u.id === uid)).toBe(false);
+    // المهمة باقية، والاسم يمكن استعماله لحساب جديد
+    expect(core.db.get<{ assignee_user_id: string }>('SELECT assignee_user_id FROM tasks WHERE id = ?', [t.id])!.assignee_user_id).toBe(uid);
+    expect((await call(core, s, 'users.create', { ...CONSULTANT, permissions: [] })).id).not.toBe(uid);
+    expect((await callErr(core, s, 'users.delete', { id: uid })).code).toBe('NOT_FOUND');
+  });
+});

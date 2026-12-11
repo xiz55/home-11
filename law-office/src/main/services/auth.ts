@@ -234,7 +234,7 @@ export function listUsers(ctx: Ctx) {
     .all<UserRow & { case_count: number; client_count: number }>(
       `SELECT u.*, (SELECT count(*) FROM user_case_access a WHERE a.user_id = u.id) AS case_count,
               (SELECT count(*) FROM user_client_access a WHERE a.user_id = u.id) AS client_count
-       FROM users u ORDER BY u.role DESC, u.display_name`,
+       FROM users u WHERE u.deleted_at IS NULL ORDER BY u.role DESC, u.display_name`,
     )
     .map((r) => ({
       id: r.id,
@@ -248,6 +248,34 @@ export function listUsers(ctx: Ctx) {
       createdAt: r.created_at,
       lastLoginAt: r.last_login_at,
     }));
+}
+
+/**
+ * حذف حساب مستشار (لصاحب المكتب فقط): يُمنع دخوله فورًا على كل الأجهزة، ويُخفى من القوائم، ويتحرر اسم المستخدم
+ * لاستعماله في حساب جديد. لا تُحذف سجلاته (المهام والرسائل والأنشطة) حتى لا يختل تاريخ الملفات.
+ */
+export function deleteUser(ctx: Ctx, input: { id: string }) {
+  const me = requireOwner(ctx);
+  const row = ctx.db.get<UserRow & { deleted_at: string | null }>('SELECT * FROM users WHERE id = ?', [input.id]);
+  if (!row || row.deleted_at) throw notFound('المستخدم');
+  if (row.role === 'owner') throw forbidden('لا يمكن حذف حساب صاحب المكتب');
+  if (row.id === me.id) throw forbidden('لا يمكنك حذف حسابك');
+  const now = ctx.now().toISOString();
+  const openTasks = ctx.db.get<{ n: number }>("SELECT count(*) AS n FROM tasks WHERE assignee_user_id = ? AND status <> 'done'", [input.id])?.n ?? 0;
+  ctx.db.tx(() => {
+    ctx.db.run(
+      `UPDATE users SET active = 0, deleted_at = ?, username_norm = ?, permissions = '[]', password_hash = ?, recovery_hash = NULL, updated_at = ? WHERE id = ?`,
+      [now, `deleted:${row.id}`, `deleted:${uuid()}`, now, row.id],
+    );
+    ctx.db.run('DELETE FROM user_case_access WHERE user_id = ?', [row.id]);
+    ctx.db.run('DELETE FROM user_client_access WHERE user_id = ?', [row.id]);
+    // أجهزة الرابط الآمن (الآيفون/الماك) المرتبطة بهذا الحساب
+    if (ctx.db.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='hub_devices'")) {
+      ctx.db.run('UPDATE hub_devices SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL', [now, row.id]);
+    }
+    logActivity(ctx, { action: 'delete', entityType: 'user', entityId: row.id, summary: `حذف حساب ${row.display_name} (${row.username})`, details: { openTasks } });
+  });
+  return { ok: true, openTasks };
 }
 
 /** قائمة مختصرة للمستخدمين النشطين لاختيار المسؤول — متاحة لكل مستخدم مسجل. */

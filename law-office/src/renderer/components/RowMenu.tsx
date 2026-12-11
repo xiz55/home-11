@@ -6,10 +6,10 @@ import { confirmAsync, toast } from './ui';
 import { api, invalidate } from '../lib/api';
 import { useSession } from '../lib/session';
 
-export type DeletableType = 'client' | 'case' | 'consultation' | 'meeting' | 'task' | 'income';
-const WHAT: Record<DeletableType, string> = { client: 'العميل', case: 'القضية', consultation: 'الاستشارة', meeting: 'الاجتماع', task: 'المهمة', income: 'القيد' };
+export type DeletableType = 'client' | 'case' | 'consultation' | 'meeting' | 'task' | 'income' | 'user';
+const WHAT: Record<DeletableType, string> = { client: 'العميل', case: 'القضية', consultation: 'الاستشارة', meeting: 'الاجتماع', task: 'المهمة', income: 'القيد', user: 'الحساب' };
 
-export function RowMenu({ type, id, name, onEdit, onDeleted, onDelete }: { type: DeletableType; id: string; name: string; onEdit?: () => void; onDeleted?: () => void; /** حذف مخصص (يتيح الحذف لغير صاحب المكتب حسب صلاحيته) */ onDelete?: () => Promise<void> }) {
+export function RowMenu({ type, id, name, onEdit, onDeleted, onDelete, note }: { type: DeletableType; id: string; name: string; onEdit?: () => void; onDeleted?: () => void; /** حذف مخصص (يتيح الحذف لغير صاحب المكتب حسب صلاحيته) */ onDelete?: () => Promise<void>; /** توضيح إضافي في رسالة التأكيد */ note?: string }) {
   const { isOwner } = useSession();
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
@@ -39,14 +39,14 @@ export function RowMenu({ type, id, name, onEdit, onDeleted, onDelete }: { type:
     setPos(null);
     const ok = await confirmAsync({
       title: `حذف ${WHAT[type]}`,
-      message: `هل تريد حذف ${WHAT[type]} «${name}» نهائيًا؟ لا يمكن التراجع عن الحذف.`,
+      message: `هل تريد حذف ${WHAT[type]} «${name}» نهائيًا؟ لا يمكن التراجع عن الحذف.${note ? ' ' + note : ''}`,
       confirmLabel: 'نعم، احذف',
       danger: true,
     });
     if (!ok) return;
     try {
       if (onDelete) await onDelete();
-      else await api('records.delete', { type: type as Exclude<DeletableType, 'income'>, id });
+      else await api('records.delete', { type: type as Exclude<DeletableType, 'income' | 'user'>, id });
       toast.success(`حُذف ${WHAT[type]}`);
       invalidate();
       onDeleted?.();
