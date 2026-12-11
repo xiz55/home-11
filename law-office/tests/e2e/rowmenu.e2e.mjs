@@ -67,10 +67,8 @@ describe('قائمة ⋮: تعديل وحذف', () => {
     assert.equal((await invoke(win, 'users.create', { displayName: 'علي الخيالي', username: 'ali.test', password: 'Ali#Pass-2026x', permissions: [] })).ok, true);
     await win.evaluate(() => { location.hash = '#/settings?tab=users'; });
     const row = win.getByRole('row', { name: /علي الخيالي/ });
-    // الجدول عريض فيُمرَّر أفقيًا؛ والقائمة تُغلق عند التمرير، فنضغط دون تمرير
-    await row.getByRole('button', { name: 'خيارات' }).scrollIntoViewIfNeeded();
     await row.getByRole('button', { name: 'خيارات' }).click();
-    await win.getByRole('menuitem', { name: 'حذف' }).dispatchEvent('click');
+    await win.getByRole('menuitem', { name: 'حذف' }).click();
     await win.getByText(/يُمنع دخوله فورًا/).waitFor();
     await shot(win, 'rowmenu-user-confirm');
     await win.getByRole('button', { name: 'نعم، احذف' }).click();

@@ -16,9 +16,15 @@ export function RowMenu({ type, id, name, onEdit, onDeleted, onDelete, note }: {
   const menu = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!pos) return;
+    const at = btn.current?.getBoundingClientRect();
     const close = (e: Event) => {
       if (e.type === 'keydown' && (e as KeyboardEvent).key !== 'Escape') return;
       if (e.type === 'mousedown' && (menu.current?.contains(e.target as Node) || btn.current?.contains(e.target as Node))) return;
+      // التمرير يغلق القائمة فقط إن تحرّك الزر فعلًا (لا عند حدث تمرير متأخر لا يغيّر مكانه)
+      if (e.type === 'scroll' && at && btn.current) {
+        const now = btn.current.getBoundingClientRect();
+        if (Math.abs(now.top - at.top) < 2 && Math.abs(now.left - at.left) < 2) return;
+      }
       setPos(null);
     };
     document.addEventListener('mousedown', close);
