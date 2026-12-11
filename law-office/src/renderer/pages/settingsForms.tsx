@@ -36,7 +36,7 @@ export function ChangePasswordForm({ onClose }: { onClose: () => void }) {
 type User = MethodOutput<'users.list'>[number];
 
 export function UserForm({ initial, onClose }: { initial?: User; onClose: () => void }) {
-  const f = useForm({ displayName: initial?.displayName ?? '', username: initial?.username ?? '', password: '', active: initial?.active ?? true, permissions: (initial?.permissions ?? DEFAULT_CONSULTANT_PERMISSIONS) as Permission[] });
+  const f = useForm({ displayName: initial?.displayName ?? '', username: initial?.username ?? '', email: initial?.email ?? '', password: '', active: initial?.active ?? true, permissions: (initial?.permissions ?? DEFAULT_CONSULTANT_PERMISSIONS) as Permission[] });
   const isOwnerUser = initial?.role === 'owner';
   return (
     <FormModal
@@ -45,6 +45,11 @@ export function UserForm({ initial, onClose }: { initial?: User; onClose: () => 
       dirty={f.dirty}
       onSubmit={async () => {
         const v = f.values;
+        const email = v.email.trim() || null;
+        if (initial?.emailEditable && email !== (initial.email ?? null)) {
+          const ok = await save(f, () => api('users.setEmail', { userId: initial.id, email }));
+          if (!ok) return;
+        }
         const r = initial
           ? await save(f, () => api('users.update', { id: initial.id, displayName: v.displayName, active: v.active, permissions: v.permissions }), 'حُفظ الحساب')
           : await save(f, () => api('users.create', { displayName: v.displayName, username: v.username, password: v.password, permissions: v.permissions }), 'أُنشئ حساب المستشار — حدّد الملفات المسموحة له');
@@ -54,6 +59,9 @@ export function UserForm({ initial, onClose }: { initial?: User; onClose: () => 
       <div className="form-grid">
         <TextInput label="الاسم" required {...f.bind('displayName')} onChange={(x) => f.set('displayName', x)} />
         <TextInput label="اسم المستخدم" required ltr {...f.bind('username')} onChange={(x) => f.set('username', x)} disabled={!!initial} />
+        {initial?.emailEditable && (
+          <TextInput className="full" label="البريد الإلكتروني (تصله رموز الدخول)" ltr type="email" {...f.bind('email')} onChange={(x) => f.set('email', x)} hint="يُستخدم لإرسال رمز التحقق عند الدخول من الجوال أو الماك" />
+        )}
         {!initial && <TextInput label="كلمة المرور المؤقتة" type="password" required ltr {...f.bind('password')} onChange={(x) => f.set('password', x)} hint="أبلغها للمستشار ليغيرها بعد الدخول" />}
         {initial && !isOwnerUser && (
           <div className="full">

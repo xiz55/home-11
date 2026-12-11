@@ -230,6 +230,8 @@ export async function regenerateRecoveryCode(ctx: Ctx, input: { password: string
 
 export function listUsers(ctx: Ctx) {
   requireOwner(ctx);
+  const hasEmails = !!ctx.db.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='hub_user_email'");
+  const emails = new Map(hasEmails ? ctx.db.all<{ user_id: string; email: string }>('SELECT user_id, email FROM hub_user_email').map((r) => [r.user_id, r.email]) : []);
   return ctx.db
     .all<UserRow & { case_count: number; client_count: number }>(
       `SELECT u.*, (SELECT count(*) FROM user_case_access a WHERE a.user_id = u.id) AS case_count,
@@ -247,6 +249,9 @@ export function listUsers(ctx: Ctx) {
       clientCount: r.client_count,
       createdAt: r.created_at,
       lastLoginAt: r.last_login_at,
+      /** بريد رموز الدخول (على جهاز المكتب فقط) */
+      email: emails.get(r.id) ?? null,
+      emailEditable: hasEmails,
     }));
 }
 

@@ -135,6 +135,14 @@ describe('خادم المكتب المحلي: جهاز المكتب + الماك
     assert.equal(lhR.ok, true, JSON.stringify(lhR).slice(0, 300));
     assert.match(lhR.data.letterhead, /^data:image\/png;base64,/);
     assert.equal((await phone.evaluate(() => window.lawApi.invoke('settings.clearLetterhead', {}))).ok, true);
+    // تعديل بريد رموز الدخول لمستخدم من الجوال (صاحب المكتب)
+    const cu = await phone.evaluate(() => window.lawApi.invoke('users.create', { displayName: 'مستشار خيالي للبريد', username: 'mail.test', password: 'Mail#Pass-2026x', permissions: [] }));
+    assert.equal(cu.ok, true, JSON.stringify(cu));
+    const se = await phone.evaluate((userId) => window.lawApi.invoke('users.setEmail', { userId, email: 'fixed.address@example.com' }), cu.data.id);
+    assert.equal(se.ok, true, JSON.stringify(se));
+    const ul = await phone.evaluate(() => window.lawApi.invoke('users.list', {}));
+    assert.equal(ul.data.find((u) => u.username === 'mail.test').email, 'fixed.address@example.com');
+    assert.equal((await phone.evaluate((userId) => window.lawApi.invoke('users.setEmail', { userId, email: 'not-an-email' }), cu.data.id)).ok, false);
     // عمليات جهاز المكتب غير متاحة عبر الرابط
     assert.equal((await phone.evaluate(() => window.lawApi.invoke('backup.create', {}))).error.code, 'UNSUPPORTED');
     assert.deepEqual(errors, []);

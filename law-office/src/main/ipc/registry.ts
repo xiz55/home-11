@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Ctx } from '../context';
 import type { AppCore } from '../core';
 import { AppError } from '../errors';
+import { logActivity } from '../services/activity';
 import * as S from '../../shared/schemas';
 import { LOOKUP_LIST_KEYS, PRIORITY_KEYS, INCOME_SOURCE_KEYS } from '../../shared/constants';
 import * as auth from '../services/auth';
@@ -177,6 +178,15 @@ export const REGISTRY = {
   'users.create': def('owner', S.userCreateInput, (ctx, i) => auth.createUser(ctx, i)),
   'users.update': def('owner', S.userUpdateInput, (ctx, i) => auth.updateUser(ctx, i)),
   'users.delete': def('owner', z.object({ id: S.id }), (ctx, i) => auth.deleteUser(ctx, i)),
+  // بريد رموز الدخول لكل مستخدم: من «تعديل الحساب» (يعمل من رابط الجوال أيضًا لصاحب المكتب)
+  'users.setEmail': def('owner', z.object({ userId: S.id, email: z.string().trim().email('بريد غير صالح').max(200).nullable() }), (ctx, i, core) => {
+    if (!core.hub) throw new AppError('VALIDATION', 'بريد رموز الدخول يُضبط على جهاز المكتب (الخادم).');
+    const u = ctx.db.get<{ display_name: string }>('SELECT display_name FROM users WHERE id = ? AND deleted_at IS NULL', [i.userId]);
+    if (!u) throw new AppError('NOT_FOUND', 'المستخدم غير موجود');
+    core.hub.setUserEmail(i.userId, i.email);
+    logActivity(ctx, { action: 'update', entityType: 'user', entityId: i.userId, summary: `تغيير بريد رموز الدخول لحساب ${u.display_name}` });
+    return { ok: true };
+  }),
   'users.resetPassword': def('owner', S.userResetPasswordInput, (ctx, i) => auth.resetUserPassword(ctx, i)),
   'users.getAccess': def('owner', z.object({ userId: S.id }), (ctx, i) => auth.getUserAccess(ctx, i)),
   'users.setAccess': def('owner', S.userAccessInput, (ctx, i) => auth.setUserAccess(ctx, i)),
