@@ -340,6 +340,7 @@ export function ClientProfilePage() {
                       <Button size="sm" onClick={() => setFeeItemFor(k.id)}>إضافة بند</Button>
                       <Button size="sm" onClick={() => setAdjustFor({ id: k.id, title: k.title })}>خصم / استرداد</Button>
                       <Button size="sm" icon={<Pencil />} onClick={() => setEditContract(k)}>تعديل</Button>
+                      <RowMenu type="contract" id={k.id} name={k.title} note="ملفات العقد المرفقة لا تُحذف وتبقى في مستندات العميل." />
                     </>
                   ) : full ? (
                     <Button size="sm" icon={<Paperclip />} onClick={() => setAttach({ clientId: c.id, contractId: k.id, category: 'fee_contract', title: k.title })}>إرفاق ملف العقد</Button>

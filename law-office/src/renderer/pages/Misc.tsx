@@ -273,6 +273,7 @@ export function FeesPage() {
                       ))}
                       {can('fees.manage') && <Button size="sm" icon={<Paperclip />} onClick={() => setAttach({ clientId: r.clientId, contractId: r.id, category: 'fee_contract', title: r.title })}>{fs.length ? 'رفع نسخة أخرى' : 'رفع ملف العقد'}</Button>}
                       <Button size="sm" icon={<Printer />} onClick={() => setDocView(r.id)}>العقد المطبوع</Button>
+                      <RowMenu type="contract" id={r.id} name={r.title} note="ملفات العقد المرفقة لا تُحذف وتبقى في مستندات العميل." />
                     </div>
                   );
                 },

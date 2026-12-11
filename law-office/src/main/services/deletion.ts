@@ -6,7 +6,7 @@ import { AppError, notFound } from '../errors';
 import { requireOwner } from './access';
 import { logActivity } from './activity';
 
-export type DeletableType = 'client' | 'case' | 'consultation' | 'meeting' | 'task';
+export type DeletableType = 'client' | 'case' | 'consultation' | 'meeting' | 'task' | 'contract';
 
 const count = (ctx: Ctx, sql: string, id: string) => ctx.db.get<{ n: number }>(sql, [id])!.n;
 
@@ -68,6 +68,29 @@ export function deleteRecord(ctx: Ctx, input: { type: DeletableType; id: string 
         summary = `حذف ${isC ? 'استشارة' : 'اجتماع'}: ${r.title}`;
         caseId = r.case_id;
         clientId = r.client_id;
+      } else if (input.type === 'contract') {
+        const k = ctx.db.get<{ title: string; client_id: string }>('SELECT title, client_id FROM contracts WHERE id = ?', [id]);
+        if (!k) throw notFound('العقد');
+        block(
+          ctx,
+          id,
+          [
+            ['SELECT count(*) AS n FROM payments WHERE contract_id = ?', 'دفعات مسجلة'],
+            ['SELECT count(*) AS n FROM expenses WHERE contract_id = ?', 'مصروفات'],
+            ['SELECT count(*) AS n FROM contract_adjustments WHERE contract_id = ?', 'خصومات أو تسويات'],
+            ['SELECT count(*) AS n FROM contracts WHERE parent_contract_id = ?', 'ملاحق عقد'],
+          ],
+          'العقد',
+          'يمكنك تغيير حالته إلى «مفسوخ» أو «منتهٍ» بدل الحذف.',
+        );
+        // ملفات العقد المرفقة لا تُحذف: تبقى في مستندات العميل دون ربط بالعقد
+        ctx.db.run('UPDATE documents SET contract_id = NULL WHERE contract_id = ?', [id]);
+        ctx.db.run('DELETE FROM fee_items WHERE contract_id = ?', [id]);
+        ctx.db.run('DELETE FROM contract_cases WHERE contract_id = ?', [id]);
+        ctx.db.run('DELETE FROM reminders WHERE entity_id = ?', [id]);
+        ctx.db.run('DELETE FROM contracts WHERE id = ?', [id]);
+        summary = `حذف عقد أتعاب: ${k.title}`;
+        clientId = k.client_id;
       } else if (input.type === 'client') {
         const c = ctx.db.get<{ name: string }>('SELECT name FROM clients WHERE id = ?', [id]);
         if (!c) throw notFound('العميل');

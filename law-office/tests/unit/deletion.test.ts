@@ -49,6 +49,20 @@ describe('الحذف', () => {
     const e = await callErr(core, s, 'records.delete', { type: 'case', id: ids.laborId });
     expect(e.code).toBe('CONFLICT');
   });
+
+  it('5) عقد مكرر بلا دفعات يُحذف وتبقى ملفاته؛ وعقد عليه دفعة يُرفض حذفه', async () => {
+    const dup = await call(core, s, 'contracts.create', { clientId: ids.clientId, kind: 'fee', title: 'عقد مكرر خيالي', scope: 'نطاق تجريبي', feeType: 'fixed', fixedAmount: 1000000, caseIds: [ids.laborId] });
+    await call(core, s, 'feeItems.save', { contractId: dup.id, title: 'دفعة أولى', amount: 500000 });
+    expect((await callErr(core, S2, 'records.delete', { type: 'contract', id: dup.id })).code).toBe('FORBIDDEN');
+    await call(core, s, 'records.delete', { type: 'contract', id: dup.id });
+    expect(core.db.get('SELECT 1 AS x FROM contracts WHERE id = ?', [dup.id])).toBeUndefined();
+    expect(core.db.get<{ n: number }>('SELECT count(*) AS n FROM contract_cases WHERE contract_id = ?', [dup.id])!.n).toBe(0);
+    const paid = await call(core, s, 'contracts.create', { clientId: ids.clientId, kind: 'fee', title: 'عقد عليه دفعة', scope: 'نطاق تجريبي', feeType: 'fixed', fixedAmount: 1000000 });
+    await call(core, s, 'payments.create', { contractId: paid.id, amount: 100000, paidOn: '2026-11-01' });
+    const e = await callErr(core, s, 'records.delete', { type: 'contract', id: paid.id });
+    expect(e.code).toBe('CONFLICT');
+    expect(e.message).toContain('دفعات');
+  });
 });
 
 describe('حذف حساب مستشار', () => {

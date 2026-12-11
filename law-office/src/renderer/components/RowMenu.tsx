@@ -6,8 +6,8 @@ import { confirmAsync, toast } from './ui';
 import { api, invalidate } from '../lib/api';
 import { useSession } from '../lib/session';
 
-export type DeletableType = 'client' | 'case' | 'consultation' | 'meeting' | 'task' | 'income' | 'user';
-const WHAT: Record<DeletableType, string> = { client: 'العميل', case: 'القضية', consultation: 'الاستشارة', meeting: 'الاجتماع', task: 'المهمة', income: 'القيد', user: 'الحساب' };
+export type DeletableType = 'client' | 'case' | 'consultation' | 'meeting' | 'task' | 'income' | 'user' | 'contract';
+const WHAT: Record<DeletableType, string> = { client: 'العميل', case: 'القضية', consultation: 'الاستشارة', meeting: 'الاجتماع', task: 'المهمة', income: 'القيد', user: 'الحساب', contract: 'العقد' };
 
 export function RowMenu({ type, id, name, onEdit, onDeleted, onDelete, note }: { type: DeletableType; id: string; name: string; onEdit?: () => void; onDeleted?: () => void; /** حذف مخصص (يتيح الحذف لغير صاحب المكتب حسب صلاحيته) */ onDelete?: () => Promise<void>; /** توضيح إضافي في رسالة التأكيد */ note?: string }) {
   const { isOwner } = useSession();
