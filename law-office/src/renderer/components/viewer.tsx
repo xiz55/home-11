@@ -1,5 +1,6 @@
 // عارض المستندات المحلي: PDF (pdf.js محلي)، الصور، معاينة نصية لـ DOCX، وشرح لملفات DOC.
 import { BlobBadge } from '../pages/Cloud';
+import { RowMenu } from './RowMenu';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import DOMPurify from 'dompurify';
 import * as pdfjs from 'pdfjs-dist';
@@ -199,6 +200,7 @@ export function DocumentPanel({ documentId, onClose }: { documentId: string; onC
             {d.hijriText && <span>الهجري: {d.hijriText}{d.hijriSource ? ` (${d.hijriSource})` : ''}</span>}
           </div>
         </div>
+        <RowMenu type="document" id={d.id} name={d.title} note="يُحذف الملف وكل نسخه من مجلد المرفقات (يبقى في النسخ الاحتياطية السابقة)." onDeleted={onClose} />
         {onClose && <Button size="sm" variant="ghost" onClick={onClose}>إغلاق</Button>}
       </div>
       <div className="viewer-toolbar">

@@ -284,6 +284,7 @@ export function FeesPage() {
         <Card title="آخر الدفعات" flush>
           <DataTable
             rows={payments.data ?? []}
+            rowMenu={(r) => <RowMenu type="payment" id={r.id} name={`دفعة ${r.paidOn}`} />}
             rowKey={(r) => r.id}
             bounded
             onRowClick={(r) => navigate(`/clients/${r.clientId}?tab=fees`)}
@@ -302,6 +303,7 @@ export function FeesPage() {
         <Card title="المصاريف" flush>
           <DataTable
             rows={expenses.data ?? []}
+            rowMenu={(r) => <RowMenu type="expense" id={r.id} name={r.title} />}
             rowKey={(r) => r.id}
             bounded
             empty="لا توجد مصاريف"

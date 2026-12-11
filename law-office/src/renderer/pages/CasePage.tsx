@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { RowMenu } from '../components/RowMenu';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -153,6 +154,7 @@ export function CasePage() {
             </Dropdown>
             {writable && <Button icon={<Pencil />} onClick={() => setModal({ k: 'edit' })}>تعديل</Button>}
             {d.permissions.canReport && <Button icon={<BarChart3 />} onClick={() => navigate(`/reports?type=case&caseId=${c.id}`)}>تقرير</Button>}
+            <RowMenu type="case" id={c.id} name={`${c.title} (${c.fileNo})`} onDeleted={() => navigate('/cases')} />
             {d.permissions.canClose && writable && (c.status === 'open' ? <Button icon={<Lock />} onClick={() => setModal({ k: 'close' })}>إقفال</Button> : <Button icon={<Unlock />} onClick={() => setModal({ k: 'reopen' })}>إعادة فتح</Button>)}
             {d.permissions.canArchive && (
               <Button
@@ -277,6 +279,7 @@ function SummaryTab({ d, onModal, writable }: { d: CaseData; onModal: (m: ModalS
         <Card title="الأطراف والخصوم" flush actions={writable ? <Button size="sm" icon={<Plus />} onClick={() => onModal({ k: 'party' })}>إضافة طرف</Button> : undefined}>
           <DataTable
             rows={d.parties}
+            rowMenu={(r) => <RowMenu type="party" id={r.id} name={r.name} />}
             rowKey={(r) => r.id}
             empty="لم تُسجل أطراف"
             columns={[
@@ -307,7 +310,7 @@ function SummaryTab({ d, onModal, writable }: { d: CaseData; onModal: (m: ModalS
             <ul className="list-plain">
               {notes.data!.map((n) => (
                 <li key={n.id}>
-                  <div className="long-text">{n.body}</div>
+                  <div className="row between" style={{ alignItems: 'flex-start' }}><div className="long-text">{n.body}</div><RowMenu type="note" id={n.id} name={n.body.slice(0, 40)} /></div>
                   <div className="help">{n.byName} — <When at={n.createdAt} /> {n.isInternal ? <Badge tone="warning">داخلية</Badge> : <Badge tone="outline">تظهر في التقارير</Badge>}</div>
                 </li>
               ))}
@@ -464,6 +467,7 @@ function AnalysisOverview({ caseId }: { caseId: string }) {
         <Card title="جدول الأدلة" flush>
           <DataTable
             rows={a.evidence}
+            rowMenu={(r) => <RowMenu type="evidence" id={r.id} name={r.statement.slice(0, 60)} />}
             rowKey={(r) => r.id}
             columns={[
               { key: 's', header: 'الواقعة / الطلب', sortValue: (r) => r.statement, render: (r) => <div className="long-text">{r.statement}</div> },
@@ -519,6 +523,7 @@ function StagesTab({ d, hearings, judgments, writable, onModal, onOpenHearing }:
                 <div className="help">{[s.courtType, s.courtName, s.circuit && `الدائرة: ${s.circuit}`].filter(Boolean).join(' — ') || 'لم تُسجل المحكمة'} {s.startedOn && <>— بدأت <DateH date={s.startedOn} /></>} {s.endedOn && <>— انتهت <DateH date={s.endedOn} /></>}</div>
               </div>
               <span className="help">{sh.length} جلسة — {sj.length} حكم</span>
+              <RowMenu type="stage" id={s.id} name={s.stageType} />
             </div>
             {isOpen && (
               <div className="stage-body stack g2">
@@ -533,6 +538,7 @@ function StagesTab({ d, hearings, judgments, writable, onModal, onOpenHearing }:
                   <h3 style={{ marginBottom: 8 }}>الجلسات</h3>
                   <DataTable
                     rows={sh}
+                    rowMenu={(r) => <RowMenu type="hearing" id={r.id} name={`جلسة ${r.startsAt.slice(0, 10)}`} />}
                     rowKey={(r) => r.id}
                     onRowClick={(r) => onOpenHearing(r.id)}
                     empty="لا توجد جلسات في هذه المرحلة"
@@ -565,6 +571,7 @@ function StagesTab({ d, hearings, judgments, writable, onModal, onOpenHearing }:
                               <Button size="sm" variant="ghost" iconOnly icon={<Pencil />} aria-label="تعديل الحكم" onClick={() => onModal({ k: 'judgment', judgment: j })} />
                             </div>
                           )}
+                          <RowMenu type="judgment" id={j.id} name={`حكم ${j.judgmentNo ?? ''}`.trim()} />
                         </div>
                         <div className="long-text" style={{ marginTop: 6 }}>{j.summary}</div>
                         {(deadlines.data ?? []).filter((x) => x.judgmentId === j.id).map((x) => (
@@ -583,6 +590,7 @@ function StagesTab({ d, hearings, judgments, writable, onModal, onOpenHearing }:
         <Card title="المواعيد الإجرائية المسجلة يدويًا" flush>
           <DataTable
             rows={deadlines.data!}
+            rowMenu={(r) => <RowMenu type="deadline" id={r.id} name={r.title} />}
             rowKey={(r) => r.id}
             onRowClick={writable ? (r) => onModal({ k: 'deadline', deadline: r }) : undefined}
             columns={[
@@ -646,6 +654,7 @@ function HearingDetail({ hearingId, d, hearings, writable, onClose, onModal }: {
             <Card title="الطلبات التي وردت في الجلسة" flush actions={writable ? <Button size="sm" icon={<Plus />} onClick={() => setReqForm({})}>تسجيل طلب</Button> : undefined}>
               <DataTable
                 rows={q.data!.requests}
+                rowMenu={(r) => <RowMenu type="hearingRequest" id={r.id} name={'طلب الجلسة'} />}
                 rowKey={(r) => r.id}
                 empty="لم تُسجل طلبات"
                 columns={[
@@ -715,6 +724,7 @@ function DocsTab({ d, writable, onModal }: { d: CaseData; writable: boolean; onM
       <Card title="المذكرات" flush actions={writable ? <Button size="sm" variant="primary" icon={<ScrollText />} onClick={() => onModal({ k: 'memo' })}>مذكرة جديدة</Button> : undefined}>
         <DataTable
           rows={memos.data ?? []}
+          rowMenu={(r) => <RowMenu type="memo" id={r.id} name={r.title} />}
           rowKey={(r) => r.id}
           onRowClick={(r) => navigate(`/cases/${d.case.id}/memos/${r.id}`)}
           empty="لا توجد مذكرات"
@@ -757,6 +767,7 @@ function TasksTab({ d, writable, onModal }: { d: CaseData; writable: boolean; on
       <Card title="المهام" flush actions={writable ? <Button size="sm" variant="primary" icon={<ListChecks />} onClick={() => onModal({ k: 'task' })}>إضافة مهمة</Button> : undefined}>
         <DataTable
           rows={tasks.data ?? []}
+          rowMenu={(r) => <RowMenu type="task" id={r.id} name={r.title} />}
           rowKey={(r) => r.id}
           empty="لا توجد مهام"
           onRowClick={writable ? (r) => setEditTask(r) : undefined}
@@ -859,6 +870,7 @@ function FinanceTab({ d, onModal }: { d: CaseData; onModal: (m: ModalState) => v
         <Card title="مصاريف القضية" flush actions={d.permissions.canManageFees ? <Button size="sm" onClick={() => onModal({ k: 'expense' })}>تسجيل مصروف</Button> : undefined}>
           <DataTable
             rows={expenses.data ?? []}
+            rowMenu={(r) => <RowMenu type="expense" id={r.id} name={r.title} />}
             rowKey={(r) => r.id}
             empty="لا توجد مصاريف"
             columns={[

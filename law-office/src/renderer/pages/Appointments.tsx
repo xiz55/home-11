@@ -356,6 +356,7 @@ export function ConsultationPage() {
             {manage && <Button icon={<CalendarClock />} onClick={() => setModal('edit')}>تعديل الموعد</Button>}
             {manage && <Button icon={<FilePlus2 />} onClick={() => setAttach({ consultationId: c.id, category: 'consultation_doc', lockedLabel: label })}>إرفاق مستند</Button>}
             {manage && <Button icon={<PenLine />} onClick={() => setModal('opinion')}>إضافة الاستشارة المكتوبة</Button>}
+            <RowMenu type="consultation" id={c.id} name={c.title} onDeleted={() => navigate('/appointments')} />
             {can('fees.manage') && <Button icon={<Banknote />} onClick={() => setModal('pay')}>تسجيل دفعة</Button>}
             {can('reports.export') && <Button icon={<Printer />} onClick={() => setModal('print')}>طباعة ملخص</Button>}
             {manage && <Button icon={<Link2 />} onClick={() => setModal('link')}>{c.caseId ? 'تغيير القضية المرتبطة' : 'ربط بقضية'}</Button>}
@@ -461,6 +462,7 @@ export function ConsultationPage() {
                         {o.body && <Button size="sm" variant="gold" icon={<Printer />} onClick={() => setPrintOp(o.id)}>معاينة وطباعة</Button>}
                         {o.status !== 'delivered' && <Button size="sm" icon={<Pencil />} onClick={() => setOpinionEdit(o)}>نسخة معدلة</Button>}
                         {o.status !== 'delivered' && <Button size="sm" icon={<Send />} onClick={() => setDeliver(o)}>تسجيل التسليم</Button>}
+                        <RowMenu type="opinion" id={o.id} name={o.title} />
                       </div>
                     )
                   }
@@ -532,6 +534,7 @@ export function ConsultationPage() {
             >
               <DataTable
                 rows={g.transactions}
+                rowMenu={(r) => <RowMenu type="serviceTxn" id={r.id} name={`حركة ${r.txnOn}`} />}
                 rowKey={(r) => r.id}
                 empty="لا توجد حركات"
                 columns={[
@@ -629,6 +632,7 @@ type MTab = 'summary' | 'minutes' | 'docs' | 'tasks' | 'fees' | 'log';
 
 export function MeetingPage() {
   const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
   const [sp, setSp] = useSearchParams();
   const tab = (sp.get('tab') as MTab) ?? 'summary';
   const setTab = (t: MTab) => setSp({ tab: t }, { replace: true });
@@ -675,6 +679,7 @@ export function MeetingPage() {
             {manage && <Button icon={<CalendarClock />} onClick={() => setModal('edit')}>تعديل الاجتماع والمحضر</Button>}
             {manage && <Button icon={<Plus />} onClick={() => setModal('item')}>إضافة قرار أو توصية</Button>}
             {manage && <Button icon={<FilePlus2 />} onClick={() => setAttach({ meetingId: m.id, category: 'meeting_doc', lockedLabel: label })}>إرفاق مستند</Button>}
+            <RowMenu type="meeting" id={m.id} name={m.title} onDeleted={() => navigate('/appointments')} />
             {m.isPaid && can('fees.manage') && <Button icon={<Banknote />} onClick={() => setModal('pay')}>تسجيل دفعة</Button>}
           </div>
         </div>
@@ -769,6 +774,7 @@ export function MeetingPage() {
           <Card title="المهام الناتجة عن الاجتماع">
             <DataTable
               rows={g.tasks}
+              rowMenu={(r) => <RowMenu type="task" id={r.id} name={r.title} />}
               rowKey={(r) => r.id}
               empty="لم تُحوّل بنود إلى مهام بعد"
               columns={[
@@ -793,6 +799,7 @@ export function MeetingPage() {
             </table>
             <DataTable
               rows={g.transactions}
+              rowMenu={(r) => <RowMenu type="serviceTxn" id={r.id} name={`حركة ${r.txnOn}`} />}
               rowKey={(r) => r.id}
               empty="لا توجد حركات"
               columns={[

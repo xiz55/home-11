@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { RowMenu } from '../components/RowMenu';
 import { Link, useParams } from 'react-router-dom';
 import { Plus, Pencil, Trash2, Printer, History } from 'lucide-react';
 import { Alert, Button, Card, Collapsible, DataTable, ErrorBox, Loading, Modal, SaveState, StatusBadge, Badge, confirmAsync, toast, Ltr } from '../components/ui';
@@ -108,6 +109,7 @@ export function AnalysisPage() {
       >
         <DataTable
           rows={a.evidence}
+          rowMenu={(r) => <RowMenu type="evidence" id={r.id} name={r.statement.slice(0, 60)} />}
           rowKey={(r) => r.id}
           empty="لا توجد بنود في جدول الأدلة"
           columns={[

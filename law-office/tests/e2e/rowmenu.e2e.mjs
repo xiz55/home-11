@@ -75,5 +75,25 @@ describe('قائمة ⋮: تعديل وحذف', () => {
     await win.getByText('حُذف الحساب').waitFor();
     await row.waitFor({ state: 'detached' });
   });
-});
 
+  it('5. حذف شامل: عميل له قضية ووكالة — رسالة أولى ترفض وتذكر المرتبطات، ثم «نعم، احذف الكل» يحذفه بكل ما يرتبط به', async () => {
+    const { win } = A;
+    const c = await invoke(win, 'clients.create', { kind: 'individual', name: 'عميل خيالي مرتبط', phone: '0500000077' });
+    assert.equal(c.ok, true);
+    assert.equal((await invoke(win, 'cases.create', { clientId: c.data.id, title: 'قضية خيالية للحذف', caseType: 'labor' })).ok, true);
+    await win.evaluate((id) => { location.hash = `#/clients/${id}?tab=cases`; }, c.data.id);
+    await win.getByText('قضية خيالية للحذف').first().waitFor();
+    await win.evaluate(() => { location.hash = '#/clients'; });
+    await nav(win, 'العملاء والشركات');
+    await win.getByRole('row', { name: /عميل خيالي مرتبط/ }).getByRole('button', { name: 'خيارات' }).click();
+    await win.getByRole('menuitem', { name: 'حذف' }).click();
+    await win.getByRole('button', { name: 'نعم، احذف' }).click();
+    await win.getByText(/مع كل هذه السجلات المرتبطة/).waitFor();
+    await shot(win, 'rowmenu-force-confirm');
+    await win.getByRole('button', { name: 'نعم، احذف الكل' }).click();
+    await win.getByText('حُذف العميل').waitFor();
+    await win.getByRole('row', { name: /عميل خيالي مرتبط/ }).waitFor({ state: 'detached' });
+    const left = await invoke(win, 'cases.list', {});
+    assert.equal(JSON.stringify(left.data ?? []).includes('قضية خيالية للحذف'), false);
+  });
+});

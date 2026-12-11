@@ -416,7 +416,7 @@ export const REGISTRY = {
   'messages.archive': def('user', z.object({ id: S.id, archived: z.boolean() }), (ctx, i) => messages.archiveMessage(ctx, i)),
   'messages.markUnread': def('user', byId, (ctx, i) => messages.markUnread(ctx, i)),
   'performance.summary': def('user', z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).nullish(), userId: S.optId }), (ctx, i) => perf.performanceSummary(ctx, i), { passive: true }),
-  'records.delete': def('owner', z.object({ type: z.enum(['client', 'case', 'consultation', 'meeting', 'task', 'contract']), id: S.id }), (ctx, i) => deletion.deleteRecord(ctx, i)),
+  'records.delete': def('owner', z.object({ type: z.enum(Object.keys(deletion.TYPES) as [deletion.DeletableType, ...deletion.DeletableType[]]), id: S.id, force: z.boolean().optional() }), (ctx, i) => deletion.deleteRecord(ctx, i)),
   'receipts.preview': def('user', byId, (ctx, i) => receipts.receiptOutput(ctx, { id: i.id, action: 'preview' }), { passive: true }),
   // ملفات للمتصفح (رابط الجوال): تُنشأ على جهاز المكتب وتُرسل للمتصفح ليفتحها أو يطبعها أو يحفظها
   'webFile.receipt': def('user', z.object({ id: S.id }), (ctx, i) => webExport.receiptFile(ctx, i)),

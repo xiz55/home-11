@@ -502,8 +502,9 @@ export interface Column<T> {
   searchValue?: (row: T) => string;
   className?: string;
 }
-export function DataTable<T>({ rows, columns, rowKey, onRowClick, empty = 'لا توجد سجلات', search, bounded, selectedKey, defaultSort }: { rows: T[]; columns: Column<T>[]; rowKey: (r: T) => string; onRowClick?: (r: T) => void; empty?: ReactNode; search?: string; bounded?: boolean; selectedKey?: string | null; defaultSort?: { key: string; dir: 1 | -1 } }) {
+export function DataTable<T>({ rows, columns: cols, rowKey, onRowClick, empty = 'لا توجد سجلات', search, bounded, selectedKey, defaultSort, rowMenu }: { /** قائمة «⋮» تُضاف عمودًا أخيرًا */ rowMenu?: (r: T) => ReactNode; rows: T[]; columns: Column<T>[]; rowKey: (r: T) => string; onRowClick?: (r: T) => void; empty?: ReactNode; search?: string; bounded?: boolean; selectedKey?: string | null; defaultSort?: { key: string; dir: 1 | -1 } }) {
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(defaultSort ?? null);
+  const columns = useMemo<Column<T>[]>(() => (rowMenu ? [...cols, { key: '__menu', header: '', render: rowMenu, className: 'col-menu' } as Column<T>] : cols), [cols, rowMenu]);
   const filtered = useMemo(() => {
     if (!search?.trim()) return rows;
     const q = search.trim().toLowerCase();

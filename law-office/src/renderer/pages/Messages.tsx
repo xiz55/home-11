@@ -1,5 +1,6 @@
 // البريد الداخلي: رسائل بين مستخدمي البرنامج — الوارد والمرسل والأرشيف، والردود، واختيار المستلمين أو «الجميع».
 import { useEffect, useMemo, useState } from 'react';
+import { RowMenu } from '../components/RowMenu';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Archive, ArchiveRestore, Inbox, MailPlus, Reply, ReplyAll, Search, Send, Users, Briefcase, MailOpen, ListChecks, CheckCircle2, Clock3, CircleDashed, Mail, BellRing, PartyPopper, Megaphone, AlarmClock, type LucideIcon } from 'lucide-react';
 import { Badge, Button, DateInput, Empty, ErrorBox, Loading, Select, Tabs, TextArea, TextInput, TimeInput, Ltr, toast } from '../components/ui';
@@ -231,6 +232,7 @@ function Thread({ id, box, onDone }: { id: string; box: Box; onDone: () => void 
         <h2>{t.messages[0] && <KindTag kind={t.messages[0].kind} />} {t.subject}</h2>
         <div className="row">
           <Button size="sm" icon={<Reply />} onClick={() => setReply({ all: false })}>رد</Button>
+          <RowMenu type="thread" id={id} name={t.subject} note="تُحذف المحادثة كاملة لكل المستلمين." onDeleted={onDone} />
           {(lastIncoming.recipients.length > 1 || lastIncoming.toAll) && <Button size="sm" icon={<ReplyAll />} onClick={() => setReply({ all: true })}>رد على الجميع</Button>}
           {box !== 'sent' && (
             <Button

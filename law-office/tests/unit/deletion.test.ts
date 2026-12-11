@@ -63,6 +63,26 @@ describe('الحذف', () => {
     expect(e.code).toBe('CONFLICT');
     expect(e.message).toContain('دفعات');
   });
+
+  it('6) الحذف الشامل: بلا force يُرفض مع ذكر المرتبطات وforceable؛ ومع force يُحذف العميل بكل قضاياه وعقوده ووكالاته دون كسر الروابط', async () => {
+    const e = await callErr(core, s, 'records.delete', { type: 'client', id: ids.clientId });
+    expect(e.code).toBe('CONFLICT');
+    expect((e as { extra?: { forceable?: boolean } }).extra?.forceable).toBe(true);
+    expect((await callErr(core, S2, 'records.delete', { type: 'client', id: ids.clientId, force: true })).code).toBe('FORBIDDEN');
+    await call(core, s, 'records.delete', { type: 'client', id: ids.clientId, force: true });
+    for (const [t, col, v] of [['clients', 'id', ids.clientId], ['cases', 'client_id', ids.clientId], ['contracts', 'client_id', ids.clientId], ['poas', 'client_id', ids.clientId]] as const)
+      expect(core.db.get<{ n: number }>(`SELECT count(*) AS n FROM ${t} WHERE ${col} = ?`, [v])!.n).toBe(0);
+    expect(core.db.all('SELECT * FROM pragma_foreign_key_check')).toEqual([]);
+    expect(core.db.get<{ summary: string }>("SELECT summary FROM activity_log WHERE action = 'delete' ORDER BY rowid DESC LIMIT 1")!.summary).toContain('حذف العميل');
+  });
+
+  it('7) أنواع جديدة: وكالة ومهمة تُحذفان؛ ونوع غير معروف يُرفض', async () => {
+    const c = await call(core, s, 'clients.create', { kind: 'individual', name: 'عميل خيالي ثان', phone: '0500000098' });
+    const poa = await call(core, s, 'poas.create', { clientId: c.id, poaNo: '470000222', issuer: 'جهة خيالية', issuedOn: '2026-01-05', expiresOn: '2027-01-04', scope: 'نطاق', caseIds: [] });
+    await call(core, s, 'records.delete', { type: 'poa', id: poa.id });
+    expect(core.db.get('SELECT 1 AS x FROM poas WHERE id = ?', [poa.id])).toBeUndefined();
+    expect((await callErr(core, s, 'records.delete', { type: 'nope', id: poa.id })).code).toBe('VALIDATION');
+  });
 });
 
 describe('حذف حساب مستشار', () => {

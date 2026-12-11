@@ -5,15 +5,47 @@ import type { Ctx } from '../context';
 import { AppError, notFound } from '../errors';
 import { requireOwner } from './access';
 import { logActivity } from './activity';
+import { dependents, purge, removeFiles } from './purge';
 
-export type DeletableType = 'client' | 'case' | 'consultation' | 'meeting' | 'task' | 'contract';
+export type DeletableType = keyof typeof TYPES;
+
+/** كل نوع قابل للحذف: جدوله واسمه بالعربية */
+export const TYPES = {
+  client: ['clients', 'العميل'],
+  case: ['cases', 'القضية'],
+  contract: ['contracts', 'العقد'],
+  consultation: ['consultations', 'الاستشارة'],
+  meeting: ['meetings', 'الاجتماع'],
+  task: ['tasks', 'المهمة'],
+  poa: ['poas', 'الوكالة'],
+  payment: ['payments', 'الدفعة'],
+  expense: ['expenses', 'المصروف'],
+  hearing: ['hearings', 'الجلسة'],
+  judgment: ['judgments', 'الحكم'],
+  memo: ['memos', 'المذكرة'],
+  deadline: ['deadlines', 'الموعد النظامي'],
+  note: ['notes', 'الملاحظة'],
+  communication: ['communications', 'المراسلة'],
+  evidence: ['evidence_items', 'الدليل'],
+  document: ['documents', 'المستند'],
+  feeItem: ['fee_items', 'البند'],
+  adjustment: ['contract_adjustments', 'التسوية'],
+  serviceTxn: ['service_txns', 'المبلغ'],
+  opinion: ['consultation_opinions', 'الرأي المكتوب'],
+  stage: ['stages', 'المرحلة'],
+  party: ['case_parties', 'الطرف'],
+  hearingRequest: ['hearing_requests', 'الطلب'],
+  thread: ['messages', 'المحادثة'],
+} as const satisfies Record<string, readonly [string, string]>;
+
+const BESPOKE = new Set<DeletableType>(['client', 'case', 'contract', 'consultation', 'meeting', 'task']);
 
 const count = (ctx: Ctx, sql: string, id: string) => ctx.db.get<{ n: number }>(sql, [id])!.n;
 
 /** يرفض الحذف إن وُجدت سجلات مانعة، مع ذكرها بالعربية */
 function block(ctx: Ctx, id: string, checks: [string, string][], what: string, alt: string) {
   const found = checks.filter(([sql]) => count(ctx, sql, id) > 0).map(([, label]) => label);
-  if (found.length) throw new AppError('CONFLICT', `لا يمكن حذف ${what} لارتباطه بـ: ${found.join('، ')}. ${alt}`);
+  if (found.length) throw new AppError('CONFLICT', `لا يمكن حذف ${what} لارتباطه بـ: ${found.join('، ')}. ${alt}`, undefined, { forceable: true, deps: found.join('، ') });
 }
 
 function removeTask(ctx: Ctx, id: string) {
@@ -24,8 +56,9 @@ function removeTask(ctx: Ctx, id: string) {
   ctx.db.run('DELETE FROM tasks WHERE id = ?', [id]);
 }
 
-export function deleteRecord(ctx: Ctx, input: { type: DeletableType; id: string }) {
+export function deleteRecord(ctx: Ctx, input: { type: DeletableType; id: string; force?: boolean }) {
   requireOwner(ctx);
+  if (input.force || !BESPOKE.has(input.type)) return deleteGeneric(ctx, input);
   const { id } = input;
   let summary = '';
   let caseId: string | null = null;
@@ -164,5 +197,50 @@ export function deleteRecord(ctx: Ctx, input: { type: DeletableType; id: string 
     if (/FOREIGN KEY/i.test((e as Error).message)) throw new AppError('CONFLICT', 'لا يمكن الحذف لوجود سجلات أخرى مرتبطة به. استخدم الأرشفة أو تغيير الحالة بدلًا من ذلك.');
     throw e;
   }
+  return { ok: true };
+}
+
+const pick = (row: Record<string, unknown>, cols: string[]) => {
+  for (const c of cols) if (typeof row[c] === 'string' && row[c]) return row[c] as string;
+  return null;
+};
+
+/** حذف عام: دون force يُرفض إن ارتبط بسجلات أخرى (مع ذكرها)؛ ومع force يُحذف مع كل ما يرتبط به */
+function deleteGeneric(ctx: Ctx, input: { type: DeletableType; id: string; force?: boolean }) {
+  const [table, what] = TYPES[input.type];
+  const ids =
+    input.type === 'thread'
+      ? ctx.db.all<{ id: string }>('SELECT id FROM messages WHERE thread_id = (SELECT thread_id FROM messages WHERE id = ?) OR thread_id = ?', [input.id, input.id]).map((r) => r.id)
+      : ctx.db.all<{ id: string }>(`SELECT id FROM ${table} WHERE id = ?`, [input.id]).map((r) => r.id);
+  if (!ids.length) throw notFound(what);
+  const row = ctx.db.get<Record<string, unknown>>(`SELECT * FROM ${table} WHERE id = ?`, [ids[0]])!;
+  const label = pick(row, ['title', 'name', 'subject', 'poa_no', 'receipt_no', 'file_no', 'label', 'body']);
+  if (!input.force) {
+    const deps = dependents(ctx, table, ids);
+    if (deps.length)
+      throw new AppError('CONFLICT', `${what} مرتبط بـ: ${deps.map((d) => `${d.label} (${d.n})`).join('، ')}.`, undefined, { forceable: true, deps: deps.map((d) => `${d.label} (${d.n})`).join('، ') });
+  }
+  const deps = input.force ? dependents(ctx, table, ids) : [];
+  const caseId = (row.case_id as string | null) ?? null;
+  const clientId = (row.client_id as string | null) ?? null;
+  let files: string[] = [];
+  try {
+    ctx.db.tx(() => {
+      files = purge(ctx, table, ids);
+      const exists = (t: string, id: string | null) => (id && ctx.db.get(`SELECT 1 AS x FROM ${t} WHERE id = ?`, [id]) ? id : null);
+      logActivity(ctx, {
+        action: 'delete',
+        entityType: input.type,
+        entityId: input.id,
+        caseId: exists('cases', caseId),
+        clientId: exists('clients', clientId),
+        summary: `حذف ${what}${label ? `: ${label.slice(0, 120)}` : ''}${deps.length ? ` مع: ${deps.map((d) => `${d.label} (${d.n})`).join('، ')}` : ''}`,
+      });
+    });
+  } catch (e) {
+    if (/FOREIGN KEY/i.test((e as Error).message)) throw new AppError('CONFLICT', 'تعذر الحذف لوجود سجلات مرتبطة لم يمكن حذفها. لم يُحذف شيء.');
+    throw e;
+  }
+  removeFiles(ctx, files);
   return { ok: true };
 }

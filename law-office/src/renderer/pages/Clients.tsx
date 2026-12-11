@@ -268,6 +268,7 @@ export function ClientProfilePage() {
           </div>
           <DataTable
             rows={p.cases}
+            rowMenu={(r) => <RowMenu type="case" id={r.id} name={`${r.title} (${r.fileNo})`} />}
             rowKey={(r) => r.id}
             onRowClick={(r) => navigate(`/cases/${r.id}`)}
             empty="لا توجد قضايا"
@@ -292,6 +293,7 @@ export function ClientProfilePage() {
           >
             <DataTable
               rows={p.consultations}
+              rowMenu={(r) => <RowMenu type="consultation" id={r.id} name={r.title} />}
               rowKey={(r) => r.id}
               onRowClick={(r) => navigate(`/appointments/consultations/${r.id}`)}
               empty="لا توجد استشارات لهذا العميل"
@@ -308,6 +310,7 @@ export function ClientProfilePage() {
           <Card title="الاجتماعات" flush>
             <DataTable
               rows={p.meetings}
+              rowMenu={(r) => <RowMenu type="meeting" id={r.id} name={r.title} />}
               rowKey={(r) => r.id}
               onRowClick={(r) => navigate(`/appointments/meetings/${r.id}`)}
               empty="لا توجد اجتماعات لهذا العميل"
@@ -381,7 +384,7 @@ export function ClientProfilePage() {
             <Card><Empty title="لا توجد وكالات مسجلة" /></Card>
           ) : (
             p.poas.map((x) => (
-              <Card key={x.id} title={<div className="row wrap"><h2>وكالة {x.poaNo ? <Ltr>{x.poaNo}</Ltr> : 'دون رقم'}</h2><StatusBadge map={POA_STATUSES} value={x.status} /></div>} actions={full ? (<><Button size="sm" icon={<Paperclip />} onClick={() => setAttach({ clientId: c.id, poaId: x.id, category: 'poa', title: `وكالة ${x.poaNo ?? ''}`.trim() })}>إرفاق ملف الوكالة</Button><Button size="sm" icon={<Pencil />} onClick={() => setEditPoa(x)}>تعديل</Button></>) : undefined}>
+              <Card key={x.id} title={<div className="row wrap"><h2>وكالة {x.poaNo ? <Ltr>{x.poaNo}</Ltr> : 'دون رقم'}</h2><StatusBadge map={POA_STATUSES} value={x.status} /></div>} actions={full ? (<><Button size="sm" icon={<Paperclip />} onClick={() => setAttach({ clientId: c.id, poaId: x.id, category: 'poa', title: `وكالة ${x.poaNo ?? ''}`.trim() })}>إرفاق ملف الوكالة</Button><Button size="sm" icon={<Pencil />} onClick={() => setEditPoa(x)}>تعديل</Button><RowMenu type="poa" id={x.id} name={`وكالة ${x.poaNo ?? ''}`.trim()} /></>) : undefined}>
                 <KV
                   items={[
                     ['جهة الإصدار', x.issuer],
@@ -415,7 +418,7 @@ export function ClientProfilePage() {
               <ul className="list-plain">
                 {p.notes.map((n) => (
                   <li key={n.id}>
-                    <div className="long-text">{n.body}</div>
+                    <div className="row between" style={{ alignItems: 'flex-start' }}><div className="long-text">{n.body}</div><RowMenu type="note" id={n.id} name={n.body.slice(0, 40)} /></div>
                     <div className="help">
                       {n.byName} — <When at={n.createdAt} /> {n.caseFileNo && <>— ملف <Ltr>{n.caseFileNo}</Ltr></>} {n.isInternal ? <Badge tone="warning">داخلية</Badge> : <Badge tone="outline">تظهر في التقارير</Badge>}
                     </div>
@@ -431,7 +434,7 @@ export function ClientProfilePage() {
               <ul className="list-plain">
                 {p.communications.map((m) => (
                   <li key={m.id}>
-                    <div className="row wrap" style={{ gap: 6 }}><Badge tone="outline">{COMM_CHANNELS[m.channel].label}</Badge><DateH date={m.occurredOn} />{m.contactPerson && <span>— {m.contactPerson}</span>}</div>
+                    <div className="row between"><div className="row wrap" style={{ gap: 6 }}><Badge tone="outline">{COMM_CHANNELS[m.channel].label}</Badge><DateH date={m.occurredOn} />{m.contactPerson && <span>— {m.contactPerson}</span>}</div><RowMenu type="communication" id={m.id} name={m.summary.slice(0, 40)} /></div>
                     <div className="long-text">{m.summary}</div>
                     <div className="help">سجّله {m.byName}</div>
                   </li>
@@ -443,6 +446,7 @@ export function ClientProfilePage() {
       )}
       {full && (
         <div className="row" style={{ marginTop: 24 }}>
+          <RowMenu type="client" id={c.id} name={c.name} onDeleted={() => navigate('/clients')} />
           {c.status !== 'archived' ? (
             <Button size="sm" variant="ghost" icon={<Archive />} onClick={() => setModal('archive')}>أرشفة العميل</Button>
           ) : (
@@ -514,6 +518,7 @@ function ClientFees({ clientId, p, onPay, onExpense }: { clientId: string; p: Pr
       <Card title="الدفعات" flush actions={p.canManageFees ? <Button size="sm" variant="primary" icon={<Banknote />} onClick={onPay}>تسجيل دفعة</Button> : undefined}>
         <DataTable
           rows={payments.data ?? []}
+          rowMenu={(r) => <RowMenu type="payment" id={r.id} name={`دفعة ${r.paidOn}`} />}
           rowKey={(r) => r.id}
           empty="لا توجد دفعات"
           columns={[
@@ -544,6 +549,7 @@ function ClientFees({ clientId, p, onPay, onExpense }: { clientId: string; p: Pr
       <Card title="المصاريف" flush actions={p.canManageFees ? <Button size="sm" onClick={onExpense}>تسجيل مصروف</Button> : undefined}>
         <DataTable
           rows={expenses.data ?? []}
+          rowMenu={(r) => <RowMenu type="expense" id={r.id} name={r.title} />}
           rowKey={(r) => r.id}
           empty="لا توجد مصاريف"
           columns={[

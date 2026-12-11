@@ -6,8 +6,16 @@ import { confirmAsync, toast } from './ui';
 import { api, invalidate } from '../lib/api';
 import { useSession } from '../lib/session';
 
-export type DeletableType = 'client' | 'case' | 'consultation' | 'meeting' | 'task' | 'income' | 'user' | 'contract';
-const WHAT: Record<DeletableType, string> = { client: 'العميل', case: 'القضية', consultation: 'الاستشارة', meeting: 'الاجتماع', task: 'المهمة', income: 'القيد', user: 'الحساب', contract: 'العقد' };
+export type DeletableType = RecordType | 'income' | 'user';
+type RecordType =
+  | 'client' | 'case' | 'contract' | 'consultation' | 'meeting' | 'task' | 'poa' | 'payment' | 'expense' | 'hearing' | 'judgment' | 'memo'
+  | 'deadline' | 'note' | 'communication' | 'evidence' | 'document' | 'feeItem' | 'adjustment' | 'serviceTxn' | 'opinion' | 'stage' | 'party' | 'thread' | 'hearingRequest';
+const WHAT: Record<DeletableType, string> = {
+  client: 'العميل', case: 'القضية', contract: 'العقد', consultation: 'الاستشارة', meeting: 'الاجتماع', task: 'المهمة', poa: 'الوكالة',
+  payment: 'الدفعة', expense: 'المصروف', hearing: 'الجلسة', judgment: 'الحكم', memo: 'المذكرة', deadline: 'الموعد النظامي', note: 'الملاحظة',
+  communication: 'المراسلة', evidence: 'الدليل', document: 'المستند', feeItem: 'البند', adjustment: 'التسوية', serviceTxn: 'المبلغ',
+  opinion: 'الرأي المكتوب', stage: 'المرحلة', party: 'الطرف', thread: 'المحادثة', hearingRequest: 'الطلب', income: 'القيد', user: 'الحساب',
+};
 
 export function RowMenu({ type, id, name, onEdit, onDeleted, onDelete, note }: { type: DeletableType; id: string; name: string; onEdit?: () => void; onDeleted?: () => void; /** حذف مخصص (يتيح الحذف لغير صاحب المكتب حسب صلاحيته) */ onDelete?: () => Promise<void>; /** توضيح إضافي في رسالة التأكيد */ note?: string }) {
   const { isOwner } = useSession();
@@ -52,7 +60,22 @@ export function RowMenu({ type, id, name, onEdit, onDeleted, onDelete, note }: {
     if (!ok) return;
     try {
       if (onDelete) await onDelete();
-      else await api('records.delete', { type: type as Exclude<DeletableType, 'income' | 'user'>, id });
+      else {
+        try {
+          await api('records.delete', { type: type as RecordType, id });
+        } catch (e) {
+          const x = e as { code?: string; message?: string; extra?: { forceable?: boolean; deps?: string } };
+          if (x.code !== 'CONFLICT' || !x.extra?.forceable) throw e;
+          const all = await confirmAsync({
+            title: `حذف ${WHAT[type]} مع كل ما يرتبط به`,
+            message: `${WHAT[type]} «${name}» مرتبط بـ: ${x.extra.deps ?? ''}. هل تريد حذفه نهائيًا مع كل هذه السجلات المرتبطة؟ لا يمكن التراجع (تبقى في النسخ الاحتياطية السابقة فقط).`,
+            confirmLabel: 'نعم، احذف الكل',
+            danger: true,
+          });
+          if (!all) return;
+          await api('records.delete', { type: type as RecordType, id, force: true });
+        }
+      }
       toast.success(`حُذف ${WHAT[type]}`);
       invalidate();
       onDeleted?.();
